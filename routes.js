@@ -21,12 +21,15 @@ import {
 } from './project-config.js'
 import { assertEnvironmentReady, checkEnvironment } from './environment.js'
 import { summarizeCheckResult } from './summarize-result.js'
+import { analysisOptions, createPageAnalyses } from './analysis.js'
 
 export const ROUTE_PREFIX = '/dsh-ux-fidelity/api'
 const CONFIG_ROUTE = `${ROUTE_PREFIX}/config`
 const ENVIRONMENT_ROUTE = `${ROUTE_PREFIX}/environment`
 const ENTRY_CHECK_ROUTE = `${ROUTE_PREFIX}/entry-check`
 const CHECK_ROUTE = `${ROUTE_PREFIX}/check`
+const ANALYZE_ROUTE = `${ROUTE_PREFIX}/analyze`
+const COMPARE_PAIR_ROUTE = `${ROUTE_PREFIX}/compare-pair`
 const EXPLORE_ROUTE = `${ROUTE_PREFIX}/explore`
 const EXPLORE_FILE_ROUTE_PREFIX = `${ROUTE_PREFIX}/explore-file/`
 const REPORT_ROUTE_PREFIX = `${ROUTE_PREFIX}/report/`
@@ -49,17 +52,21 @@ const REPORT_FILES = new Map([
  *   assertEnvironment?: (options: { browserChannel: string }) => Promise<void>,
  *   runCheck?: typeof comparePages,
  *   runExplore?: typeof exploreDesign,
+ *   analyses?: ReturnType<typeof createPageAnalyses>,
  *   defaultReportRoot?: string | (() => string | Promise<string>),
  * }} options
  */
 export function registerProjectRoutes(ctx, options = {}) {
   ctx.inject(['webServer'], (webCtx) => {
-    webCtx.effect(() => webCtx.webServer.register({
-      kind: 'prefix',
-      auth: 'required',
-      path: ROUTE_PREFIX,
-      handler: (req, res, peer) => handleRequest(req, res, peer, options),
-    }), `dsh-ux-fidelity: config routes under ${ROUTE_PREFIX}`)
+    webCtx.effect(() => {
+      const controller = new AbortController()
+      const scope = { ...options, analyses: options.analyses ?? createPageAnalyses(options), signal: controller.signal }
+      const unregister = webCtx.webServer.register({
+        kind: 'prefix', auth: 'required', path: ROUTE_PREFIX,
+        handler: (req, res, peer) => handleRequest(req, res, peer, scope),
+      })
+      return () => { controller.abort(); unregister() }
+    }, `dsh-ux-fidelity: config routes under ${ROUTE_PREFIX}`)
   })
 }
 
@@ -84,6 +91,16 @@ async function handleRequest(req, res, peer, options) {
           : 'chrome',
       })
       sendJson(res, 200, report)
+      return
+    }
+
+    if (pathname === ANALYZE_ROUTE || pathname === COMPARE_PAIR_ROUTE) {
+      if (req.method !== 'POST') {
+        res.writeHead(405, { allow: 'POST', 'content-type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 POST。' }))
+        return
+      }
+      await handlePages(req, res, pathname, options)
       return
     }
 
@@ -177,6 +194,7 @@ async function handleRequest(req, res, peer, options) {
     res.writeHead(405, { allow: 'GET, POST', 'content-type': 'application/json; charset=utf-8' })
     res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 GET 和 POST。' }))
   } catch (error) {
+    if (res.destroyed || res.writableEnded) return
     if (error?.code === 'environment-not-ready') {
       sendJson(res, 503, { code: 'environment-not-ready', message: errorMessage(error) })
       return
@@ -261,9 +279,55 @@ async function handleCheck(req, res, options) {
     if (canAbort) res.off('close', onClose)
   }
 
+  sendComparison(res, result)
+}
+
+function sendComparison(res, result) {
   const reportDir = dirname(String(result.reportPath))
   const reportUrl = `${REPORT_ROUTE_PREFIX}${Buffer.from(reportDir).toString('base64url')}/report.html`
   sendJson(res, 200, { ...summarizeCheckResult(result), reportUrl })
+}
+
+async function handlePages(req, res, pathname, options) {
+  const body = await readJsonBody(req)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new SetupError('invalid-body', '请求体必须是一个对象。')
+  const controller = new AbortController()
+  const signal = AbortSignal.any([controller.signal, options.signal])
+  const closed = () => { if (!res.writableEnded) controller.abort() }
+  res.on?.('close', closed)
+  try {
+    if (pathname === COMPARE_PAIR_ROUTE) {
+      const result = await options.analyses.compare(body, signal)
+      if (!signal.aborted) sendComparison(res, result)
+      return
+    }
+    const browserChannel = channelOf(options)
+    const input = await analysisOptions(body, {
+      browserChannel, threshold: options.threshold, reportRoot: await resolveReportRoot(body.projectRoot, options),
+    })
+    await (options.assertEnvironment ?? assertEnvironmentReady)({ browserChannel })
+    if (res.destroyed || signal.aborted) return
+    res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' })
+    const write = (event) => {
+      if (!signal.aborted && !res.destroyed) res.write(`${JSON.stringify(event)}\n`)
+    }
+    try {
+      const result = await options.analyses.analyze(input, { signal, progress: write })
+      for (const side of Object.values(result.sides)) {
+        side.states = side.states.map(({ screenshotPath, ...state }) => {
+          const token = screenshotPath && Buffer.from(dirname(screenshotPath)).toString('base64url')
+          return { ...state, screenshotUrl: token ? `${EXPLORE_FILE_ROUTE_PREFIX}${token}/${basename(screenshotPath)}` : '' }
+        })
+      }
+      write({ type: 'result', result })
+    } catch (error) {
+      write({ type: 'error', code: error.code || 'analysis-failed', message: errorMessage(error) })
+    } finally {
+      if (!res.destroyed) res.end()
+    }
+  } finally {
+    res.off?.('close', closed)
+  }
 }
 
 async function handleExplore(req, res, options) {

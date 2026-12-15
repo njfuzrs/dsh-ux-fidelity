@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path'
 
 import { normalizePageUrl } from './engine.js'
 import { captureExplorationState, collectExplorationActions } from './inpage.js'
+import { MAX_SCAN_ELEMENTS, captureView, clickView, restrictToViewing, settleView, verifyView, viewKey } from './page-state.js'
 import { isEntryReference, normalizeExploreBudget, readProjectConfig, SetupError } from './project-config.js'
 
 const DEFAULTS = Object.freeze({
@@ -25,7 +26,6 @@ const WAIT_AFTER_CLICK_MS = 600
 const CLICK_TIMEOUT_MS = 2500
 const REPLAY_CLICK_TIMEOUT_MS = 5000
 const PAGE_LOAD_TIMEOUT_MS = 60000
-const MAX_SCAN_ELEMENTS = 8000
 const MAX_CAPTURE_ELEMENTS = 6000
 
 // The Web route and agent opt into project budgets only by naming a project.
@@ -86,12 +86,15 @@ export function normalizeExploreOptions(raw, defaults) {
  *   maxDurationMs?: number,
  *   browserChannel?: string,
  *   signal?: AbortSignal,
+ *   paired?: boolean,
+ *   onState?: (count: number) => void,
  * }} raw
  */
 export async function exploreDesign(raw) {
   const signal = raw?.signal
   ensureActive(signal)
   const options = normalizeExploreOptions(raw)
+  const paired = raw.paired === true
   const reportRoot = resolve(requiredString(raw?.reportRoot, 'reportRoot'))
   const designUrl = normalizePageUrl(options.designUrl)
   const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}`
@@ -167,6 +170,7 @@ export async function exploreDesign(raw) {
       deviceScaleFactor: 1,
       locale: options.locale,
       colorScheme: options.colorScheme,
+      ...(paired ? { serviceWorkers: 'block', acceptDownloads: false } : {}),
     }
 
     function addWarning(key, message) {
@@ -199,12 +203,14 @@ export async function exploreDesign(raw) {
 
     async function openPage() {
       const context = await browser.newContext(contextOptions)
-      const page = await context.newPage()
-      page.setDefaultTimeout(CLICK_TIMEOUT_MS)
-      attachPageEvents(context, page)
       try {
-        await page.goto(designUrl, { waitUntil: 'load', timeout: PAGE_LOAD_TIMEOUT_MS })
-        await settlePage(page)
+        if (paired) await restrictToViewing(context, designUrl)
+        const page = await context.newPage()
+        page.setDefaultTimeout(CLICK_TIMEOUT_MS)
+        attachPageEvents(context, page)
+        const response = await page.goto(designUrl, { waitUntil: 'load', timeout: PAGE_LOAD_TIMEOUT_MS })
+        if (paired && response?.status() >= 400) throw new Error(`HTTP ${response.status()}`)
+        await (paired ? settleView(page) : settlePage(page))
         return { context, page }
       } catch (error) {
         await context.close().catch(() => {})
@@ -213,6 +219,7 @@ export async function exploreDesign(raw) {
     }
 
     async function capturePage(page) {
+      if (paired) return captureView(page)
       return await page.evaluate(captureExplorationState, {
         maxText: 4000,
         maxElements: MAX_CAPTURE_ELEMENTS,
@@ -235,6 +242,7 @@ export async function exploreDesign(raw) {
       const info = await page.evaluate(collectExplorationActions, {
         maxActions: options.maxActionsPerState,
         maxElements: MAX_SCAN_ELEMENTS,
+        navigationOnly: paired,
       })
       blockedCandidateCount += Number.isInteger(info.blocked) ? info.blocked : 0
       if (info.totalActions > options.maxActionsPerState) truncated.reachedActionLimit = true
@@ -259,6 +267,7 @@ export async function exploreDesign(raw) {
         depth,
         parentId,
         pathClicks,
+        ...(paired ? { semantic: capture.semantic, verificationKey: viewKey(capture, true) } : {}),
         actions: actionsInfo?.actions ?? [],
         actionTotal: actionsInfo?.totalActions ?? 0,
         pathVerified: depth === 0,
@@ -334,6 +343,7 @@ export async function exploreDesign(raw) {
         : null
       const root = makeState('S0', rootCapture, 0, [], null, rootActions, rootScreenshot)
       states.push(root)
+      raw.onState?.(states.length)
       stateByKey.set(root.screenKey, root)
     } catch (error) {
       if (signal?.aborted) throw createAbortError()
@@ -353,45 +363,47 @@ export async function exploreDesign(raw) {
       let opened = null
 
       try {
-        try {
-          opened = await openPage()
-        } catch (error) {
-          if (signal?.aborted) throw createAbortError()
-          if (timedOut) return
-          pathReplayFailureCount += 1
-          node.replayable = false
-          node.pathVerified = false
-          addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
-          return
-        }
-
         let before
-        try {
-          await replayPath(opened.page, node.pathClicks)
-          before = await capturePage(opened.page)
-        } catch (error) {
-          if (signal?.aborted) throw createAbortError()
-          if (timedOut) return
-          pathReplayFailureCount += 1
-          node.replayable = false
-          node.pathVerified = false
-          addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
-          return
-        }
-
-        if (screenKeyOf(before) !== node.screenKey) {
-          pathReplayFailureCount += 1
-          node.replayable = false
-          node.pathVerified = false
-          addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
-          return
+        for (let attempt = 0; ; attempt++) {
+          try {
+            opened = await openPage()
+            if (paired) {
+              for (const click of node.pathClicks) await clickView(opened.page, click, REPLAY_CLICK_TIMEOUT_MS)
+              before = await verifyView(opened.page, node.verificationKey)
+            } else {
+              await replayPath(opened.page, node.pathClicks)
+              before = await capturePage(opened.page)
+              if (screenKeyOf(before) !== node.screenKey) throw new Error('状态已变化')
+            }
+            break
+          } catch {
+            ensureActive(signal)
+            if (timedOut) return
+            if (paired && attempt === 0) {
+              await opened?.context.close().catch(() => {})
+              opened = null
+              continue
+            }
+            pathReplayFailureCount += 1
+            // A later probe failing does not erase a verified path. The
+            // comparison still checks the exact target in a fresh context.
+            node.replayable = paired && node.verifiedByReplay === true
+            node.pathVerified = node.replayable
+            node.stopProbing = true
+            addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
+            return
+          }
         }
         node.pathVerified = true
+        node.verifiedByReplay = true
 
         const popupCountBefore = issues.popupCount
         try {
-          await clickAction(opened.page, action, CLICK_TIMEOUT_MS)
-          await settlePage(opened.page)
+          if (paired) await clickView(opened.page, action, CLICK_TIMEOUT_MS)
+          else {
+            await clickAction(opened.page, action, CLICK_TIMEOUT_MS)
+            await settlePage(opened.page)
+          }
         } catch (error) {
           if (signal?.aborted) throw createAbortError()
           if (timedOut) return
@@ -463,6 +475,7 @@ export async function exploreDesign(raw) {
 
         try {
           await finishStateArtifacts(child, opened.page)
+          raw.onState?.(states.length)
         } catch (error) {
           if (signal?.aborted) throw createAbortError()
           if (timedOut) return
@@ -474,6 +487,7 @@ export async function exploreDesign(raw) {
     }
 
     for (let index = 0; index < states.length; index += 1) {
+      ensureActive(signal)
       if (budgetStopped) break
       const node = states[index]
       if (node.depth >= options.maxDepth) continue
@@ -487,6 +501,7 @@ export async function exploreDesign(raw) {
         continue
       }
       for (const action of node.actions) {
+        if (paired && node.stopProbing) break
         if (budgetStopped) break
         if (states.length >= options.maxStates) {
           truncated.reachedMaxStates = true
@@ -549,6 +564,7 @@ export async function exploreDesign(raw) {
       addWarning('crashes', `探索期间页面发生 ${issues.crashCount} 次崩溃。`)
     }
 
+    ensureActive(signal)
     const elapsedMs = Date.now() - startedAt
     const publicStates = states.map((state) => publicStateOf(state))
     const stats = buildStats({
@@ -649,6 +665,10 @@ function publicStateOf(state) {
     textSample: state.textSample,
     pathSummary: state.pathClicks.map((click) => click.label || shortSelector(click.selector)),
     pathActions: buildPathActions(state.pathClicks),
+    ...(state.semantic ? {
+      semantic: state.semantic,
+      replay: { key: state.verificationKey, clicks: state.pathClicks.map(({ selector, label }) => ({ selector, label })) },
+    } : {}),
     screenshot: state.screenshot || '',
     screenshotPath: state.screenshotPath || '',
     replayable: state.replayable !== false,
@@ -716,6 +736,7 @@ async function replayPath(page, clicks) {
 }
 
 function screenKeyOf(capture) {
+  if (capture.semantic) return viewKey(capture)
   return hashText(`${capture.url}\n${capture.pageSignature}\n${(capture.overlayLabels || []).join('|')}`)
 }
 
@@ -726,6 +747,8 @@ function detailKeyOf(capture) {
 function stateNameOf(capture, id) {
   const candidates = [
     capture.overlayLabels?.[0],
+    capture.semantic?.activeTab,
+    capture.semantic?.mainHeadings?.[0],
     capture.headings?.[0],
     capture.title,
     capture.textSample?.split(' ').slice(0, 10).join(' '),

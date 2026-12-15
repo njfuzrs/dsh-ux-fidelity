@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "UX fidelity check",
-    "description": "Adds a UX fidelity check page to the DSH left sidebar: choose a project, save the design source and app URL, optionally set the compared region and page actions, run a pixel and computed-style comparison, and view the local report. The page checks the runtime environment first; the agent can read and write project config through design_fidelity_setup, inspect the environment through design_fidelity_environment, and run a comparison through design_fidelity_check. It never installs dependencies, signs in, starts servers, or decides which differences are intentional. Screenshots and reports stay on this machine."
+    "description": "Open UX fidelity check in the sidebar and enter the design and app URLs. Explore both under shared conditions, review screenshots side by side, correct matches and compare only selected pairs. Each report includes pixel and computed-style differences. Screenshots and reports stay local. Use a test environment; the plugin does not sign in or start servers."
   }
 }

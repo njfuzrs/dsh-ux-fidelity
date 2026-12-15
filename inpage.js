@@ -672,11 +672,10 @@ export function collectTextElements(params) {
 
 /**
  * Find visible clickable elements and return stable, replayable click targets.
- * The selector is only used to drive the design prototype during exploration;
- * the semantic role/name is kept separately so a later implementation-side
- * mapper does not have to understand the prototype's private attributes.
+ * Selectors are private to the side that was explored. Paired exploration
+ * restricts automatic clicks to navigation and view-only controls.
  *
- * @param {{ maxActions?: number, maxElements?: number }} [params]
+ * @param {{ maxActions?: number, maxElements?: number, navigationOnly?: boolean }} [params]
  */
 export function collectExplorationActions(params = {}) {
   const maxActions = Number.isInteger(params.maxActions) && params.maxActions > 0 ? params.maxActions : 20
@@ -882,6 +881,32 @@ export function collectExplorationActions(params = {}) {
     return parts.join(' > ')
   }
 
+  const modal = params.navigationOnly && Array.from(document.querySelectorAll(
+    'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]',
+  )).filter(isVisible).at(-1)
+  const dismiss = /^(?:关闭|返回|我已了解|知道了|我知道了|close|back|dismiss|understood|got it|×|✕)/i
+
+  // Do not assume a button is harmless just because the browser context is
+  // disposable. Server-side changes would survive closing that context.
+  function isNavigation(element, name, role) {
+    if (modal && !modal.contains(element)) return false
+    if (!name || element.closest('form, [contenteditable="true"], [download]')) return false
+    if (element.matches('button[type="submit"], button[type="reset"], [aria-selected="true"], [aria-current="page"]')) return false
+    const hint = [name, element.getAttribute('title'), element.getAttribute('href'), element.getAttribute('data-act'),
+      element.getAttribute('data-action'), element.id].filter(Boolean).join(' ')
+    if (/删除|移除|清空|重置|退出|注销|登录|登出|更新|提交|保存|修改|新增记录|补充记录|编辑|导入|导出|发送|上传|下载|分享|打印|支付|购买|下单|确认|同意|拒绝|撤销|接收|转介|转交|同步|发布|停用|启用|\b(delete|remove|clear|reset|logout|sign[- _]?(?:out|in)|log[- _]?(?:out|in)|save|submit|apply|commit|publish|create|update|edit|add|upload|download|import|export|send|print|buy|checkout|pay|confirm|accept|reject|approve|subscribe|unsubscribe|cancel)\b/i.test(hint)) return false
+    if (['tab', 'link', 'menuitem', 'summary'].includes(role) || element.matches('summary, [aria-haspopup="dialog"]')) return true
+    if (modal && dismiss.test(name)) return true
+    if (element.closest('[role="tablist"], nav, [role="navigation"], [class*="tabs" i]')) return true
+    if (/^(?:×|✕|[<>‹›←→]|关闭|返回|查看|展开|收起|切换|打开|详情|更多|上[一页]|下[一页]|了解|前往|进入|筛选|搜索|close|back|view|show|open|details|next|previous|expand|collapse)/i.test(name)) return true
+    if (/分析|名单|总览|概览|概况|详情|说明|总计|依据|档案|报表|详情页|明细|学生|成员|列表|记录|帮助|\b(overview|details?|profile|list|about|help|reports?)\b/i.test(name)) return true
+    // Clickable cards/rows can have only the sample label, not a verb.
+    return (role === 'button' || element.matches('tr, [data-key], [data-stu]')) && (
+      element.querySelector('h2,h3,h4,[role="heading"]') !== null
+      || element.matches('[aria-pressed], [data-stu], [data-student], [data-key], [class*="student" i]')
+      || /[›→]$/.test(name))
+  }
+
   const candidates = []
   let scannedElements = 0
   let blocked = 0
@@ -923,7 +948,7 @@ export function collectExplorationActions(params = {}) {
         const explicit = native || INTERACTIVE_ROLES.has(role) || hasExplicitAttribute
         if (name !== '' || explicit) {
           const rect = element.getBoundingClientRect()
-          if (hitTestBlocked(element, rect)) {
+          if (hitTestBlocked(element, rect) || (params.navigationOnly && !isNavigation(element, name, role))) {
             blocked += 1
           } else {
             const roleScore = {
@@ -945,6 +970,11 @@ export function collectExplorationActions(params = {}) {
               score += 25
             }
             if (element.closest('[role="dialog"], [aria-modal="true"], dialog')) score += 20
+            if (params.navigationOnly) {
+              if (dismiss.test(name)) score += 100
+              if (role === 'tab' || element.closest('[class*="tabs" i]')) score += 60
+              if (element.matches('[data-student], [data-stu], [class*="student" i]') || /个体分析/.test(name)) score += 40
+            }
             if (name !== '' && name.length <= 60) score += 5
             const selector = selectorFor(element)
             candidates.push({
@@ -1021,7 +1051,7 @@ export function collectExplorationActions(params = {}) {
  * not include arbitrary body text, so selecting a different data row does not
  * turn every data permutation into a new page.
  *
- * @param {{ maxText?: number, maxElements?: number }} [params]
+ * @param {{ maxText?: number, maxElements?: number, semantic?: boolean }} [params]
  */
 export function captureExplorationState(params = {}) {
   const maxText = Number.isInteger(params.maxText) && params.maxText > 0 ? params.maxText : 4000
@@ -1240,11 +1270,40 @@ export function captureExplorationState(params = {}) {
     layoutHash,
     panelSignatures,
     pageSignature,
+    ...(params.semantic ? { semantic: describeView() } : {}),
     dataHash: dataHasher.hex(),
     visibleElements,
     truncated,
     scroll: { x: window.scrollX, y: window.scrollY },
     viewport: { width: window.innerWidth, height: window.innerHeight },
+  }
+
+  // Business cues are independent of URL, selector and click order. Scope
+  // headings to the active content so a persistent sidebar cannot name every page.
+  function describeView() {
+    const visible = (root, selector) => Array.from(root.querySelectorAll(selector))
+      .filter((element) => !element.closest('[hidden], [inert], [aria-hidden="true"]') && isVisible(element))
+    const main = visible(document, 'main, [role="main"]')[0] || document.body
+    const tabSelector = '[role="tab"][aria-selected="true"], [role="tablist"] .active, [class*="tabs" i] > :is(.on,.active,.selected), [class*="tabs" i] > [class*="-active"]'
+    const tab = visible(main, tabSelector)[0] || visible(document, tabSelector)[0]
+    const activeTab = tab ? clip(accessibleName(tab), 60) : ''
+    const panel = visible(main, '[role="tabpanel"], .view.on, .view.active')[0] || main
+    const headings = visible(panel, 'h1,h2,h3,h4,[role="heading"]')
+      .filter((h) => !h.closest('aside,nav,dialog,[role="dialog"],[aria-modal="true"],button,[role="button"]'))
+    const mainHeadings = [...new Set(headings.map((h) => clip(accessibleName(h), 80)).filter(Boolean))].slice(0, 8)
+    const text = normalize(panel.innerText).slice(0, 1200)
+    const empty = visible(panel, '[class*="empty" i], [data-empty]')
+      .find((el) => /请选择|请从.{0,12}选择|暂无.{0,10}(?:数据|信息|内容)|no (?:results|data)|select .{0,16} to/i.test(el.innerText))
+    const emptyLabel = clip(normalize(empty?.innerText || text.match(/^(请(?:从.{0,12})?选择.{0,30}|暂无.{0,10}(?:数据|信息|内容)|select .{0,24} to .{1,20})/i)?.[0]), 80)
+    const identity = visible(panel, '[data-compare-entity], [class*="identity" i], [class*="profile-head" i]')[0]
+    const identityHeading = identity && visible(identity, 'h1,h2,h3,[role="heading"]')[0]
+    const entityLabel = identityHeading ? clip(accessibleName(identityHeading), 60) : ''
+    const entityKey = clip(normalize(identity?.getAttribute('data-compare-entity') ||
+      normalize(identity?.innerText).match(/(?:学号|工号|编号|\bID)\s*[:：]?\s*([\w-]{4,})/i)?.[1]), 64)
+    const isDetail = Boolean(entityKey || entityLabel)
+    const loadError = !isDetail && !tokens.overlayLabels.length && visible(panel, '[role="alert"]')
+      .some((el) => /失败|无法加载|出错|不可用|error|failed/i.test(el.innerText))
+    return { activeTab, mainHeadings, emptyLabel: isDetail ? '' : emptyLabel, entityLabel, entityKey, isDetail, loadError }
   }
 
   function collectPanelSignatures() {

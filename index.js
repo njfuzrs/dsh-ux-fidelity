@@ -7,6 +7,7 @@
 import { isAbsolute, join, resolve } from 'node:path'
 
 import { comparePages } from './engine.js'
+import { analysisOptions, createPageAnalyses } from './analysis.js'
 import { assertEnvironmentReady, checkEnvironment, renderEnvironmentResult } from './environment.js'
 import { exploreDesign, resolveExploreOptions, summarizeExploreResult } from './explore.js'
 import { EXPLORE_LIMITS, readProjectConfig, saveProjectConfig } from './project-config.js'
@@ -552,7 +553,9 @@ const EXPLORE_RESULT_SCHEMA = {
 export function apply(ctx, rawConfig) {
   const config = resolveConfig(rawConfig)
   const active = new Set()
+  const analyses = createPageAnalyses()
   registerProjectRoutes(ctx, {
+    analyses,
     threshold: config.threshold,
     browserChannel: config.browserChannel,
     defaultReportRoot: () => workspaceFor(ctx),
@@ -584,6 +587,62 @@ export function apply(ctx, rawConfig) {
     () => ctx.tools.register(createExploreTool(ctx, config, active)),
     'dsh-ux-fidelity: design_fidelity_explore tool',
   )
+
+  ctx.effect(
+    () => ctx.tools.register(createPagesTool(ctx, config, active, analyses)),
+    'dsh-ux-fidelity: design_fidelity_pages tool',
+  )
+}
+
+function createPagesTool(ctx, config, active, analyses) {
+  return {
+    name: 'design_fidelity_pages',
+    description: 'Analyze supplied design and app URLs together. Clicks navigational controls in isolated browsers; use test pages, not live personal data. Returns paired views and local screenshots. Compare one chosen pair by its analysisId, designId and appId; paths are revalidated.',
+    parameters: {
+      type: 'object', additionalProperties: false, required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['analyze', 'compare'] },
+        ...EXPLORE_PARAMETERS.properties,
+        appUrl: PARAMETERS.properties.appUrl,
+        threshold: PARAMETERS.properties.threshold,
+        analysisId: { type: 'string' }, designId: { type: 'string' }, appId: { type: 'string' },
+      },
+    },
+    output: {
+      schema: { oneOf: [
+        { type: 'object', required: ['analysisId', 'pairs', 'sides'], properties: {
+          analysisId: { type: 'string' }, pairs: { type: 'array', items: { type: 'object' } }, sides: { type: 'object' },
+        } },
+        RESULT_SCHEMA,
+      ] },
+      render(args, value) {
+        if (args.action === 'compare') return renderResult(args, value)
+        const { analysisId, pairs, sides } = value
+        const lines = [`analysisId: ${analysisId}`]
+        for (const [label, side] of Object.entries(sides)) {
+          lines.push(`${label}: ${side.status}, ${side.states.length} ${side.error || ''}`, ...side.warnings)
+          for (const state of side.states) lines.push(`${state.id} ${state.name}: ${state.screenshotPath || '—'}`)
+        }
+        for (const pair of pairs) lines.push(`${pair.name}: ${pair.designId || '—'} ↔ ${pair.appId || '—'} · ${pair.status} ${pair.reason || ''}`)
+        return [{ type: 'text', text: lines.join('\n') }]
+      },
+    },
+    async execute(args, exec) {
+      const controller = new AbortController()
+      const signal = exec?.signal ? AbortSignal.any([controller.signal, exec.signal]) : controller.signal
+      const done = (async () => {
+        if (args.action === 'compare') return summarizeCheckResult(await analyses.compare(args, signal))
+        if (args.action !== 'analyze') throw new Error('action 必须是 analyze 或 compare')
+        const reportRoot = resolveReportRoot(args, workspaceFor(ctx, exec))
+        const options = await analysisOptions(args, { ...config, reportRoot })
+        await assertEnvironmentReady({ browserChannel: config.browserChannel })
+        return analyses.analyze(options, { signal })
+      })()
+      const entry = { controller, done }
+      active.add(entry)
+      try { return await done } finally { active.delete(entry) }
+    },
+  }
 }
 
 function createTool(ctx, config, active) {

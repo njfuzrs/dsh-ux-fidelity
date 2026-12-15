@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url'
 
 import { analyzeImages, collectRegionCandidates, collectTextElements } from './inpage.js'
 import { renderReport } from './report.js'
+import { replayView, restrictToViewing } from './page-state.js'
 
 const ACTION_TYPES = new Set(['click', 'fill', 'press', 'waitFor', 'wait'])
 const MAX_REPORT_REGIONS = 12
@@ -40,6 +41,7 @@ export function normalizePageUrl(value) {
  *   browserChannel?: string,
  *   reportRoot: string,
  *   signal?: AbortSignal,
+ *   verifiedTargets?: { design: object, app: object },
  * }} raw
  */
 export async function comparePages(raw) {
@@ -61,12 +63,14 @@ export async function comparePages(raw) {
     url: normalizePageUrl(requiredString(raw.designUrl, 'designUrl')),
     selector: optionalSelector(raw.designSelector),
     actions: normalizeActions(raw.designActions, 'designActions'),
+    target: raw.verifiedTargets?.design,
   }
   const app = {
     label: '应用',
     url: normalizePageUrl(requiredString(raw.appUrl, 'appUrl')),
     selector: optionalSelector(raw.appSelector),
     actions: normalizeActions(raw.appActions, 'appActions'),
+    target: raw.verifiedTargets?.app,
   }
 
   const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}`
@@ -103,8 +107,8 @@ export async function comparePages(raw) {
       colorScheme,
     }
 
-    const designCapture = await captureSide(browser, design, contextOptions, signal)
-    const appCapture = await captureSide(browser, app, contextOptions, signal)
+    const designCapture = await captureTarget(browser, design, contextOptions, signal)
+    const appCapture = await captureTarget(browser, app, contextOptions, signal)
     ensureActive(signal)
 
     const diffContext = await browser.newContext({ viewport: { width: 800, height: 600 } })
@@ -255,14 +259,27 @@ export async function comparePages(raw) {
   }
 }
 
+async function captureTarget(browser, side, contextOptions, signal) {
+  try {
+    return await captureSide(browser, side, contextOptions, signal)
+  } catch (error) {
+    if (!side.target || signal?.aborted || error?.code !== 'analysis-state-changed') throw error
+    // One fresh attempt for conditional startup dialogs. Never substitute
+    // the current page or entry if the expected view cannot be reproduced.
+    return captureSide(browser, side, contextOptions, signal)
+  }
+}
+
 /**
  * @param {import('playwright-core').Browser} browser
- * @param {{ label: string, url: string, selector: string | null, actions: object[] }} side
+ * @param {{ label: string, url: string, selector: string | null, actions: object[], target?: object }} side
  * @param {object} contextOptions
  * @param {AbortSignal | undefined} signal
  */
 async function captureSide(browser, side, contextOptions, signal) {
-  const context = await browser.newContext(contextOptions)
+  const context = await browser.newContext(side.target
+    ? { ...contextOptions, serviceWorkers: 'block', acceptDownloads: false } : contextOptions)
+  if (side.target) await restrictToViewing(context, side.url)
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
 
@@ -306,15 +323,19 @@ async function captureSide(browser, side, contextOptions, signal) {
 
   try {
     await raceAbort(page.goto(side.url, { waitUntil: 'load', timeout: 60000 }), signal)
-    await waitForPageReady(page, signal)
-    await runActions(page, side.actions, signal)
-    await waitForPageReady(page, signal)
+    if (side.target) {
+      await raceAbort(replayView(page, side.target), signal)
+    } else {
+      await waitForPageReady(page, signal)
+      await runActions(page, side.actions, signal)
+      await waitForPageReady(page, signal)
+    }
 
     if (side.selector) {
       const locator = page.locator(side.selector).first()
       await raceAbort(locator.waitFor({ state: 'visible', timeout: 15000 }), signal)
       await raceAbort(locator.scrollIntoViewIfNeeded({ timeout: 15000 }), signal)
-    } else {
+    } else if (!side.target) {
       await raceAbort(page.evaluate(() => {
         window.scrollTo(0, 0)
         document.documentElement.scrollTop = 0
@@ -381,6 +402,10 @@ async function captureSide(browser, side, contextOptions, signal) {
   } catch (error) {
     await context.close().catch(() => {})
     if (signal?.aborted) throw createAbortError()
+    if (side.target) {
+      if (error?.code === 'analysis-state-changed') throw error
+      throw new Error(`${side.label}页面加载或重放失败，请检查页面后重试。`)
+    }
     throw new Error(`${side.label}页面处理失败（${side.url}）：${errorMessage(error)}`)
   }
 }

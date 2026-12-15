@@ -44,6 +44,9 @@ function createResponse() {
       this.statusCode = status
       this.headers = headers
     },
+    write(chunk) {
+      this.body += String(chunk)
+    },
     end(chunk = '') {
       this.body += String(chunk)
     },
@@ -433,6 +436,102 @@ test('POST check rejects invalid input and an unavailable environment', async ()
   })
   assert.equal(envBlocked.status, 503)
   assert.equal(envBlocked.json.code, 'environment-not-ready')
+})
+
+test('paired routes stream both sides, expose only previews and compare exactly the chosen IDs', async () => {
+  await withTempDir(async (root) => {
+    const calls = []
+    const comparisons = []
+    const [route] = registerRoutes({
+      assertEnvironment: async () => {},
+      defaultReportRoot: root,
+      runExplore: async (input) => {
+        calls.push(input)
+        const side = input.designUrl === 'http://design.test' ? 'design' : 'app'
+        const dir = join(input.reportRoot, side)
+        await mkdir(dir, { recursive: true })
+        const states = []
+        for (const [index, name] of ['Overview', 'Team', 'Schedule'].entries()) {
+          const id = `S${index}`
+          const screenshot = `${id}.png`
+          const screenshotPath = join(dir, screenshot)
+          await writeFile(screenshotPath, `${side}-${id}`)
+          const selector = `#private-${side}-${id}`
+          states.push({ id, name, entry: index === 0, depth: index ? 1 : 0, screenshot, screenshotPath,
+            replayable: true, pathSummary: index ? [name] : [], pathActions: index ? [{ type: 'click', selector }] : [],
+            replay: { key: `${side}-${id}`, clicks: index ? [{ selector, label: name }] : [] } })
+          input.onState(states.length)
+        }
+        return { states, warnings: [], truncated: {}, stats: {} }
+      },
+      runCheck: async (input) => {
+        comparisons.push(input)
+        if (input.verifiedTargets.design.key === 'design-S1') {
+          throw Object.assign(new Error('状态变化'), { code: 'analysis-state-changed' })
+        }
+        return fakeCheckResult(join(input.reportRoot, 'run', 'report.html'))
+      },
+    })
+    const post = (name, body) => request(route, { method: 'POST', url: `${ROUTE_PREFIX}/${name}`, body: JSON.stringify(body) })
+    for (const name of ['analyze', 'compare-pair']) {
+      assert.equal((await request(route, { url: `${ROUTE_PREFIX}/${name}` })).status, 405)
+      assert.equal((await request(route, { url: `${ROUTE_PREFIX}/${name}`, peer: { principal: { kind: 'guest' } } })).status, 403)
+    }
+    const options = { designUrl: 'http://design.test', appUrl: 'http://app.test', width: 1220, height: 730,
+      colorScheme: 'dark', locale: 'zh-CN', maxDepth: 3, maxStates: 9, maxActionsPerState: 6, maxDurationMs: 20000 }
+    assert.equal((await post('analyze', { ...options, appUrl: '' })).status, 400)
+    assert.equal((await post('analyze', { ...options, maxDepth: 6 })).status, 400)
+    assert.equal(calls.length, 0)
+    const response = await post('analyze', options)
+    assert.match(response.headers['content-type'], /ndjson/)
+    const events = response.text.trim().split('\n').map((line) => JSON.parse(line))
+    assert.equal(events[0].design, 'running')
+    assert.equal(events[0].app, 'running')
+    assert.equal(events.at(-2).phase, 'pair')
+    assert.equal(events.at(-1).type, 'result')
+    const { analysisId, pairs, sides } = events.at(-1).result
+    assert.equal(pairs.length, 3)
+    assert.doesNotMatch(response.text, /#private-|pathActions|screenshotPath/)
+    assert.deepEqual(calls.map((call) => call.designUrl), [options.designUrl, options.appUrl])
+    for (const call of calls) {
+      assert.equal(call.paired, true)
+      for (const [key, value] of Object.entries(options)) if (!key.endsWith('Url')) assert.equal(call[key], value)
+    }
+    for (const [key, side] of Object.entries(sides)) {
+      const file = await request(route, { url: side.states[1].screenshotUrl })
+      assert.equal(file.text, `${key}-S1`)
+    }
+    assert.equal(comparisons.length, 0)
+    const chosen = { analysisId, designId: 'S2', appId: 'S1', appUrl: 'http://ignored.test', width: 640 }
+    assert.equal((await post('compare-pair', { ...chosen, analysisId: 'expired' })).status, 410)
+    assert.equal((await post('compare-pair', { ...chosen, appId: 'unknown' })).status, 400)
+    assert.equal((await post('compare-pair', { ...chosen, designId: 'S1' })).status, 409)
+    const compared = await post('compare-pair', chosen)
+    assert.equal(compared.status, 200)
+    assert.match(compared.json.reportUrl, /\/report\/.+\/report.html$/)
+    assert.equal(comparisons.length, 2)
+    assert.equal(comparisons[1].appUrl, options.appUrl)
+    assert.equal(comparisons[1].width, options.width)
+    assert.equal(comparisons[1].designActions[0].selector, '#private-design-S2')
+    assert.equal(comparisons[1].appActions[0].selector, '#private-app-S1')
+  })
+})
+
+test('paired analysis keeps the successful side and identifies a failed side', async () => {
+  const [route] = registerRoutes({
+    assertEnvironment: async () => {},
+    runExplore: async (input) => {
+      if (input.designUrl === 'http://app.test') throw new Error('HTTP 503')
+      return { states: [{ id: 'S0', entry: true, name: '入口', pathSummary: [], screenshot: 'S0.png' }] }
+    },
+  })
+  const response = await request(route, { method: 'POST', url: `${ROUTE_PREFIX}/analyze`,
+    body: JSON.stringify({ designUrl: 'http://design.test', appUrl: 'http://app.test' }) })
+  const { result } = JSON.parse(response.text.trim().split('\n').at(-1))
+  assert.equal(result.sides.design.states.length, 1)
+  assert.equal(result.sides.app.status, 'error')
+  assert.match(result.sides.app.error, /503/)
+  assert.equal(result.pairs[0].reason, 'side-unavailable')
 })
 
 test('GET explore returns owner-only budget metadata without running the browser', async () => {

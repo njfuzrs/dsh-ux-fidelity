@@ -1,10 +1,7 @@
 /**
  * UX fidelity — Client half.
  *
- * One page and its sidebar entry. Opening the page starts with a blocking
- * runtime environment preflight; after it passes the page covers entry setup.
- * Later steps (state mapping, comparison) extend this page without changing
- * the entry point.
+ * Review screenshot pairs from one analysis, then compare the selected rows.
  */
 
 window.__ModuleLoader__.load({
@@ -18,7 +15,8 @@ window.__ModuleLoader__.load({
     const CONFIG_ROUTE = '/dsh-ux-fidelity/api/config'
     const ENVIRONMENT_ROUTE = '/dsh-ux-fidelity/api/environment'
     const ENTRY_CHECK_ROUTE = '/dsh-ux-fidelity/api/entry-check'
-    const CHECK_ROUTE = '/dsh-ux-fidelity/api/check'
+    const ANALYZE_ROUTE = '/dsh-ux-fidelity/api/analyze'
+    const COMPARE_ROUTE = '/dsh-ux-fidelity/api/compare-pair'
     const EXPLORE_ROUTE = '/dsh-ux-fidelity/api/explore'
     const EXPLORE_LIMIT_FIELDS = ['maxDepth', 'maxActionsPerState', 'maxStates', 'maxDurationMs']
     const EXPLORE_LIMIT_LABELS = {
@@ -40,13 +38,6 @@ window.__ModuleLoader__.load({
       locale: 'zh-CN',
       colorScheme: 'light',
     })
-    const EMPTY_MAPPING = Object.freeze({
-      designSelector: '',
-      appSelector: '',
-      designActions: '',
-      appActions: '',
-      appliedPage: null,
-    })
     // Validation errors used to be stored as an inline notice. Drop those
     // values when restoring a panel session saved by an older client, so a
     // refresh does not bring back the old "fix the highlighted fields" text.
@@ -61,8 +52,6 @@ window.__ModuleLoader__.load({
       { key: 'stepCompare' },
     ]
 
-    const ACTION_TYPES = new Set(['click', 'fill', 'press', 'waitFor', 'wait'])
-    const ACTION_STATES = new Set(['attached', 'detached', 'hidden', 'visible'])
     const ENTRY_FIELD_IDS = {
       designUrl: 'dsh-df-design-url',
       appUrl: 'dsh-df-app-url',
@@ -70,29 +59,21 @@ window.__ModuleLoader__.load({
       height: 'dsh-df-height',
       locale: 'dsh-df-locale',
     }
-    const MAPPING_FIELD_IDS = {
-      designSelector: 'dsh-df-design-selector',
-      appSelector: 'dsh-df-app-selector',
-      designActions: 'dsh-df-design-actions',
-      appActions: 'dsh-df-app-actions',
-    }
-
     const zh = {
       sidebarLabel: 'UX还原度检查',
       eyebrow: 'UX FIDELITY',
       title: 'UX还原度检查',
-      subtitle: '打开页面会先自动检查运行环境；准备好项目、入口和截图条件后再运行对比分析。',
+      subtitle: '填写两个入口，核对页面截图，再对勾选的页面进行还原度检查。',
       flowLabel: '准备流程',
       flowActionsLabel: '流程操作',
-      stepEntry: '入口配置',
+      stepEntry: '入口设置',
       stepPages: '页面与状态',
       stepCompare: '对比分析',
       stepDone: '已完成',
-      projectTitle: '项目与入口',
-      projectIntro: '选择实际的前端项目。项目配置不是必填项，下面的入口和截图条件可以直接填写。',
+      projectTitle: '入口设置',
       projectConfigSwitch: '使用项目配置（可选）',
       projectConfigHelp: '打开并填写项目根目录后，可读取和保存该目录下的 dsh-ux-fidelity.config.json。',
-      projectConfigOffHint: '关闭后不读写配置文件；下面的入口和截图条件只在当前页面生效，不会保存。',
+      projectConfigOffHint: '当前仅在此标签页使用。开启后可读取和保存项目默认值。',
       projectConfigOffDirtyHint: '项目配置已关闭；当前填写包含未保存的修改，只在当前页面生效。',
       projectLabel: '项目根目录',
       projectPlaceholder: '选择项目目录，或输入绝对路径',
@@ -197,25 +178,75 @@ window.__ModuleLoader__.load({
       nextStep: '下一步',
       previousStep: '上一步',
       pagesTitle: '页面与状态',
-      pagesIntro: '选择要对比的设计稿画面，再确认实现页面能显示相同内容。不配置时，直接对比两边的入口。',
-      exploreTitle: '选择设计稿画面',
-      exploreIntro: '自动点击设计稿中的可见控件，找出可以对比的页面和弹窗。',
-      exploreStart: '自动分析设计稿',
+      pagesIntro: '同时分析设计稿和实现页面，找出对应的页面和弹窗。看过左右截图后，勾选需要对比的画面。',
+      pagesSetup: '设置并分析',
+      pagesStart: '开始分析',
+      pagesCancel: '取消分析',
+      pagesCancelled: '已取消分析。',
+      pagesSetupTitle: '确认分析设置',
+      pagesCapture: '两侧使用相同的截图条件和分析范围，每侧单独计数。',
+      pagesReplace: '分析完成后会替换当前截图，需重新勾选。',
+      pagesCommon: '常用',
+      pagesEntryOnly: '仅入口',
+      pagesCustom: '自定义',
+      pagesPassive: '只采集两侧首次打开的画面，不点击控件。',
+      pagesActive: '将在两侧自动点击页面控件。请使用测试环境和测试数据。',
+      pagesProgress: '正在查找页面',
+      pagesPairing: '正在匹配两侧画面',
+      pagesSideRunning: '分析中',
+      pagesSideDone: '完成',
+      pagesSidePartial: '已获取部分结果',
+      pagesSideError: '分析失败',
+      pagesSideCount: '发现 {count} 个画面',
+      pagesPartialHint: '部分页面可能未被发现。可以先对比已有配对，或调整范围后重新分析。',
+      pagesNone: '没有找到页面。请检查入口或查看分析详情后重试。',
+      pagesDetails: '分析详情',
+      pagesExpired: '本次分析已过期，请重新分析并勾选需要对比的页面。',
+      pagesNext: '下一步 · 已选 {count} 对',
+      pagesHint: '勾选需要对比的页面。点击任一截图，可放大查看两侧画面。',
+      pagesReviewHint: '先核对两侧截图，确认配对后再勾选。也可以更换右侧画面。',
+      pagesRetryHint: '当前没有可对比的配对。请核对入口和分析范围后重试。',
+      pagesPick: '加入对比',
+      pagesPickAll: '全选可对比项',
+      pagesClear: '清空选择',
+      pagesPairSummary: '可对比 {ready} · 待确认 {review} · 未配对 {missing}',
+      pagesEntry: '初始页面',
+      pagesReview: '待确认',
+      pagesMissing: '本次未发现',
+      pagesNoShot: '截图加载失败',
+      pagesNoPair: '未配对',
+      pagesChoose: '选择实现画面',
+      pagesReplaceApp: '更换实现画面',
+      pagesResetApp: '取消配对',
+      pagesConfirm: '确认配对',
+      pagesConfirmed: '已确认配对。勾选「加入对比」后才会进入下一步。',
+      pagesCandidates: '请选择右侧画面。确认后，仍需勾选才会加入对比。',
+      pagesCandidatesNone: '没有可用的实现画面。可先取消其他行的配对，或调整分析范围后重试。',
+      pagesSuggested: '推荐',
+      pagesEntryDiff: '首屏内容可能不同，请核对截图。',
+      pagesDataDiff: '两侧数据可能不同，请核对截图。',
+      pagesAmbiguous: '有多个可能的实现画面。',
+      pagesUncertain: '请核对对应画面。',
+      pagesUnreplayable: '无法再次打开此画面，请重新分析。',
+      pagesSideUnavailable: '此侧分析失败',
+      pagesPaths: '查看路径',
+      pagesZoom: '放大',
+      pagesFit: '适应窗口',
+      batchIntro: '将按顺序重新打开已选的 {count} 对页面，核对画面并分别生成报告。',
+      batchPending: '等待对比',
+      batchStop: '停止对比',
+      batchStopped: '已停止对比。已完成的报告仍可查看。',
+      batchRunning: '正在对比第 {current} / {count} 对',
+      batchResult: '对比完成 · 成功 {done} 对 · 失败 {failed} 对',
+      batchChanged: '页面未能回到所选状态，请返回上一步重新分析。',
       exploreRerun: '重新分析',
-      exploreRetry: '重新分析',
       exploreRange: '分析范围',
       exploreRangeValues: '{maxDepth} 步 · 每界面 {maxActionsPerState} 个控件 · 最多 {maxStates} 个界面 · {maxDurationMs} 秒',
-      exploreRangeUsed: '本次参数',
-      exploreRangePrevious: '上次成功分析的参数',
-      exploreRangeNext: '改动将在下次分析生效。',
       exploreRangeLoading: '正在读取分析参数…',
       exploreRangeLoadError: '无法读取分析参数。',
       exploreRangeRetry: '重试读取参数',
-      exploreRangeReset: '恢复插件默认值',
-      exploreRangeSave: '保存为项目默认',
+      exploreRangeSave: '将截图条件和分析范围保存为项目默认值',
       exploreRangeCreate: '保存入口与项目默认值',
-      exploreRangeSaved: '已保存项目分析默认值。',
-      exploreRangeLocal: '当前参数只用于此标签页。启用并读取项目配置后可保存为项目默认。',
       exploreRangeAllowed: '范围 {min}–{max}，插件默认 {value}。',
       exploreRangeInvalid: '请输入 {min}–{max} 范围内的整数。',
       exploreRangeInvalidTime: '请输入 {min}–{max} 秒，最多保留三位小数。',
@@ -224,152 +255,32 @@ window.__ModuleLoader__.load({
       exploreRangeMaxActions: '每个界面最多尝试的控件数',
       exploreRangeMaxStates: '最多保留的界面数（含入口）',
       exploreRangeMaxDuration: '最长探索时间（秒）',
-      exploreRangeAdjust: '调整 {field}',
-      explorePartialScan: '部分界面达到页面元素扫描上限。',
-      explorePartialScanCount: '部分界面达到 {n} 个页面元素的扫描上限。',
-      exploreRunning: '正在分析…',
-      exploreRunningHint: '正在自动点击设计稿并记录页面状态，复杂页面可能需要几十秒到几分钟。',
-      exploreEnvNotReady: '运行环境未就绪，暂时不能分析设计稿。',
-      exploreDesignRequired: '请先填写有效的设计稿地址。',
       exploreFailed: '分析失败',
       exploreInvalidResponse: '分析服务返回了无效的结果。',
-      exploreSummary: '发现 {n} 个界面，其中 {overlays} 个含弹窗',
-      exploreEntryBadge: '入口',
-      exploreOverlayBadge: '弹窗',
-      exploreDepthBadge: '{n} 次点击',
       exploreEntryPath: '从入口直接开始，无需动作',
-      exploreApply: '选择此页面进行对比',
-      exploreApplyEntry: '选择入口页面进行对比',
-      exploreDetails: '分析详情与探索记录',
-      exploreDuration: '耗时 {seconds} 秒 · 到达其他界面 {count} 次（含重复到达）',
-      exploreSearch: '搜索页面或操作',
-      exploreNoMatch: '没有匹配的页面，试试其他关键词。',
-      exploreEntryGroup: '入口及直接打开的页面',
-      exploreExample: '示例：{name}',
-      exploreApplyExample: '用示例进行对比（{name}）',
-      exploreExampleHint: '多个操作可到达同类界面。这里只预览和采用下方所示的示例路径，其他入口的数据可能不同。',
-      exploreRelated: '查看示例',
-      exploreRevisit: '与 {id} 同类，内容可能不同',
-      exploreReplayError: '这条路径重放失败，请核对操作后手动配置。',
-      exploreApplied: '已选为对比目标',
-      exploreReplace: '这会替换已填写的设计稿操作，是否继续？',
-      exploreClear: '切换到入口会清空已填写的设计稿操作，是否继续？',
-      exploreConfirm: '确认切换',
       exploreCancel: '取消',
-      targetsTitle: '当前对比目标',
-      targetEntry: '入口页面（无需操作）',
-      targetCustom: '自定义操作',
-      targetOther: '填写或按键 {n} 次',
-      targetWait: '仅等待，不操作页面',
-      targetInvalid: '操作有误，请检查 JSON',
-      targetEdit: '查看或编辑操作',
-      targetConfigure: '配置对应操作',
-      targetMismatch: '只有一侧配置了页面操作。请确认另一侧打开入口后就能显示相同内容，或补充对应操作。',
-      targetCheck: '两侧的操作已分别配置，请确认截图时显示相同页面和数据。',
-      mappingAdvanced: '高级设置 · 比较区域与操作 JSON',
-      exploreWarnings: '注意',
-      exploreNote: '点击缩略图只会预览。选择对比目标后，仅更新设计稿一侧。',
-      exploreEmpty: '没有发现可重放的新页面状态。',
-      exploreViewsLabel: '分析结果视图',
-      exploreViewStates: '页面列表',
-      exploreViewMap: '页面关系图',
-      exploreViewLog: '探索记录',
-      exploreMetricStates: '发现状态',
-      exploreMetricOverlays: '含弹层 {n} 个',
-      exploreMetricProbes: '尝试点击',
-      exploreMetricEdges: '记录 {n} 条动作',
-      exploreMetricMerged: '数据变化（已合并）',
-      exploreMetricMergedSub: '不生成新状态',
-      exploreMetricFailures: '失败',
-      exploreMetricFailureSub: '点击 {click} 次 · 路径重放 {replay} 次',
-      explorePartial: '可能还有未发现的界面',
-      explorePartialTimedOut: '达到时间上限 {n} 秒',
-      explorePartialMaxStates: '达到状态上限 {n}',
-      explorePartialMaxDepth: '第 {n} 步到达的界面未继续探索。',
-      explorePartialMaxActions: '部分界面的候选控件超过 {n} 个。',
-      explorePartialUnexpanded: '{n} 个状态未展开',
-      exploreSkipped: '被遮挡的候选控件（累计）{blocked} 个；外部跳转 {external} 个（已忽略）。',
-      exploreMethodTitle: '这些结果是怎么得到的',
-      exploreMethodBody: '每个候选动作都会在一个全新的浏览器上下文中重新打开设计稿：从入口重放到当前状态，确认界面一致后再执行点击。截图来自真实页面，路径由真实点击产生。',
-      exploreMethodLimits: '相同结构的界面会合并为一个状态；数据变化只记为动作边，不生成新状态。状态名称是自动取的，可能不准确，请以截图和路径为准。',
-      explorePathTitle: '如何进入这个页面',
-      explorePathVerified: '路径已复验',
-      explorePathUnverified: '路径未复验',
-      exploreVerifiedHelp: '探索时曾从入口重新打开并完整重放到该状态，界面结构一致。',
-      exploreUnverifiedHelp: '这次探索没有从入口独立重放到该状态并核对；采用前请以截图为准。',
-      exploreActionsTitle: '从这里可以进入',
-      exploreActionCandidates: '候选动作 {n} 个',
-      exploreActionCandidatesExplored: '纳入探索 {n} 个',
-      exploreActionTried: '记录尝试 {n} 次',
-      exploreNoAttempts: '没有从这个状态继续尝试动作，可能已达到深度、数量或时间上限，或该状态下没有可见控件。',
-      exploreActionJson: '查看将填入的动作 JSON',
       exploreScreenshotOpen: '放大截图',
-      exploreScreenshotTitle: '状态截图',
       exploreScreenshotUnavailable: '没有可用截图',
-      exploreScreenshotAlt: '状态 {id} 的截图',
       exploreScreenshotClose: '关闭截图',
-      exploreSelectHint: '选择一个状态查看截图、路径和动作证据。',
-      exploreMapHint: '连线表示发现路径，只画产生新状态的点击。回跳、数据变化、失败等动作见“探索记录”。',
-      exploreMapOther: '另有 {n} 次点击没有产生新状态或指向已发现的界面。',
-      exploreLogHint: '每一行对应一次真实点击：从哪个状态、执行什么动作、得到什么结果。',
-      exploreLogLabel: '探索记录',
-      exploreLogFrom: '起点状态',
-      exploreLogAction: '动作',
-      exploreLogResult: '结果',
-      exploreLogEmpty: '没有记录到动作边。',
-      exploreLogCoverage: '共尝试 {probes} 次点击，记录了 {edges} 条动作结果；其余尝试没有形成边，见上方注意。',
-      exploreEffectNavigate: '页面跳转',
-      exploreEffectOverlay: '打开弹层',
-      exploreEffectState: '界面切换',
-      exploreEffectRevisit: '已发现的页面类型',
-      exploreEffectData: '数据变化（已合并）',
-      exploreEffectNoop: '无变化',
-      exploreEffectFailed: '点击失败',
-      exploreEffectExternal: '外部跳转（已忽略）',
-      exploreEffectBudget: '达到探索上限',
-      exploreEffectOther: '其它',
-      designSelectorLabel: '设计稿选择器（可选）',
-      appSelectorLabel: '实现页面选择器（可选）',
-      selectorHelp: '只比较该选择器匹配的元素；建议设计稿和实现两侧同时填写或同时留空。',
-      selectorPlaceholder: 'main',
-      designActionsLabel: '设计稿动作（可选，JSON 数组）',
-      appActionsLabel: '实现页面动作（可选，JSON 数组）',
-      actionsHelp: '截图前依次执行。支持 click、fill、press、waitFor、wait；留空表示不执行动作。',
-      actionsPlaceholder: '[{"type":"click","selector":"[data-tab=\\"profile\\"]"}]',
-      invalidJson: '不是有效的 JSON',
-      actionsMustBeArray: '动作必须是 JSON 数组。',
-      actionsInvalid: '动作格式不正确，请检查 type、selector、key 和 state。',
       compareTitle: '对比分析',
-      compareIntro: '确认入口与截图条件后运行对比。检查会在本机启动无头 Chrome，分别截图并生成报告。',
       compareDesign: '设计稿',
       compareApp: '实现页面',
       compareCapture: '截图条件',
-      compareSelectors: '比较区域',
-      compareActions: '页面动作',
-      compareWholePage: '整个视口',
-      compareNoActions: '无',
       runButton: '开始对比',
       rerunButton: '重新对比',
       runningButton: '正在对比…',
-      runStarting: '正在启动浏览器并截图对比，请稍候…',
       runEnvNotReady: '运行环境未就绪，暂时不能对比；请打开上方的“查看详情”处理后再重新检测。',
       runEnvChecking: '正在检查运行环境，通过后才能运行对比。',
-      runUnsavedHint: '当前填写有未保存的修改；本次对比会直接使用当前页面填写的值，不会写入配置文件。',
-      runInlineHint: '未使用项目配置：本次对比会直接使用当前页面填写的值，不会写入配置文件。',
       runFailed: '对比失败',
       runInvalidResponse: '对比服务返回了无效结果。',
-      runDone: '对比完成。',
-      resultTitle: '对比结果',
       resultDifference: '差异像素',
       resultRegions: '差异区域',
       resultStyleFindings: '样式差异',
       resultWarnings: '注意',
-      resultReport: '报告',
       viewReport: '查看报告',
       reportViewerTitle: '对比报告',
       reportViewerClose: '关闭报告',
       reportViewerFrameTitle: '对比报告内容',
-      regionsTitle: '主要差异区域',
       toastRegion: '页面提示',
       toastDismiss: '关闭提示',
     }
@@ -378,18 +289,17 @@ window.__ModuleLoader__.load({
       sidebarLabel: 'UX fidelity check',
       eyebrow: 'UX FIDELITY',
       title: 'UX fidelity check',
-      subtitle: 'The runtime environment is checked automatically on open. Prepare the project, entry points and capture settings before running a comparison.',
+      subtitle: 'Enter two addresses, review the screenshots, then compare the selected views.',
       flowLabel: 'Preparation flow',
       flowActionsLabel: 'Flow actions',
       stepEntry: 'Entry setup',
       stepPages: 'Pages & states',
       stepCompare: 'Comparison',
       stepDone: 'done',
-      projectTitle: 'Project and entry',
-      projectIntro: 'Choose the actual frontend project. Project config is not required, so the entry and capture fields below can be filled in directly.',
+      projectTitle: 'Entry setup',
       projectConfigSwitch: 'Use project config (optional)',
       projectConfigHelp: 'When on and a project root is entered, the page can read and save dsh-ux-fidelity.config.json there.',
-      projectConfigOffHint: 'When off, no config file is read or written; the entry and capture fields below only apply to this page and are not saved.',
+      projectConfigOffHint: 'Changes apply to this tab only. Turn on to read and save project defaults.',
       projectConfigOffDirtyHint: 'Project config is off; the current fields include unsaved changes and only apply to this page.',
       projectLabel: 'Project root',
       projectPlaceholder: 'Choose a project directory, or enter an absolute path',
@@ -494,25 +404,75 @@ window.__ModuleLoader__.load({
       nextStep: 'Next',
       previousStep: 'Previous',
       pagesTitle: 'Pages & states',
-      pagesIntro: 'Choose a design view and check that the app shows the same content. By default, both start at their entry pages.',
-      exploreTitle: 'Choose a design view',
-      exploreIntro: 'Click through visible controls automatically to discover pages and dialogs.',
-      exploreStart: 'Analyze design source',
+      pagesIntro: 'Analyze the design and app together to find matching views and dialogs. Review the screenshots and choose which pairs to compare.',
+      pagesSetup: 'Set up analysis',
+      pagesStart: 'Start analysis',
+      pagesCancel: 'Cancel analysis',
+      pagesCancelled: 'Analysis canceled.',
+      pagesSetupTitle: 'Confirm analysis settings',
+      pagesCapture: 'Both sides use the same capture settings and limits. Each limit applies independently to each side.',
+      pagesReplace: 'A completed analysis replaces these screenshots and clears your selection.',
+      pagesCommon: 'Standard',
+      pagesEntryOnly: 'Entry only',
+      pagesCustom: 'Custom',
+      pagesPassive: 'Capture only the two initial views without clicking any controls.',
+      pagesActive: 'Analysis clicks controls on both sides automatically. Use test environments and test data.',
+      pagesProgress: 'Finding views',
+      pagesPairing: 'Matching views',
+      pagesSideRunning: 'Analyzing',
+      pagesSideDone: 'Complete',
+      pagesSidePartial: 'Partial results',
+      pagesSideError: 'Analysis failed',
+      pagesSideCount: 'Found {count} views',
+      pagesPartialHint: 'Some views may be missing. Compare available pairs or adjust the scope and analyze again.',
+      pagesNone: 'No views found. Check the entries or analysis details and try again.',
+      pagesDetails: 'Analysis details',
+      pagesExpired: 'This analysis has expired. Analyze again and select the pairs you want to compare.',
+      pagesNext: 'Next · {count} selected',
+      pagesHint: 'Select the pairs to compare. Click either screenshot to enlarge both.',
+      pagesReviewHint: 'Confirm a match before including it in the comparison. You can also replace the app screenshot.',
+      pagesRetryHint: 'No pairs are available. Check both entries and the analysis scope, then try again.',
+      pagesPick: 'Include in comparison',
+      pagesPickAll: 'Select available pairs',
+      pagesClear: 'Clear selection',
+      pagesPairSummary: 'Ready {ready} · Review {review} · Unpaired {missing}',
+      pagesEntry: 'Initial view',
+      pagesReview: 'Review',
+      pagesMissing: 'Not found in this run',
+      pagesNoShot: 'Screenshot failed to load',
+      pagesNoPair: 'Unpaired',
+      pagesChoose: 'Choose app view',
+      pagesReplaceApp: 'Change app view',
+      pagesResetApp: 'Unpair',
+      pagesConfirm: 'Confirm match',
+      pagesConfirmed: 'Match confirmed. Select “Include in comparison” to compare this pair.',
+      pagesCandidates: 'Choose the app view on the right. Confirming a match does not select it for comparison.',
+      pagesCandidatesNone: 'No app views are available. Unpair another row or adjust the scope and analyze again.',
+      pagesSuggested: 'Suggested',
+      pagesEntryDiff: 'The initial views may differ. Check the screenshots.',
+      pagesDataDiff: 'The data may differ. Review both screenshots.',
+      pagesAmbiguous: 'Several app views might match.',
+      pagesUncertain: 'Check that these views match.',
+      pagesUnreplayable: 'This view could not be reopened. Please analyze again.',
+      pagesSideUnavailable: 'Analysis failed on this side',
+      pagesPaths: 'View paths',
+      pagesZoom: 'Zoom in',
+      pagesFit: 'Fit to window',
+      batchIntro: 'Reopen the {count} selected pairs in order, verify their states, and create a report for each.',
+      batchPending: 'Queued',
+      batchStop: 'Stop comparison',
+      batchStopped: 'Comparison stopped. Completed reports are still available.',
+      batchRunning: 'Comparing {current} of {count}',
+      batchResult: 'Comparison complete · {done} succeeded · {failed} failed',
+      batchChanged: 'Could not return to the selected view. Go back and analyze again.',
       exploreRerun: 'Analyze again',
-      exploreRetry: 'Analyze again',
       exploreRange: 'Exploration limits',
       exploreRangeValues: '{maxDepth} steps · {maxActionsPerState} controls per view · up to {maxStates} views · {maxDurationMs} s',
-      exploreRangeUsed: 'Limits used',
-      exploreRangePrevious: 'Limits used in the last successful analysis',
-      exploreRangeNext: 'Changes apply to the next analysis.',
       exploreRangeLoading: 'Loading exploration limits…',
       exploreRangeLoadError: 'Could not load exploration limits.',
       exploreRangeRetry: 'Retry loading limits',
-      exploreRangeReset: 'Restore plugin defaults',
-      exploreRangeSave: 'Save as project defaults',
+      exploreRangeSave: 'Save capture settings and limits as project defaults',
       exploreRangeCreate: 'Save entry points and project defaults',
-      exploreRangeSaved: 'Project exploration defaults saved.',
-      exploreRangeLocal: 'These limits apply to this tab. Enable and load project config to save them as project defaults.',
       exploreRangeAllowed: 'Range {min}–{max}, plugin default {value}.',
       exploreRangeInvalid: 'Enter an integer from {min} to {max}.',
       exploreRangeInvalidTime: 'Enter {min}–{max} seconds with up to three decimal places.',
@@ -521,152 +481,32 @@ window.__ModuleLoader__.load({
       exploreRangeMaxActions: 'Maximum controls tried per view',
       exploreRangeMaxStates: 'Maximum views to keep (including the entry)',
       exploreRangeMaxDuration: 'Maximum exploration time (seconds)',
-      exploreRangeAdjust: 'Adjust {field}',
-      explorePartialScan: 'Some views hit the page element scan limit.',
-      explorePartialScanCount: 'Some views hit the scan limit of {n} page elements.',
-      exploreRunning: 'Analyzing…',
-      exploreRunningHint: 'Clicking through the design source and recording page states. Complex prototypes can take tens of seconds to a few minutes.',
-      exploreEnvNotReady: 'The runtime environment is not ready, so the design source cannot be analyzed yet.',
-      exploreDesignRequired: 'Fill in a valid design source first.',
       exploreFailed: 'Analysis failed',
       exploreInvalidResponse: 'The analysis service returned an invalid result.',
-      exploreSummary: 'Found {n} views, including {overlays} with overlays',
-      exploreEntryBadge: 'Entry',
-      exploreOverlayBadge: 'Overlay',
-      exploreDepthBadge: 'Clicks: {n}',
       exploreEntryPath: 'Starts at the entry with no actions',
-      exploreApply: 'Use this view for comparison',
-      exploreApplyEntry: 'Compare the entry page',
-      exploreDetails: 'Analysis details and activity log',
-      exploreDuration: '{seconds} s elapsed · {count} transitions including revisits',
-      exploreSearch: 'Search pages or actions',
-      exploreNoMatch: 'No matching pages. Try a different search.',
-      exploreEntryGroup: 'Entry and directly linked pages',
-      exploreExample: 'Example: {name}',
-      exploreApplyExample: 'Compare this example ({name})',
-      exploreExampleHint: 'Several actions reach this type of view. Only the example path below is previewed and applied. Other paths may show different data.',
-      exploreRelated: 'Preview example',
-      exploreRevisit: 'Same view type as {id}; content may differ',
-      exploreReplayError: 'Replay failed. Check this path and configure the actions manually.',
-      exploreApplied: 'Selected for comparison',
-      exploreReplace: 'Replace your existing design actions?',
-      exploreClear: 'Returning to the entry will clear your design actions. Continue?',
-      exploreConfirm: 'Confirm change',
       exploreCancel: 'Cancel',
-      targetsTitle: 'Current comparison targets',
-      targetEntry: 'Entry page (no actions)',
-      targetCustom: 'Custom actions',
-      targetOther: 'Fill or key actions: {n}',
-      targetWait: 'Wait only, no interaction',
-      targetInvalid: 'Invalid actions. Check the JSON.',
-      targetEdit: 'Review or edit actions',
-      targetConfigure: 'Configure matching actions',
-      targetMismatch: 'Only one side has interactions. Check that the other entry already shows the same content or configure matching actions.',
-      targetCheck: 'Both sides have actions. Check that they show the same page and data at capture time.',
-      mappingAdvanced: 'Advanced · Compared regions and action JSON',
-      exploreWarnings: 'Notes',
-      exploreNote: 'Thumbnails only preview a view. Choosing a target changes the design side only.',
-      exploreEmpty: 'No replayable new page state was discovered.',
-      exploreViewsLabel: 'Analysis result views',
-      exploreViewStates: 'Pages',
-      exploreViewMap: 'Page map',
-      exploreViewLog: 'Explore log',
-      exploreMetricStates: 'States found',
-      exploreMetricOverlays: '{n} overlays',
-      exploreMetricProbes: 'Clicks tried',
-      exploreMetricEdges: '{n} recorded actions',
-      exploreMetricMerged: 'Data changes (merged)',
-      exploreMetricMergedSub: 'No new state',
-      exploreMetricFailures: 'Failures',
-      exploreMetricFailureSub: 'click {click} · path replay {replay}',
-      explorePartial: 'Some views may be missing',
-      explorePartialTimedOut: 'time limit {n}s',
-      explorePartialMaxStates: 'state limit {n}',
-      explorePartialMaxDepth: 'Views reached on step {n} were not explored further.',
-      explorePartialMaxActions: 'Some views had more than {n} candidate controls.',
-      explorePartialUnexpanded: '{n} states not expanded',
-      exploreSkipped: 'Blocked controls (cumulative) {blocked}; external navigations {external} (ignored).',
-      exploreMethodTitle: 'How these results were produced',
-      exploreMethodBody: 'Each candidate action reopens the design source in a fresh browser context, replays the path from the entry to the current state, verifies the interface, then clicks. Screenshots come from the real page; paths come from real clicks.',
-      exploreMethodLimits: 'Structurally identical interfaces merge into one state; data-only changes become edges instead of states. State names are generated automatically and may be inaccurate; use the screenshot and path as evidence.',
-      explorePathTitle: 'How to reach this view',
-      explorePathVerified: 'Path re-verified',
-      explorePathUnverified: 'Path not re-verified',
-      exploreVerifiedHelp: 'The explorer reopened the design source from the entry and replayed this exact path; the interface matched.',
-      exploreUnverifiedHelp: 'This run did not independently replay this full path; check the screenshot before using it.',
-      exploreActionsTitle: 'Where you can go from here',
-      exploreActionCandidates: '{n} candidate actions',
-      exploreActionCandidatesExplored: '{n} explored',
-      exploreActionTried: '{n} recorded trials',
-      exploreNoAttempts: 'No actions were tried from this state. It may have reached a depth, count or time limit, or have no visible controls.',
-      exploreActionJson: 'Show the action JSON to apply',
       exploreScreenshotOpen: 'Open screenshot',
-      exploreScreenshotTitle: 'State screenshot',
       exploreScreenshotUnavailable: 'No screenshot available',
-      exploreScreenshotAlt: 'Screenshot of state {id}',
       exploreScreenshotClose: 'Close screenshot',
-      exploreSelectHint: 'Select a state to see its screenshot, path and action evidence.',
-      exploreMapHint: 'Lines show the discovery path and only draw clicks that produced a new state. Revisits, data changes and failures are in the explore log.',
-      exploreMapOther: '{n} more clicks did not produce a new state or led to an already discovered interface.',
-      exploreLogHint: 'Each row is one real click: which state it started from, what was clicked, and what happened.',
-      exploreLogLabel: 'Explore log',
-      exploreLogFrom: 'From state',
-      exploreLogAction: 'Action',
-      exploreLogResult: 'Result',
-      exploreLogEmpty: 'No action edges were recorded.',
-      exploreLogCoverage: '{probes} clicks were tried and {edges} action results recorded; the rest produced no edge, see the notes above.',
-      exploreEffectNavigate: 'Page navigation',
-      exploreEffectOverlay: 'Overlay opened',
-      exploreEffectState: 'View changed',
-      exploreEffectRevisit: 'Known view type',
-      exploreEffectData: 'Data change (merged)',
-      exploreEffectNoop: 'No change',
-      exploreEffectFailed: 'Click failed',
-      exploreEffectExternal: 'External navigation (ignored)',
-      exploreEffectBudget: 'Exploration limit reached',
-      exploreEffectOther: 'Other',
-      designSelectorLabel: 'Design selector (optional)',
-      appSelectorLabel: 'App selector (optional)',
-      selectorHelp: 'Compare only the element this selector matches; fill both sides or leave both empty.',
-      selectorPlaceholder: 'main',
-      designActionsLabel: 'Design actions (optional, JSON array)',
-      appActionsLabel: 'App actions (optional, JSON array)',
-      actionsHelp: 'Run in order before capture. Supports click, fill, press, waitFor, wait; leave empty for no actions.',
-      actionsPlaceholder: '[{"type":"click","selector":"[data-tab=\\"profile\\"]"}]',
-      invalidJson: 'Not valid JSON',
-      actionsMustBeArray: 'Actions must be a JSON array.',
-      actionsInvalid: 'Invalid action: check type, selector, key and state.',
       compareTitle: 'Comparison',
-      compareIntro: 'Confirm the entry points and capture settings, then run the comparison. A headless Chrome captures both sides locally and writes a report.',
       compareDesign: 'Design',
       compareApp: 'App',
       compareCapture: 'Capture settings',
-      compareSelectors: 'Compared region',
-      compareActions: 'Page actions',
-      compareWholePage: 'Whole viewport',
-      compareNoActions: 'None',
       runButton: 'Run comparison',
       rerunButton: 'Run again',
       runningButton: 'Comparing…',
-      runStarting: 'Starting the browser, capturing and comparing. This can take a few seconds to half a minute…',
       runEnvNotReady: 'The runtime environment is not ready, so a comparison cannot run yet. Open "View details" above, resolve it, then check again.',
       runEnvChecking: 'The runtime environment is still being checked. A comparison can run after it passes.',
-      runUnsavedHint: 'The current fields have unsaved changes. This run uses the current values and does not write the config file.',
-      runInlineHint: 'Project config is off. This run uses the values on this page and does not write the config file.',
       runFailed: 'Comparison failed',
       runInvalidResponse: 'The comparison service returned an invalid result.',
-      runDone: 'Comparison complete.',
-      resultTitle: 'Result',
       resultDifference: 'Changed pixels',
       resultRegions: 'Difference regions',
       resultStyleFindings: 'Style findings',
       resultWarnings: 'Notes',
-      resultReport: 'Report',
       viewReport: 'View report',
       reportViewerTitle: 'Comparison report',
       reportViewerClose: 'Close report',
       reportViewerFrameTitle: 'Comparison report content',
-      regionsTitle: 'Top difference regions',
       toastRegion: 'Page notifications',
       toastDismiss: 'Dismiss notification',
     }
@@ -714,12 +554,15 @@ window.__ModuleLoader__.load({
   line-height: 1.6;
 }
 .dsh-df-flow {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 4px;
-  border-radius: var(--dsw-radius-lg, 12px);
-  background: var(--dsw-alias-bg-module-platform);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-2);
 }
 .dsh-df-steps {
   display: flex;
@@ -742,7 +585,7 @@ window.__ModuleLoader__.load({
   height: 34px;
   padding: 0 12px;
   border: .5px solid transparent;
-  border-radius: var(--dsw-radius-md, 10px);
+  border-radius: 10px;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
@@ -765,8 +608,8 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-primary);
 }
 .dsh-df-step.is-current .dsh-df-step-button {
-  border-color: var(--dsw-alias-border-l3);
-  background: var(--dsw-alias-bg-layer-3);
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
   font-weight: 500;
   cursor: default;
@@ -1035,14 +878,14 @@ window.__ModuleLoader__.load({
 .dsh-df-button:disabled { opacity: .45; cursor: not-allowed; }
 .dsh-df-button-primary {
   border-color: transparent;
-  background: var(--dsw-alias-button-primary-fill);
-  color: var(--dsw-alias-label-primary-foreground);
+  background: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-bg-base);
   font-weight: 500;
 }
 .dsh-df-button-primary:hover:not(:disabled) {
   border-color: transparent;
-  background: var(--dsw-alias-button-primary-hover);
-  color: var(--dsw-alias-label-primary-foreground);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 86%, var(--dsw-alias-bg-base));
+  color: var(--dsw-alias-bg-base);
 }
 .dsh-df-button-danger {
   border-color: var(--dsw-alias-state-error-primary);
@@ -1159,11 +1002,13 @@ window.__ModuleLoader__.load({
   border-radius: 14px;
   background: var(--dsw-alias-bg-overlay);
   color: var(--dsw-alias-label-primary);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+  box-shadow: 0 18px 48px var(--dsw-alias-border-l2);
   overflow: hidden;
 }
 .dsh-df-env-dialog:not([open]) { display: none; }
-.dsh-df-env-dialog::backdrop { background: rgba(0, 0, 0, .42); }
+.dsh-df-env-dialog::backdrop,
+.dsh-df-report-dialog::backdrop,
+.dsh-df-pair-dialog::backdrop { background: color-mix(in srgb, var(--dsw-alias-label-secondary) 42%, transparent); }
 .dsh-df-env-dialog-content {
   display: flex;
   flex-direction: column;
@@ -1206,11 +1051,10 @@ window.__ModuleLoader__.load({
   border-radius: 14px;
   background: var(--dsw-alias-bg-overlay);
   color: var(--dsw-alias-label-primary);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+  box-shadow: 0 18px 48px var(--dsw-alias-border-l2);
   overflow: hidden;
 }
 .dsh-df-report-dialog:not([open]) { display: none; }
-.dsh-df-report-dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .dsh-df-report-dialog-content {
   display: flex;
   flex-direction: column;
@@ -1255,7 +1099,7 @@ window.__ModuleLoader__.load({
   width: 100%;
   min-height: 0;
   border: 0;
-  background: #fff;
+  background: var(--dsw-alias-bg-base);
 }
 .dsh-df-env-meta {
   margin: 0;
@@ -1392,9 +1236,9 @@ window.__ModuleLoader__.load({
 .dsh-df-run-status {
   margin: 12px 0 0;
   padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 7%, var(--dsw-alias-bg-layer-1));
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, var(--dsw-alias-bg-layer-1));
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
   line-height: 1.55;
@@ -1416,187 +1260,6 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
   line-height: 1.55;
-}
-.dsh-df-explore-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
-}
-.dsh-df-explore-toolbar .dsh-df-hint { flex: 1 1 240px; }
-.dsh-df-explore-result {
-  container: explore / inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
-}
-.dsh-df-explore-summary {
-  margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 12.5px;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.dsh-df-explore-item {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 10px 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-base);
-}
-.dsh-df-explore-item-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-}
-.dsh-df-explore-id {
-  color: var(--dsw-alias-label-secondary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
-}
-.dsh-df-explore-name {
-  min-width: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-path {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-item-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.dsh-df-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-base);
-}
-.dsh-df-summary-row {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-}
-.dsh-df-summary-label {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
-  line-height: 1.6;
-}
-.dsh-df-summary-value {
-  color: var(--dsw-alias-label-primary);
-  font-size: 12px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.dsh-df-result {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-}
-.dsh-df-result-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
-.dsh-df-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.dsh-df-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-base);
-}
-.dsh-df-metric-label {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-.dsh-df-metric-value {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.dsh-df-metric-sub {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-.dsh-df-result-summary {
-  margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 12.5px;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-}
-.dsh-df-result-group { display: flex; flex-direction: column; gap: 6px; }
-.dsh-df-result-subtitle { margin: 0; font-size: 12.5px; font-weight: 600; }
-.dsh-df-result-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding-left: 18px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.dsh-df-result-region {
-  color: var(--dsw-alias-label-primary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
-}
-.dsh-df-result-candidates {
-  display: block;
-  margin-top: 2px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
-  overflow-wrap: anywhere;
-}
-.dsh-df-report-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.dsh-df-result-label {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
 }
 .dsh-df-link {
   color: var(--dsw-alias-brand-primary);
@@ -1666,7 +1329,7 @@ button.dsh-df-link {
   height: 22px;
   border-radius: 50%;
   background: var(--dsw-alias-brand-primary);
-  color: var(--dsw-alias-label-primary-foreground);
+  color: var(--dsw-alias-bg-base);
   font-size: 13px;
   font-weight: 700;
   line-height: 1;
@@ -1717,6 +1380,150 @@ button.dsh-df-link {
   .dsh-df-entry { transition: none; }
   .dsh-df-toast { animation: none; }
 }
+.dsh-df-inner.has-pairs { max-width: 1440px; }
+.dsh-df-page input[type=checkbox], .dsh-df-page input[type=radio] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--dsw-alias-brand-primary);
+  cursor: pointer;
+}
+.dsh-df-capture summary, .dsh-df-pair-details summary {
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.dsh-df-capture[open] summary { margin-bottom: 8px; }
+.dsh-df-review-bar, .dsh-df-pair-bar, .dsh-df-pair-footer, .dsh-df-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.dsh-df-toggle { cursor: pointer; gap: 7px; }
+.dsh-df-review-bar { margin-top: 12px; }
+.dsh-df-pair-details { min-width: 0; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.dsh-df-pair-details p { margin: 6px 0; }
+.dsh-df-review-bar .dsh-df-pair-details { margin-left: auto; }
+.dsh-df-review-bar .dsh-df-pair-details[open] { width: 100%; }
+.dsh-df-pair-footer .dsh-df-pair-details { flex: 1 1 150px; }
+.dsh-df-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-pair.is-checked {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, var(--dsw-alias-bg-layer-1));
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 56%, transparent);
+}
+.dsh-df-pair-bar h3 {
+  margin: 0 auto 0 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dsh-df-pair-bar .dsh-df-toggle { padding: 4px 0; font-weight: 500; }
+.dsh-df-pair-footer { align-items: baseline; }
+.dsh-df-shots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dsh-df-shot-side { display: grid; grid-template-rows: auto 1fr; min-width: 0; gap: 6px; }
+.dsh-df-shot-name { color: var(--dsw-alias-label-secondary); font-weight: 500; font-size: 12px; }
+.dsh-df-shot-viewport, .dsh-df-shot-button, .dsh-df-shot-blank {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.dsh-df-shot-viewport {
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-df-shot-button { padding: 0; border: none; border-radius: inherit; background: transparent; cursor: zoom-in; }
+.dsh-df-shot-button:hover { box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary); }
+.dsh-df-shot-button:focus-visible, .dsh-df-page summary:focus-visible, .dsh-df-toggle input:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+.dsh-df-shot { display: block; width: 100%; max-height: 58vh; object-fit: contain; border-radius: inherit; }
+.dsh-df-shot-blank {
+  min-height: 108px;
+  padding: 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-progress { display: grid; gap: 10px; padding: 22px 0; font-size: 13px; }
+.dsh-df-progress { display: block; width: 100%; height: 8px; margin: 10px 0; accent-color: var(--dsw-alias-brand-primary); }
+.dsh-df-pair-dialog {
+  width: min(540px, calc(100vw - 28px));
+  box-sizing: border-box;
+  max-width: none;
+  max-height: calc(100vh - 28px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-overlay);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 18px 48px var(--dsw-alias-border-l2);
+  overflow: hidden;
+}
+.dsh-df-pair-dialog:not([open]) { display: none; }
+.dsh-df-pair-dialog.is-wide { width: calc(100vw - 32px); }
+.dsh-df-dialog-stack { display: flex; flex-direction: column; max-height: calc(100vh - 32px); margin: 0; }
+.dsh-df-dialog-stack > h2 { padding: 18px 20px 0; overflow-wrap: anywhere; }
+.dsh-df-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px;
+  min-height: 0;
+  overflow: auto;
+}
+.dsh-df-dialog-body > * { flex: none; }
+.dsh-df-dialog-stack > .dsh-df-env-dialog-actions { padding: 14px 20px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.dsh-df-dialog-body .dsh-df-grid { margin-top: 0; }
+.dsh-df-dialog-body .dsh-df-field-error { color: var(--dsw-alias-state-error-primary); margin: 0; font-size: 12px; }
+.dsh-df-capture-line { background: var(--dsw-alias-bg-layer-2); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.dsh-df-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.dsh-df-presets legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 500; }
+.dsh-df-presets label, .dsh-df-candidate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.dsh-df-presets label { flex: 1 1 auto; }
+.dsh-df-presets label.is-current, .dsh-df-candidate.is-current {
+  border-color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent);
+}
+.dsh-df-preview-scroll { overflow: auto; max-height: 70vh; }
+.dsh-df-preview-scroll .dsh-df-shots.is-zoom { width: 200%; }
+.dsh-df-preview-scroll .is-zoom .dsh-df-shot { max-height: none; }
+.dsh-df-candidates { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 10px; }
+.dsh-df-candidate { flex: 0 0 200px; align-items: stretch; flex-direction: column; overflow-wrap: anywhere; }
+.dsh-df-candidate .dsh-df-shot { height: 106px; }
 @media (max-width: 720px) {
   .dsh-df-inner { padding: 22px 14px 40px; }
   .dsh-df-title { font-size: 21px; }
@@ -1730,847 +1537,16 @@ button.dsh-df-link {
   .dsh-df-wide { grid-column: auto; }
   .dsh-df-project-actions { width: 100%; }
   .dsh-df-project-actions .dsh-df-button { flex: 1 1 auto; }
-  .dsh-df-metrics { grid-template-columns: 1fr; }
-  .dsh-df-summary-row { grid-template-columns: 1fr; gap: 2px; }
   .dsh-df-entry-grid { grid-template-columns: 1fr; }
+  .dsh-df-pair { padding: 10px; }
+  .dsh-df-shots { gap: 6px; }
+  .dsh-df-pair-bar h3 { font-size: 14px; }
   .dsh-df-toasts { width: calc(100vw - 20px); }
-}
-.dsh-df-explore-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 12px;
-}
-.dsh-df-explore-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 9px 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-base);
-}
-.dsh-df-explore-metric-label {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 1.45;
-}
-.dsh-df-explore-metric-value {
-  font-size: 17px;
-  line-height: 1.35;
-  font-weight: 600;
-}
-.dsh-df-explore-metric-sub {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 10.5px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-meta {
-  margin: 8px 0 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-partial {
-  margin: 8px 0 0;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 35%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 8%, var(--dsw-alias-bg-layer-1));
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-method {
-  margin-top: 10px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
-  line-height: 1.6;
-}
-.dsh-df-explore-method summary {
-  color: var(--dsw-alias-label-primary);
-  font-size: 12px;
-  cursor: pointer;
-}
-.dsh-df-explore-method summary:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-.dsh-df-explore-method p {
-  margin: 6px 0 0;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-method .dsh-df-field-error {
-  color: var(--dsw-alias-state-error-primary);
-}
-.dsh-df-explore-limit-list {
-  margin: 4px 0 0;
-  padding-inline-start: 18px;
-}
-.dsh-df-explore-limit-list .dsh-df-link {
-  margin-inline-start: 8px;
-}
-.dsh-df-explore-views {
-  display: inline-flex;
-  align-self: flex-start;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin-top: 0;
-  padding: 3px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-base);
-}
-.dsh-df-explore-view {
-  min-height: 30px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.4;
-  cursor: pointer;
-}
-.dsh-df-explore-view:hover {
-  color: var(--dsw-alias-label-primary);
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
-}
-.dsh-df-explore-view.is-active {
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
-  font-weight: 500;
-}
-.dsh-df-explore-view:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  outline-offset: 1px;
-}
-.dsh-df-explore-workspace {
-  display: grid;
-  grid-template-columns: minmax(220px, 30%) minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-}
-.dsh-df-explore-nav {
-  min-width: 0;
-  max-height: min(74vh, 760px);
-  overflow: auto;
-  padding: 2px 6px 2px 2px;
-}
-.dsh-df-explore-nav h4 {
-  margin: 12px 0 6px;
-  font-size: 12px;
-  color: var(--dsw-alias-label-secondary);
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-nav section:first-child h4 { margin-top: 0; }
-.dsh-df-explore-toolbar .dsh-df-input {
-  width: min(100%, 240px);
-  margin-left: auto;
-}
-.dsh-df-explore-progress {
-  width: 100%;
-  height: 6px;
-  accent-color: var(--dsw-alias-brand-primary);
-}
-.dsh-df-targets {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 12px;
-  margin-top: 10px;
-}
-.dsh-df-target {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  overflow-wrap: anywhere;
-  padding: 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-base);
-  border-radius: 10px;
-  font-size: 13px;
-}
-.dsh-df-explore-card {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-base);
-  overflow: hidden;
-}
-.dsh-df-explore-card.is-selected {
-  border-color: var(--dsw-alias-brand-primary);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, transparent);
-}
-.dsh-df-explore-card-main {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  padding: 8px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.dsh-df-explore-card-main:hover {
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent);
-}
-.dsh-df-explore-card-main:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  outline-offset: -2px;
-}
-.dsh-df-explore-card-thumb {
-  flex: 0 0 68px;
-  aspect-ratio: 16 / 10;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 7px;
-  overflow: hidden;
-  background: var(--dsw-alias-bg-layer-2);
-}
-.dsh-df-explore-card-thumb > img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-}
-.dsh-df-explore-card-body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.dsh-df-explore-verified {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--dsw-alias-state-success-primary);
-  font-size: 10.5px;
-  line-height: 1.4;
-}
-.dsh-df-explore-verified-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.dsh-df-explore-image-missing {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  min-height: 70px;
-  padding: 8px;
-  box-sizing: border-box;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 1.45;
-  text-align: center;
-}
-.dsh-df-explore-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: 13px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 12px;
-  background: var(--dsw-alias-bg-base);
-}
-.dsh-df-explore-detail-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.dsh-df-explore-detail-title {
-  display: flex;
-  flex: 1 1 220px;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.dsh-df-explore-detail-name {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.4;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-detail-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.dsh-df-explore-detail-shot {
-  position: relative;
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--dsw-alias-bg-layer-2);
-  cursor: zoom-in;
-}
-.dsh-df-explore-detail-shot:disabled {
-  opacity: .75;
-  cursor: default;
-}
-.dsh-df-explore-detail-shot:hover:not(:disabled) {
-  border-color: var(--dsw-alias-brand-primary);
-}
-.dsh-df-explore-detail-shot:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  outline-offset: 2px;
-}
-.dsh-df-explore-hero-image {
-  display: block;
-  width: 100%;
-  max-height: min(50vh, 520px);
-  height: auto;
-  object-fit: contain;
-  background: var(--dsw-alias-bg-layer-2);
-}
-.dsh-df-explore-detail-shot > .dsh-df-explore-image-missing {
-  min-height: 160px;
-}
-.dsh-df-explore-detail-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.dsh-df-explore-detail-section-title {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.45;
-  font-weight: 600;
-}
-.dsh-df-explore-detail-meta,
-.dsh-df-explore-detail-note {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-verification {
-  margin: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-verification.is-verified {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 30%, transparent);
-  color: var(--dsw-alias-state-success-primary);
-}
-.dsh-df-explore-verification.is-unverified {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 30%, transparent);
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsh-df-explore-edges {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.dsh-df-explore-edge {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 7px;
-  padding: 6px 8px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2);
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-.dsh-df-explore-edge-action {
-  min-width: 0;
-  color: var(--dsw-alias-label-primary);
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-edge .dsh-df-explore-target {
-  margin-left: auto;
-}
-.dsh-df-explore-edge-error {
-  flex: 1 1 100%;
-  color: var(--dsw-alias-state-error-primary);
-  font-size: 11px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-effect {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 7px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 999px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 10.5px;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-.dsh-df-explore-effect.is-transition {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
-  color: var(--dsw-alias-brand-primary);
-}
-.dsh-df-explore-effect.is-data {
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
-}
-.dsh-df-explore-effect.is-error {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, transparent);
-  color: var(--dsw-alias-state-error-primary);
-}
-.dsh-df-explore-effect.is-warn {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, transparent);
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsh-df-explore-effect.is-muted {
-  color: var(--dsw-alias-label-secondary);
-}
-.dsh-df-explore-target {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--dsw-alias-brand-primary);
-  font: inherit;
-  font-size: 11.5px;
-  line-height: 1.5;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-target:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-.dsh-df-explore-json {
-  border-top: 1px dashed var(--dsw-alias-border-l1);
-  padding-top: 8px;
-}
-.dsh-df-explore-json summary {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
-  line-height: 1.5;
-  cursor: pointer;
-}
-.dsh-df-explore-json summary:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-.dsh-df-explore-json pre {
-  max-height: 220px;
-  margin: 8px 0 0;
-  padding: 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-storyboard {
-  display: flex;
-  align-items: flex-start;
-  gap: 0;
-  margin: 0;
-  padding: 0 0 4px;
-  list-style: none;
-  overflow-x: auto;
-}
-.dsh-df-explore-story-step {
-  display: flex;
-  flex: none;
-  align-items: flex-start;
-}
-.dsh-df-explore-story-node {
-  display: flex;
-  flex-direction: column;
-  width: 128px;
-  padding: 0;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  overflow: hidden;
-}
-.dsh-df-explore-story-node.is-current {
-  border-color: var(--dsw-alias-brand-primary);
-}
-.dsh-df-explore-story-node:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  outline-offset: 2px;
-}
-.dsh-df-explore-story-thumb {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-2);
-}
-.dsh-df-explore-story-thumb > img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-}
-.dsh-df-explore-story-caption {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  padding: 5px 7px;
-}
-.dsh-df-explore-story-name {
-  overflow: hidden;
-  color: var(--dsw-alias-label-primary);
-  font-size: 11px;
-  line-height: 1.4;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dsh-df-explore-story-link {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 84px;
-  min-height: 80px;
-  padding: 4px;
-  box-sizing: border-box;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 10px;
-  line-height: 1.35;
-  text-align: center;
-}
-.dsh-df-explore-story-arrow {
-  color: var(--dsw-alias-brand-primary);
-  font-size: 14px;
-  line-height: 1;
-}
-.dsh-df-explore-story-action {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-map-scroll {
-  max-height: 540px;
-  margin-top: 8px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background-color: var(--dsw-alias-bg-base);
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--dsw-alias-label-secondary) 16%, transparent) 1px,
-    transparent 1.2px
-  );
-  background-size: 18px 18px;
-  overflow: auto;
-}
-.dsh-df-explore-map-inner {
-  position: relative;
-  width: max-content;
-  min-width: 100%;
-  padding: 14px;
-  box-sizing: border-box;
-}
-.dsh-df-explore-map-columns {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: flex-start;
-  gap: 52px;
-}
-.dsh-df-explore-map-column {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 14px;
-  width: 196px;
-}
-.dsh-df-explore-map-node {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 196px;
-  padding: 0;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--dsw-alias-bg-layer-1);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.dsh-df-explore-map-node:hover {
-  border-color: var(--dsw-alias-brand-primary);
-}
-.dsh-df-explore-map-node.is-path {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l1));
-}
-.dsh-df-explore-map-node.is-selected {
-  border-color: var(--dsw-alias-brand-primary);
-  box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary);
-}
-.dsh-df-explore-map-node:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  outline-offset: 2px;
-}
-.dsh-df-explore-map-thumb {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-2);
-}
-.dsh-df-explore-map-thumb > img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-}
-.dsh-df-explore-map-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  padding: 6px 8px;
-}
-.dsh-df-explore-map-name {
-  overflow: hidden;
-  color: var(--dsw-alias-label-primary);
-  font-size: 11.5px;
-  line-height: 1.4;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dsh-df-explore-map-id {
-  color: var(--dsw-alias-label-secondary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10px;
-  line-height: 1.4;
-}
-.dsh-df-explore-map-edges {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-}
-.dsh-df-explore-map-edge {
-  fill: none;
-  stroke: var(--dsw-alias-border-l2);
-  stroke-width: 1.5;
-}
-.dsh-df-explore-map-edge.is-path {
-  stroke: var(--dsw-alias-brand-primary);
-  stroke-width: 2;
-}
-.dsh-df-explore-map-empty {
-  padding: 8px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-}
-.dsh-df-explore-effect-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-.dsh-df-explore-log-scroll {
-  max-height: 520px;
-  margin-top: 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  overflow: auto;
-  background: var(--dsw-alias-bg-base);
-}
-.dsh-df-explore-log {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-.dsh-df-explore-log th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 10.5px;
-  font-weight: 600;
-  text-align: left;
-  white-space: nowrap;
-}
-.dsh-df-explore-log td {
-  padding: 7px 10px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-log tbody tr:first-child td {
-  border-top: 0;
-}
-.dsh-df-explore-log-state {
-  color: var(--dsw-alias-label-primary);
-  font-size: 11px;
-}
-.dsh-df-explore-log-state code {
-  color: var(--dsw-alias-label-secondary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10.5px;
-}
-.dsh-df-explore-log-action-title {
-  color: var(--dsw-alias-label-primary);
-}
-.dsh-df-explore-log-selector {
-  display: block;
-  max-width: 320px;
-  margin-top: 2px;
-  overflow: hidden;
-  color: var(--dsw-alias-label-secondary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dsh-df-explore-log-result {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 6px;
-}
-.dsh-df-explore-log-target {
-  font-size: 11px;
-}
-.dsh-df-explore-log-error {
-  flex: 1 1 100%;
-  color: var(--dsw-alias-state-error-primary);
-  font-size: 10.5px;
-  line-height: 1.5;
-}
-.dsh-df-explore-dialog {
-  box-sizing: border-box;
-  width: min(1280px, calc(100vw - 24px));
-  max-width: none;
-  max-height: calc(100vh - 24px);
-  padding: 0;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
-  background: var(--dsw-alias-bg-overlay);
-  color: var(--dsw-alias-label-primary);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
-  overflow: hidden;
-}
-.dsh-df-explore-dialog:not([open]) { display: none; }
-.dsh-df-explore-dialog::backdrop { background: rgba(0, 0, 0, .55); }
-.dsh-df-explore-dialog-content {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100vh - 24px);
-}
-.dsh-df-explore-dialog-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px 10px 16px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-}
-.dsh-df-explore-dialog-title {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.dsh-df-explore-dialog-body {
-  padding: 12px;
-  overflow: auto;
-  background: var(--dsw-alias-bg-base);
-}
-.dsh-df-explore-lightbox-img {
-  display: block;
-  max-width: 100%;
-  max-height: 78vh;
-  margin: 0 auto;
-  object-fit: contain;
-  border-radius: 8px;
-}
-.dsh-df-explore-dialog-body > .dsh-df-explore-image-missing {
-  min-height: 240px;
-}
-@container explore (max-width: 680px) {
-  .dsh-df-explore-workspace { grid-template-columns: 1fr; }
-  .dsh-df-explore-nav { max-height: 28vh; }
-  .dsh-df-explore-toolbar .dsh-df-input { width: 100%; }
-  .dsh-df-explore-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container explore (max-width: 420px) {
-  .dsh-df-explore-metrics { grid-template-columns: 1fr; }
-  .dsh-df-explore-views { width: 100%; box-sizing: border-box; }
-  .dsh-df-explore-view { flex: 1 1 auto; }
-  .dsh-df-explore-log-selector { max-width: 180px; }
 }
 `
 
     function messageOf(error) {
       return error instanceof Error ? error.message : String(error)
-    }
-
-    function formatCount(value) {
-      return Number(value || 0).toLocaleString()
     }
 
     function exploreLimitInputId(key) {
@@ -2643,7 +1619,8 @@ button.dsh-df-link {
     }
 
     function storedUseConfig() {
-      return safeStorageGet(USE_CONFIG_KEY) !== '0'
+      const preference = safeStorageGet(USE_CONFIG_KEY)
+      return preference === '1' || (preference === '' && safeStorageGet(LAST_PROJECT_KEY) !== '')
     }
 
     function formFromConfig(config) {
@@ -2664,16 +1641,6 @@ button.dsh-df-link {
         && a.height === b.height
         && a.locale === b.locale
         && a.colorScheme === b.colorScheme
-    }
-
-    function designCaptureKey(form) {
-      return [
-        String(form.designUrl ?? '').trim(),
-        String(form.width ?? ''),
-        String(form.height ?? ''),
-        String(form.locale ?? '').trim(),
-        String(form.colorScheme ?? ''),
-      ].join('\u0001')
     }
 
     function isEntryReference(value) {
@@ -2714,50 +1681,6 @@ button.dsh-df-link {
           height,
           locale,
           colorScheme: form.colorScheme === 'dark' ? 'dark' : 'light',
-        },
-      }
-    }
-
-    function parseMappingInput(mapping, t) {
-      const errors = {}
-      const parseActions = (field) => {
-        const text = mapping[field].trim()
-        if (text === '') return undefined
-        let value
-        try {
-          value = JSON.parse(text)
-        } catch (error) {
-          errors[field] = `${t('invalidJson')}: ${messageOf(error)}`
-          return undefined
-        }
-        if (!Array.isArray(value)) {
-          errors[field] = t('actionsMustBeArray')
-          return undefined
-        }
-        const valid = value.every((item) => {
-          if (!item || typeof item !== 'object' || Array.isArray(item)) return false
-          if (!ACTION_TYPES.has(item.type)) return false
-          const hasSelector = typeof item.selector === 'string' && item.selector.trim() !== ''
-          if (['click', 'fill', 'waitFor'].includes(item.type) && !hasSelector) return false
-          if (item.type === 'press' && (typeof item.key !== 'string' || item.key === '')) return false
-          if (item.type === 'waitFor' && item.state !== undefined && !ACTION_STATES.has(item.state)) return false
-          return true
-        })
-        if (!valid) {
-          errors[field] = t('actionsInvalid')
-          return undefined
-        }
-        return value
-      }
-      const designActions = parseActions('designActions')
-      const appActions = parseActions('appActions')
-      return {
-        errors,
-        values: {
-          designSelector: mapping.designSelector.trim(),
-          appSelector: mapping.appSelector.trim(),
-          designActions,
-          appActions,
         },
       }
     }
@@ -2816,25 +1739,55 @@ button.dsh-df-link {
         && Array.isArray(payload.warnings)
     }
 
-    function exploreResultIsValid(payload) {
-      return payload !== null
-        && typeof payload === 'object'
-        && typeof payload.designUrl === 'string'
-        && typeof payload.entryStateId === 'string'
-        && typeof payload.outputDir === 'string'
-        && typeof payload.resultPath === 'string'
-        && typeof payload.summary === 'string'
-        && Array.isArray(payload.states)
-        && payload.states.every((state) => state !== null
-          && typeof state === 'object'
-          && typeof state.id === 'string'
-          && typeof state.name === 'string'
-          && Array.isArray(state.pathSummary)
-          && Array.isArray(state.pathActions))
-        && Array.isArray(payload.edges)
-        && Array.isArray(payload.warnings)
-        && payload.truncated !== null
-        && typeof payload.truncated === 'object'
+    function analysisIsValid(result) {
+      const validSide = (side) => plainObject(side) && ['done', 'partial', 'error'].includes(side.status)
+        && Array.isArray(side.states) && Array.isArray(side.warnings)
+        && side.states.every((state) => typeof state?.id === 'string' && typeof state.name === 'string'
+          && Array.isArray(state.pathSummary) && state.pathSummary.every((label) => typeof label === 'string'))
+      return typeof result?.analysisId === 'string' && result.analysisId !== ''
+        && validSide(result.sides?.design) && validSide(result.sides?.app)
+        && Array.isArray(result.pairs) && result.pairs.every((pair) => typeof pair?.id === 'string'
+          && typeof pair.name === 'string' && ['ready', 'review', 'unmatched'].includes(pair.status)
+          && Array.isArray(pair.candidateAppIds))
+    }
+
+    async function analyzePages(payload, signal, onProgress, t) {
+      const response = await fetch(ANALYZE_ROUTE, {
+        method: 'POST', credentials: 'same-origin', signal,
+        headers: { accept: 'application/x-ndjson, application/json', 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!response.ok) {
+        const failure = await response.json().catch(() => null)
+        throw new Error(failure?.message || `${response.status} ${response.statusText}`)
+      }
+      const invalid = () => new Error(t('exploreInvalidResponse'))
+      if (!response.body) throw invalid()
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let pending = ''
+      try {
+        while (true) {
+          const { value, done } = await reader.read()
+          pending += decoder.decode(value, { stream: !done })
+          const lines = pending.split('\n')
+          pending = done ? '' : lines.pop()
+          for (const line of lines) {
+            if (line.trim() === '') continue
+            let event
+            try { event = JSON.parse(line) } catch { throw invalid() }
+            if (event?.type === 'error') throw new Error(event.message || t('exploreFailed'))
+            if (event?.type === 'progress') onProgress(event)
+            if (event?.type === 'result') {
+              if (!analysisIsValid(event.result)) throw invalid()
+              return event.result
+            }
+          }
+          if (done) throw invalid()
+        }
+      } finally {
+        reader.releaseLock()
+      }
     }
 
     async function requestEntryCheck(payload) {
@@ -2859,8 +1812,9 @@ button.dsh-df-link {
       return parsed
     }
 
-    async function requestCheck(payload) {
-      const response = await fetch(CHECK_ROUTE, {
+    async function requestCheck(payload, signal) {
+      const response = await fetch(COMPARE_ROUTE, {
+        signal,
         method: 'POST',
         credentials: 'same-origin',
         headers: { accept: 'application/json', 'content-type': 'application/json' },
@@ -2875,34 +1829,18 @@ button.dsh-df-link {
       }
       if (!response.ok) {
         const error = new Error(parsed?.message || `${response.status} ${response.statusText}`)
-        if (typeof parsed?.code === 'string') error.code = parsed.code
+        error.code = response.status === 410 ? 'analysis-expired' : parsed?.code
         throw error
       }
       return parsed
     }
 
-    async function requestExplore(payload, signal) {
-      const reading = payload === undefined
+    async function readLimitSpec(signal) {
       const response = await fetch(EXPLORE_ROUTE, {
-        method: reading ? 'GET' : 'POST',
-        credentials: 'same-origin',
-        headers: reading ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
-        body: reading ? undefined : JSON.stringify(payload),
-        signal,
+        credentials: 'same-origin', headers: { accept: 'application/json' }, signal,
       })
-      const text = await response.text()
-      let parsed
-      try {
-        parsed = text === '' ? undefined : JSON.parse(text)
-      } catch {
-        parsed = undefined
-      }
-      if (!response.ok) {
-        const error = new Error(parsed?.message || `${response.status} ${response.statusText}`)
-        if (typeof parsed?.code === 'string') error.code = parsed.code
-        throw error
-      }
-      return parsed
+      if (!response.ok) throw new Error(response.statusText)
+      return await response.json()
     }
 
     function isExploreLimitSpec(spec) {
@@ -3293,29 +2231,6 @@ button.dsh-df-link {
           : null))
     }
 
-    const EXPLORE_EFFECT_ORDER = Object.freeze([
-      'navigate',
-      'overlay',
-      'state',
-      'revisit',
-      'data',
-      'noop',
-      'failed',
-      'external',
-      'budget',
-    ])
-    const EXPLORE_EFFECT_LABELS = Object.freeze({
-      navigate: 'exploreEffectNavigate',
-      overlay: 'exploreEffectOverlay',
-      state: 'exploreEffectState',
-      revisit: 'exploreEffectRevisit',
-      data: 'exploreEffectData',
-      noop: 'exploreEffectNoop',
-      failed: 'exploreEffectFailed',
-      external: 'exploreEffectExternal',
-      budget: 'exploreEffectBudget',
-    })
-
     function exploreText(template, values) {
       if (typeof template !== 'string') return ''
       return template.replace(/\{(\w+)\}/g, (match, key) => (
@@ -3323,587 +2238,320 @@ button.dsh-df-link {
       ))
     }
 
-    function exploreEffectLabel(effect, t) {
-      const key = EXPLORE_EFFECT_LABELS[effect]
-      if (key) return t(key)
-      if (effect === 'other') return t('exploreEffectOther')
-      return typeof effect === 'string' && effect !== '' ? effect : t('exploreEffectOther')
+    function captureSummary(form, t) {
+      return `${form.width} × ${form.height} · ${form.locale.trim()} · ${t(form.colorScheme === 'dark' ? 'darkLabel' : 'lightLabel')}`
     }
 
-    function exploreEffectTone(effect) {
-      if (effect === 'navigate' || effect === 'overlay' || effect === 'state') return ' is-transition'
-      if (effect === 'data') return ' is-data'
-      if (effect === 'failed') return ' is-error'
-      if (effect === 'external' || effect === 'budget') return ' is-warn'
-      return ' is-muted'
+    function canUseView(state) {
+      return Boolean(state?.screenshotUrl && state.replayable !== false)
     }
 
-    function exploreEffectCounts(edges) {
-      const counts = {}
-      if (!Array.isArray(edges)) return counts
-      for (const edge of edges) {
-        const effect = edge && typeof edge.effect === 'string' && edge.effect !== ''
-          ? edge.effect
-          : 'other'
-        counts[effect] = (counts[effect] || 0) + 1
+    // Startup is an independent baseline. Only business rows reserve an app view;
+    // a suggestion does not own the view until the user has confirmed the match.
+    function buildRows(analysis, overrides) {
+      if (!analysis) return []
+      const { sides, pairs } = analysis
+      const designs = new Map(sides.design.states.map((state) => [state.id, state]))
+      const apps = new Map(sides.app.states.map((state) => [state.id, state]))
+      const reserved = new Map()
+      const rows = []
+      for (const pair of pairs) {
+        const entry = pair.id === 'entry'
+        const design = designs.get(pair.designId)
+        if (!design && !entry) continue
+        const changed = !entry && Object.hasOwn(overrides, pair.id)
+        const app = apps.get(changed ? overrides[pair.id] : pair.appId)
+        const confirmed = changed ? Boolean(app) : pair.status === 'ready'
+        const ready = confirmed && canUseView(design) && canUseView(app) && !reserved.has(app.id)
+        if (!entry && ready) reserved.set(app.id, pair.id)
+        rows.push({ ...pair, design, app, entry, changed, ready })
       }
-      return counts
-    }
-
-    function exploreStateIndex(states) {
-      return new Map((Array.isArray(states) ? states : []).map((state) => [state.id, state]))
-    }
-
-    function explorePathChain(states, stateId) {
-      const byId = exploreStateIndex(states)
-      const chain = []
-      const seen = new Set()
-      let current = byId.get(stateId)
-      while (current && !seen.has(current.id)) {
-        chain.unshift(current)
-        seen.add(current.id)
-        if (typeof current.parentStateId !== 'string' || current.parentStateId === '') break
-        current = byId.get(current.parentStateId)
-      }
-      return chain
-    }
-
-    function exploreStateText(state) {
-      if (!state) return '—'
-      const name = typeof state.name === 'string' && state.name.trim() !== ''
-        ? state.name
-        : typeof state.title === 'string' && state.title.trim() !== ''
-          ? state.title
-          : ''
-      return name !== '' ? name : state.id
-    }
-
-    function explorePathText(state, t) {
-      if (state.entry) return t('exploreEntryPath')
-      const summary = Array.isArray(state.pathSummary) ? state.pathSummary : []
-      return summary.length > 0 ? summary.map(cleanActionLabel).join(' → ') : '—'
-    }
-
-    function cleanActionLabel(label) {
-      const text = String(label || '').trim()
-      return text.replace(/\s*[→➜›»]+$/u, '').trim() || text
-    }
-
-    // Keep the original selectors, names and parent links intact. A revisit is
-    // evidence of the same view type, not of identical content or a new path.
-    function explorePages(states, edges) {
-      const pages = states.map((state) => {
-        const incoming = edges.filter((edge) => edge?.to === state.id)
-        const labels = incoming.map((edge) => cleanActionLabel(exploreActionText(edge.action)))
-        const original = exploreStateText(state)
-        const first = cleanActionLabel(state.pathSummary.at(-1))
-        const index = first.indexOf(original)
-        const prefix = index >= 0 ? first.slice(0, index) : ''
-        const suffix = index >= 0 ? first.slice(index + original.length) : ''
-        // Only infer a page name from parallel labels that differ in the same slot.
-        const typed = index >= 0 && prefix.trim() && suffix.trim().length >= 2 && incoming.some((edge) => {
-          if (edge.effect !== 'revisit' || edge.from !== state.parentStateId) return false
-          const label = cleanActionLabel(exploreActionText(edge.action))
-          return label !== first && label.startsWith(prefix) && label.endsWith(suffix)
-            && label.slice(prefix.length, label.length - suffix.length).trim() !== ''
-        })
-        return {
-          ...state,
-          name: typed ? suffix.trim() : original,
-          example: typed ? original : '',
-          shared: incoming.some((edge) => edge.effect === 'revisit'),
-          searchText: [original, ...state.pathSummary, ...labels].join(' ').toLowerCase(),
+      for (const row of rows) {
+        row.candidates = []
+        if (row.entry || !canUseView(row.design)) continue
+        const candidates = sides.app.states.filter((state) => canUseView(state)
+          && !(row.design.entry && state.entry)
+          && (!reserved.has(state.id) || reserved.get(state.id) === row.id))
+        const priority = new Map(row.candidateAppIds.map((id, index) => [id, index]))
+        row.candidates = candidates.sort((a, b) => (priority.get(a.id) ?? priority.size) - (priority.get(b.id) ?? priority.size))
+        if (!row.ready && reserved.has(row.app?.id)) row.app = undefined
+        if (!row.changed && row.status === 'review' && !row.app) {
+          row.app = candidates.find((state) => priority.has(state.id))
         }
-      })
-      return pages.map((page) => {
-        if (page.example || !page.isOverlay) return page
-        const ancestor = explorePathChain(pages, page.id).slice(0, -1).reverse().find((item) => item.example)
-        if (!ancestor) return page
-        const parts = page.name.split(/\s+·\s+/u)
-        const name = parts.filter((part) => part !== ancestor.example).join(' · ')
-        return { ...page, name: name || page.name, example: ancestor.example }
-      })
-    }
-
-    function exploreGroups(states, query, t) {
-      const groups = new Map()
-      const parents = new Set(states.map((state) => state.parentStateId))
-      const filter = query.trim().toLowerCase()
-      for (const state of states) {
-        const branch = explorePathChain(states, state.id)[1]
-        const root = branch && parents.has(branch.id) ? branch : null
-        const name = root ? exploreStateText(root) : t('exploreEntryGroup')
-        if (filter && !`${name} ${state.name} ${state.searchText}`.toLowerCase().includes(filter)) continue
-        const key = root?.id || ''
-        if (!groups.has(key)) groups.set(key, { key, name, items: [] })
-        groups.get(key).items.push(state)
+        row.review = !row.ready && !row.changed && row.status === 'review' && canUseView(row.app)
       }
-      return [...groups.values()]
-    }
-
-    function exploreDestinations(state, states, edges) {
-      const targets = new Map()
-      const byId = exploreStateIndex(states)
-      for (const edge of edges) {
-        if (!edge) continue
-        const target = byId.get(edge.to)
-        if (!target || edge.from !== state.id) continue
-        if (!targets.has(target.id)) targets.set(target.id, { target, labels: new Set() })
-        targets.get(target.id).labels.add(cleanActionLabel(exploreActionText(edge.action)))
+      // Rebuild single-sided rows as matches change, so moving or unpairing an
+      // app screenshot never makes it disappear or duplicates a confirmed row.
+      const visible = new Set(rows.map((row) => row.app?.id))
+      for (const app of sides.app.states) {
+        if (visible.has(app.id)) continue
+        const original = pairs.find((pair) => !pair.designId && pair.appId === app.id)
+        rows.push({ id: original?.id || `app:${app.id}`, name: original?.name || app.name, app, reason: original?.reason })
       }
-      return [...targets.values()]
+      return rows
     }
 
-    function comparisonTarget(actions = [], invalid, page, t) {
-      const clicks = actions.filter((action) => action.type === 'click').length
-      const other = actions.filter((action) => action.type === 'fill' || action.type === 'press').length
-      const steps = []
-      if (clicks) steps.push(exploreText(t('exploreDepthBadge'), { n: clicks }))
-      if (other) steps.push(exploreText(t('targetOther'), { n: other }))
-      if (page) steps.push(explorePathText(page, t))
-      const title = invalid ? t('targetInvalid') : page ? exploreStateText(page)
-        : !actions.length ? t('targetEntry') : clicks || other ? t('targetCustom') : t('targetWait')
-      return { title, detail: steps.join(' · '), invalid: Boolean(invalid), interactive: clicks + other > 0 }
-    }
-
-    function matchesAdoptedPage(state, adopted) {
-      if (!adopted || state.id !== adopted.id || state.name !== adopted.name) return false
-      const actions = state.pathActions.length ? JSON.stringify(state.pathActions, null, 2) : ''
-      return actions === adopted.actions && JSON.stringify(state.pathSummary) === JSON.stringify(adopted.pathSummary)
-    }
-
-    function ComparisonTargets({ design, app, editable, t }) {
-      const card = (target, label, field) => h('div', { className: 'dsh-df-target' },
-        h('span', { className: 'dsh-df-explore-detail-note' }, label),
-        h('strong', null, target.title),
-        target.detail ? h('span', { className: 'dsh-df-explore-path' }, target.detail) : null,
-        editable ? h('button', {
-          type: 'button', className: 'dsh-df-link',
-          onClick: () => focusFirstError({ [field]: true }, MAPPING_FIELD_IDS),
-        }, t(target.interactive || target.invalid || field === 'designActions' ? 'targetEdit' : 'targetConfigure')) : null)
-      const valid = !design.invalid && !app.invalid
-      const mismatch = design.interactive !== app.interactive
-      return h('section', { className: 'dsh-df-group' },
-        h('h3', { className: 'dsh-df-group-title' }, t('targetsTitle')),
-        h('div', { className: 'dsh-df-targets' },
-          card(design, t('compareDesign'), 'designActions'),
-          card(app, t('compareApp'), 'appActions')),
-        valid && (mismatch || design.interactive) ? h('p', {
-          className: mismatch ? 'dsh-df-explore-partial' : 'dsh-df-hint',
-        }, t(mismatch ? 'targetMismatch' : 'targetCheck')) : null)
-    }
-
-    function exploreActionText(action) {
-      if (!action || typeof action !== 'object') return '—'
-      for (const value of [action.label, action.name, action.selector]) {
-        if (typeof value === 'string' && value.trim() !== '') return value
-      }
-      return '—'
-    }
-
-    function exploreStateBadges(state, t) {
-      const badges = []
-      if (state.entry) {
-        badges.push(h('span', { key: 'entry', className: 'dsh-df-badge' }, t('exploreEntryBadge')))
-      } else {
-        badges.push(h('span', { key: 'depth', className: 'dsh-df-badge' },
-          exploreText(t('exploreDepthBadge'), { n: state.pathActions.filter((action) => action.type === 'click').length })))
-      }
-      if (state.isOverlay) {
-        badges.push(h('span', { key: 'overlay', className: 'dsh-df-badge' }, t('exploreOverlayBadge')))
-      }
-      return badges
-    }
-
-    function ExploreImage({ src, alt, t, className = '' }) {
-      const [failed, setFailed] = React.useState(false)
-      React.useEffect(() => {
-        setFailed(false)
-      }, [src])
-      if (typeof src !== 'string' || src === '' || failed) {
-        return h('span', {
-          className: `dsh-df-explore-image-missing${className ? ` ${className}` : ''}`,
-          role: 'img',
-          'aria-label': alt,
-        }, t('exploreScreenshotUnavailable'))
-      }
-      return h('img', {
-        className,
-        src,
-        alt,
-        loading: 'lazy',
-        decoding: 'async',
-        onError: () => setFailed(true),
-      })
-    }
-
-    function ExploreScreenshotDialog({ shot, t, onClose }) {
-      const dialogRef = React.useRef(null)
-      const titleId = 'dsh-df-explore-screenshot-title'
-
-      React.useEffect(() => {
-        const dialog = dialogRef.current
-        if (!dialog) return
-        if (shot) {
-          if (!dialog.open) {
-            if (typeof dialog.showModal === 'function') {
-              try {
-                dialog.showModal()
-              } catch {
-                dialog.setAttribute('open', '')
-              }
-            } else {
-              dialog.setAttribute('open', '')
-            }
-          }
-        } else if (dialog.open) {
-          if (typeof dialog.close === 'function') dialog.close()
-          else dialog.removeAttribute('open')
-        }
-      }, [shot])
-
-      const title = shot
-        ? `${t('exploreScreenshotTitle')} · ${shot.id}${shot.name ? ` · ${shot.name}` : ''}`
-        : ''
-
+    function PairDialog({ title, onClose, children, wide = false, actions, onSubmit }) {
+      const ref = React.useRef(null)
+      const titleId = React.useId()
+      React.useLayoutEffect(() => {
+        const dialog = ref.current
+        dialog.showModal()
+        return () => dialog.close()
+      }, [])
       return h('dialog', {
-        ref: dialogRef,
-        className: 'dsh-df-explore-dialog',
-        'aria-labelledby': titleId,
-        onCancel: (event) => {
-          event.preventDefault()
-          onClose()
-        },
-        onClick: (event) => {
-          if (event.target === event.currentTarget) onClose()
-        },
+        ref, className: `dsh-df-pair-dialog${wide ? ' is-wide' : ''}`, 'aria-labelledby': titleId,
+        onCancel: (event) => { event.preventDefault(); onClose() },
+        onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+      }, h(onSubmit ? 'form' : 'div', {
+        className: 'dsh-df-dialog-stack',
+        onSubmit: onSubmit ? (event) => { event.preventDefault(); onSubmit() } : undefined,
+        noValidate: onSubmit ? true : undefined,
       },
-      shot
-        ? h('div', { className: 'dsh-df-explore-dialog-content' },
-          h('div', { className: 'dsh-df-explore-dialog-head' },
-            h('h2', { className: 'dsh-df-explore-dialog-title', id: titleId }, title),
-            h(Button, {
-              onClick: onClose,
-              'aria-label': t('exploreScreenshotClose'),
-            }, t('exploreScreenshotClose'))),
-          h('div', { className: 'dsh-df-explore-dialog-body' },
-            h(ExploreImage, {
-              src: shot.src,
-              alt: exploreText(t('exploreScreenshotAlt'), { id: shot.id }),
-              t,
-              className: 'dsh-df-explore-lightbox-img',
-            })))
-        : null)
+      h('h2', { id: titleId, className: 'dsh-df-env-dialog-title' }, title),
+      h('div', { className: 'dsh-df-dialog-body' }, children),
+      h('div', { className: 'dsh-df-env-dialog-actions' }, actions)))
     }
 
-    function ExploreStateCard({ state, selected, applied, onSelect, t }) {
-      return h('li', { className: `dsh-df-explore-card${selected ? ' is-selected' : ''}` },
-        h('button', {
-          type: 'button',
-          className: 'dsh-df-explore-card-main',
-          onClick: () => onSelect(state.id),
-          'aria-pressed': selected,
-        },
-        h('span', { className: 'dsh-df-explore-card-thumb' },
-          h(ExploreImage, {
-            src: state.screenshotUrl,
-            alt: exploreText(t('exploreScreenshotAlt'), { id: state.id }),
-            t,
-            className: 'dsh-df-explore-thumb-img',
+    function CaptureFields({ form, setField, disabled, errors = {}, t }) {
+      return h('div', { className: 'dsh-df-grid' },
+        [['width', 320, 3840], ['height', 240, 3000]].map(([key, min, max]) => h(Field, {
+          key, id: ENTRY_FIELD_IDS[key], label: t(`${key}Label`), required: true,
+          help: `${min}–${max}`, error: errors[key],
+        }, h('input', {
+          className: 'dsh-df-input', type: 'number', min, max, step: 1,
+          value: form[key], disabled, required: true, onChange: setField(key),
+        }))),
+        h(Field, { id: ENTRY_FIELD_IDS.locale, label: t('localeLabel'), required: true, error: errors.locale },
+          h('input', {
+            className: 'dsh-df-input', type: 'text', value: form.locale, maxLength: 40,
+            disabled, required: true, spellCheck: false, autoComplete: 'off', onChange: setField('locale'),
           })),
-        h('span', { className: 'dsh-df-explore-card-body' },
-          h('span', { className: 'dsh-df-explore-item-head' },
-            h('strong', { className: 'dsh-df-explore-name' }, exploreStateText(state))),
-          h('span', { className: 'dsh-df-explore-item-head' }, exploreStateBadges(state, t)),
-          applied
-            ? h('span', { className: 'dsh-df-explore-verified' },
-              h('span', { className: 'dsh-df-explore-verified-dot', 'aria-hidden': true }),
-              t('exploreApplied'))
-            : null)))
+        h(Field, { id: 'dsh-df-color-scheme', label: t('colorSchemeLabel') }, h('select', {
+          className: 'dsh-df-select', value: form.colorScheme, disabled, onChange: setField('colorScheme'),
+        }, h('option', { value: 'light' }, t('lightLabel')), h('option', { value: 'dark' }, t('darkLabel')))))
     }
 
-    function ExploreStoryboard({ chain, selectedId, onSelect, t }) {
-      if (!Array.isArray(chain) || chain.length === 0) return null
-      return h('ol', { className: 'dsh-df-explore-storyboard' },
-        chain.map((item, index) => {
-          const next = chain[index + 1]
-          const labels = next && Array.isArray(next.pathSummary) ? next.pathSummary : []
-          const actionLabel = cleanActionLabel(labels.at(-1))
-          return h('li', { key: item.id, className: 'dsh-df-explore-story-step' },
-            h('button', {
-              type: 'button',
-              className: `dsh-df-explore-story-node${item.id === selectedId ? ' is-current' : ''}`,
-              onClick: () => onSelect(item.id),
-              'aria-pressed': item.id === selectedId,
-            },
-            h('span', { className: 'dsh-df-explore-story-thumb' },
-              h(ExploreImage, {
-                src: item.screenshotUrl,
-                alt: exploreText(t('exploreScreenshotAlt'), { id: item.id }),
-                t,
-              })),
-            h('span', { className: 'dsh-df-explore-story-caption' },
-              h('span', { className: 'dsh-df-explore-story-name' }, exploreStateText(item)))),
-            next
-              ? h('span', { className: 'dsh-df-explore-story-link' },
-                h('span', { className: 'dsh-df-explore-story-arrow', 'aria-hidden': true }, '→'),
-                h('span', {
-                  className: 'dsh-df-explore-story-action',
-                  title: actionLabel || undefined,
-                }, actionLabel || '—'))
-              : null)
+    function AnalysisSetup({ form, spec, defaults, previous, saveLabel, onClose, onStart, t }) {
+      const [capture, setCapture] = React.useState(form)
+      const captureErrors = validateForm(capture, t).errors
+      const [mode, setMode] = React.useState(previous?.mode || 'common')
+      const [draft, setDraft] = React.useState(() => readExploreLimitDraft(spec, previous?.limits || defaults).inputs)
+      const [saveDefaults, setSaveDefaults] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const [saving, setSaving] = React.useState(false)
+      const budget = readExploreLimitDraft(spec, defaults, mode === 'custom' ? draft : mode === 'entry' ? { maxDepth: '0' } : {})
+      const submit = async () => {
+        if (saving) return
+        if (Object.keys(captureErrors).length) {
+          focusFirstError(captureErrors, ENTRY_FIELD_IDS)
+          return
+        }
+        if (budget.invalid.length) {
+          document.getElementById(exploreLimitInputId(budget.invalid[0]))?.focus()
+          return
+        }
+        setSaving(true)
+        try {
+          await onStart(capture, mode, budget.values, saveDefaults)
+        } catch (failure) {
+          setError(messageOf(failure))
+          setSaving(false)
+        }
+      }
+      return h(PairDialog, {
+        title: t('pagesSetupTitle'), onClose: () => { if (!saving) onClose() }, onSubmit: submit,
+        actions: h(React.Fragment, null,
+          h(Button, { onClick: onClose, disabled: saving }, t('exploreCancel')),
+          h(Button, { type: 'submit', primary: true, disabled: saving }, saving ? t('saving') : t('pagesStart'))),
+      },
+      h('p', { className: 'dsh-df-hint' }, t('pagesCapture')),
+      h('details', { className: 'dsh-df-capture dsh-df-capture-line' },
+        h('summary', null, t('compareCapture'), ' · ', captureSummary(capture, t)),
+        h(CaptureFields, {
+          form: capture, disabled: saving, errors: captureErrors, t,
+          setField: (key) => (event) => setCapture({ ...capture, [key]: event.target.value }),
+        })),
+      h('fieldset', { className: 'dsh-df-presets', disabled: saving },
+        h('legend', null, t('exploreRange')),
+        [['common', 'pagesCommon'], ['entry', 'pagesEntryOnly'], ['custom', 'pagesCustom']].map(([key, label]) =>
+          h('label', { key, className: mode === key ? 'is-current' : '' },
+            h('input', {
+              type: 'radio', name: 'dsh-df-mode', value: key, checked: mode === key,
+              onChange: () => setMode(key),
+            }), t(label)))),
+      mode === 'custom' ? h('div', { className: 'dsh-df-grid' }, EXPLORE_LIMIT_FIELDS.map((key) => {
+        const seconds = key === 'maxDurationMs'
+        const scale = seconds ? 1000 : 1
+        const { minimum, maximum, default: defaultValue } = spec[key]
+        const range = { min: minimum / scale, max: maximum / scale, value: defaultValue / scale }
+        const id = exploreLimitInputId(key)
+        return h(Field, {
+          key, id, label: t(EXPLORE_LIMIT_LABELS[key]), help: exploreText(t('exploreRangeAllowed'), range),
+          error: budget.invalid.includes(key) ? exploreText(t(seconds ? 'exploreRangeInvalidTime' : 'exploreRangeInvalid'), range) : '',
+        }, h('input', {
+          id, type: 'number', className: 'dsh-df-input', min: range.min, max: range.max, step: 1 / scale,
+          value: draft[key], disabled: saving, onChange: (event) => setDraft({ ...draft, [key]: event.target.value }),
+        }))
+      })) : mode === 'common' ? h('p', { className: 'dsh-df-hint' }, exploreRangeText(budget.values, t)) : null,
+      h('p', { className: 'dsh-df-hint' }, t(budget.values.maxDepth === 0 ? 'pagesPassive' : 'pagesActive')),
+      previous ? h('p', { className: 'dsh-df-hint' }, t('pagesReplace')) : null,
+      saveLabel ? h('label', { className: 'dsh-df-toggle' },
+        h('input', { type: 'checkbox', checked: saveDefaults, disabled: saving,
+          onChange: (event) => setSaveDefaults(event.target.checked) }), saveLabel) : null,
+      error ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, error) : null)
+    }
+
+    function missingView(row, side, t) {
+      if (side.status === 'error') return t('pagesSideUnavailable')
+      return t(!row.changed && row.reason === 'not-discovered' ? 'pagesMissing' : 'pagesNoPair')
+    }
+
+    function viewPath(state, t) {
+      if (state.entry || !state.pathSummary.length) return t('exploreEntryPath')
+      return state.pathSummary.join(' → ')
+    }
+
+    function rowTitle(row, t) {
+      return row.entry ? t('pagesEntry') : row.name || row.design?.name || row.app?.name
+    }
+
+    function ScreenImage({ state, sideName, fallback, onPreview, onFailure, t }) {
+      const [broken, setBroken] = React.useState(false)
+      const available = state?.screenshotUrl && !broken
+      const title = `${sideName} · ${state?.name || ''}`
+      const image = available ? h('img', {
+        className: 'dsh-df-shot', src: state.screenshotUrl, alt: title, loading: 'lazy',
+        onError: () => { setBroken(true); onFailure?.(state.screenshotUrl) },
+      }) : h('span', { className: 'dsh-df-shot-blank' }, broken ? t('pagesNoShot')
+        : state ? t('exploreScreenshotUnavailable') : fallback)
+      if (!onPreview || !available) return image
+      return h('button', {
+        type: 'button', className: 'dsh-df-shot-button', onClick: onPreview,
+        'aria-label': `${t('exploreScreenshotOpen')} · ${title}`, 'aria-haspopup': 'dialog',
+      }, image)
+    }
+
+    function Screens({ row, sides, onPreview, onFailure, zoom = false, t }) {
+      return h('div', { className: `dsh-df-shots${zoom ? ' is-zoom' : ''}` }, ['design', 'app'].map((key) => {
+        const sideName = t(key === 'design' ? 'compareDesign' : 'compareApp')
+        const state = row[key]
+        const fallback = missingView(row, sides[key], t)
+        return h('div', { key, className: 'dsh-df-shot-side' },
+          h('div', { className: 'dsh-df-shot-name' }, sideName),
+          h('div', { className: 'dsh-df-shot-viewport' }, h(ScreenImage, {
+            key: state?.screenshotUrl || 'empty', sideName, fallback, state, onPreview, onFailure, t,
+          })))
+      }))
+    }
+
+    function PictureDialog({ row, sides, choosing, onClose, onConfirm, onFailure, t }) {
+      const [app, setApp] = React.useState(row.app)
+      const [zoom, setZoom] = React.useState(false)
+      const selected = choosing && row.candidates?.some((item) => item.id === app?.id)
+      return h(PairDialog, {
+        title: rowTitle(row, t), wide: true, onClose,
+        actions: h(React.Fragment, null,
+          h(Button, { onClick: () => setZoom(!zoom), 'aria-pressed': zoom }, t(zoom ? 'pagesFit' : 'pagesZoom')),
+          h(Button, { onClick: onClose }, t(choosing ? 'exploreCancel' : 'exploreScreenshotClose')),
+          choosing ? h(Button, {
+            primary: true, disabled: !selected, onClick: () => onConfirm(app.id),
+          }, t('pagesConfirm')) : null),
+      },
+      h('div', { className: 'dsh-df-preview-scroll' }, h(Screens, { row: { ...row, app }, sides, zoom, onFailure, t })),
+      choosing ? h(React.Fragment, null,
+        h('p', { className: 'dsh-df-hint' }, t(row.candidates.length ? 'pagesCandidates' : 'pagesCandidatesNone')),
+        h('div', { className: 'dsh-df-candidates' }, row.candidates.map((state) => h('label', {
+          key: state.id, className: `dsh-df-candidate${app?.id === state.id ? ' is-current' : ''}`,
+        }, h(ScreenImage, { state, sideName: t('compareApp'), onFailure, t }),
+        h('span', { className: 'dsh-df-toggle' },
+          h('input', { type: 'radio', name: 'dsh-df-candidate', checked: app?.id === state.id,
+            onChange: () => { setZoom(false); setApp(state) } }),
+          state.name, row.candidateAppIds.includes(state.id) ? h('span', { className: 'dsh-df-badge' }, t('pagesSuggested')) : null),
+        h('span', { className: 'dsh-df-hint' }, viewPath(state, t)))))) : null)
+    }
+
+    function rowIssue(row, t) {
+      if (row.design?.replayable === false || row.app?.replayable === false) return t('pagesUnreplayable')
+      if (row.changed) return ''
+      if (row.reason === 'entry-state-different') return t('pagesEntryDiff')
+      if (row.reason === 'data-different') return t('pagesDataDiff')
+      if (row.reason === 'ambiguous') return t('pagesAmbiguous')
+      if (row.reason === 'uncertain') return t('pagesUncertain')
+      return ''
+    }
+
+    function PairRow({ row, sides, checked, onSelect, onOpen, onChange, onFailure, t }) {
+      const name = rowTitle(row, t)
+      const issue = rowIssue(row, t)
+      const canChange = !row.entry && canUseView(row.design) && sides.app.status !== 'error'
+      return h('article', { className: `dsh-df-pair${checked ? ' is-checked' : ''}` },
+        h('div', { className: 'dsh-df-pair-bar' },
+          h('h3', null, name),
+          !row.ready ? h('span', { className: 'dsh-df-badge is-new' }, t(row.review ? 'pagesReview' : 'pagesNoPair')) : null,
+          issue ? h('span', { className: 'dsh-df-hint' }, issue) : null,
+          row.ready ? h('label', { className: 'dsh-df-toggle' },
+            h('input', { type: 'checkbox', checked, 'aria-label': `${t('pagesPick')} · ${name}`,
+              onChange: (event) => onSelect(event.target.checked) }), t('pagesPick')) : null,
+          row.review ? h(Button, { onClick: () => onChange(row.app.id) }, t('pagesConfirm')) : null),
+        h(Screens, { row, sides, onPreview: () => onOpen('preview'), onFailure, t }),
+        h('div', { className: 'dsh-df-pair-footer' },
+          h('details', { className: 'dsh-df-pair-details' },
+            h('summary', null, t('pagesPaths')),
+            h('p', null, t('compareDesign'), ' · ', row.design ? viewPath(row.design, t) : missingView(row, sides.design, t)),
+            h('p', null, t('compareApp'), ' · ', row.app ? viewPath(row.app, t) : missingView(row, sides.app, t))),
+          canChange && row.ready ? h('button', {
+            type: 'button', className: 'dsh-df-link', onClick: () => onChange(null),
+          }, t('pagesResetApp')) : null,
+          canChange ? h('button', {
+            type: 'button', className: 'dsh-df-link', onClick: () => onOpen('choose'), 'aria-haspopup': 'dialog',
+          }, t(row.app ? 'pagesReplaceApp' : 'pagesChoose')) : null))
+    }
+
+    function sideProgress(key, status, count, t) {
+      const statusKey = { running: 'pagesSideRunning', partial: 'pagesSidePartial', done: 'pagesSideDone', error: 'pagesSideError' }
+      return [t(key === 'design' ? 'compareDesign' : 'compareApp'), t(statusKey[status] || 'pagesSideRunning'),
+        Number.isInteger(count) ? exploreText(t('pagesSideCount'), { count }) : ''].filter(Boolean).join(' · ')
+    }
+
+    function AnalysisDetails({ analysis, t }) {
+      const partial = Object.values(analysis.sides).some((side) => side.status === 'partial')
+      return h('details', { className: 'dsh-df-pair-details' },
+        h('summary', null, t('pagesDetails'), partial ? ` · ${t('pagesSidePartial')}` : ''),
+        h('p', null, captureSummary(analysis.form, t)),
+        h('p', null, exploreRangeText(analysis.limits, t)),
+        partial ? h('p', null, t('pagesPartialHint')) : null,
+        ['design', 'app'].map((key) => {
+          const side = analysis.sides[key]
+          return h('div', { key },
+            h('strong', null, sideProgress(key, side.status, side.states.length, t)),
+            Array.from(new Set([side.error, ...side.warnings].filter(Boolean))).map((warning) => h('p', { key: warning }, warning)))
         }))
     }
 
-    function ExploreInspector({ state, states, edges, chain, t, onSelect, onApply, onOpenShot,
-      disabled, applied, replacing, previewRef }) {
-      const [confirm, setConfirm] = React.useState(false)
-      if (!state) return h('p', { className: 'dsh-df-hint' }, t('exploreSelectHint'))
-      const destinations = exploreDestinations(state, states, edges)
-      const attempts = edges.filter((edge) => edge.from === state.id).length
-      const blocked = state.replayable === false || (!state.entry && !state.pathActions.length)
-      const apply = () => {
-        setConfirm(false)
-        onApply(state)
-      }
-      const applyLabel = state.example
-        ? exploreText(t('exploreApplyExample'), { name: state.example })
-        : t(state.entry ? 'exploreApplyEntry' : 'exploreApply')
-      return h('div', { className: 'dsh-df-explore-detail', ref: previewRef, tabIndex: -1 },
-        h('div', { className: 'dsh-df-explore-detail-head' },
-          h('h3', { className: 'dsh-df-explore-detail-name' }, exploreStateText(state)),
-          h('div', { className: 'dsh-df-explore-detail-badges' }, exploreStateBadges(state, t))),
-        state.example ? h('p', { className: 'dsh-df-explore-detail-note' },
-          exploreText(t('exploreExample'), { name: state.example })) : null,
-        h('button', {
-          type: 'button',
-          className: 'dsh-df-explore-detail-shot',
-          onClick: () => onOpenShot({ src: state.screenshotUrl, id: state.id, name: exploreStateText(state) }),
-          disabled: !state.screenshotUrl,
-          title: t('exploreScreenshotOpen'),
-          'aria-label': `${t('exploreScreenshotOpen')} · ${exploreStateText(state)}`,
-        }, h(ExploreImage, {
-          src: state.screenshotUrl,
-          alt: exploreText(t('exploreScreenshotAlt'), { id: state.id }),
-          t,
-          className: 'dsh-df-explore-hero-image',
-        })),
-        h('div', { className: 'dsh-df-explore-detail-section' },
-          h('h4', { className: 'dsh-df-explore-detail-section-title' }, t('explorePathTitle')),
-          state.shared && !state.entry
-            ? h('p', { className: 'dsh-df-explore-detail-note' }, t('exploreExampleHint')) : null,
-          h('p', { className: 'dsh-df-explore-path' }, explorePathText(state, t)),
-          !state.entry ? h(ExploreStoryboard, { chain, selectedId: state.id, onSelect, t }) : null,
-          blocked ? h('p', { className: 'dsh-df-notice is-error' }, t('exploreReplayError'))
-            : !state.entry ? h('small', {
-              className: 'dsh-df-explore-detail-note',
-              title: t(state.pathVerified ? 'exploreVerifiedHelp' : 'exploreUnverifiedHelp'),
-            }, t(state.pathVerified ? 'explorePathVerified' : 'explorePathUnverified')) : null),
-        confirm && replacing && !applied
-          ? h('div', { className: 'dsh-df-explore-detail-head' },
-            h('span', { role: 'alert' }, t(state.entry ? 'exploreClear' : 'exploreReplace')),
-            h(Button, { onClick: () => setConfirm(false) }, t('exploreCancel')),
-            h(Button, { onClick: apply, disabled: disabled || blocked, primary: true }, t('exploreConfirm')))
-          : h(Button, {
-            onClick: () => replacing ? setConfirm(true) : apply(),
-            primary: !applied,
-            disabled: disabled || blocked || applied,
-          }, applied ? t('exploreApplied') : applyLabel),
-        destinations.length ? h('details', { className: 'dsh-df-explore-json' },
-          h('summary', null, `${t('exploreActionsTitle')} · ${destinations.length}`),
-          h('ul', { className: 'dsh-df-explore-edges' }, destinations.map(({ target, labels }) =>
-            h('li', { key: target.id, className: 'dsh-df-explore-edge' },
-              h('span', { className: 'dsh-df-explore-edge-action' }, [...labels].join(' / ')),
-              h('button', {
-                type: 'button', className: 'dsh-df-explore-target', onClick: () => onSelect(target.id),
-              }, `${t('exploreRelated')} · ${exploreStateText(target)}`))))) : null,
-        h('details', { className: 'dsh-df-explore-json' },
-          h('summary', null, t('exploreActionJson')),
-          h('p', { className: 'dsh-df-explore-detail-meta' }, `${state.id} · `,
-            attempts ? [
-              exploreText(t('exploreActionCandidates'), { n: state.actionTotal }),
-              exploreText(t('exploreActionCandidatesExplored'), { n: state.actionCount }),
-              exploreText(t('exploreActionTried'), { n: attempts }),
-            ].join(' · ') : t('exploreNoAttempts')),
-          h('pre', null, JSON.stringify(state.pathActions, null, 2))))
-    }
-
-    function ExploreMap({ states, selectedId, pathIds, onSelect, t }) {
-      const innerRef = React.useRef(null)
-      const nodeRefs = React.useRef(new Map())
-      const [edges, setEdges] = React.useState([])
-      const maxDepth = states.reduce((max, state) => (
-        Number.isFinite(state.depth) ? Math.max(max, state.depth) : max
-      ), 0)
-      const columns = []
-      for (let depth = 0; depth <= maxDepth; depth += 1) {
-        columns.push(states.filter((state) => (Number.isFinite(state.depth) ? state.depth : 0) === depth))
-      }
-
-      React.useLayoutEffect(() => {
-        const inner = innerRef.current
-        if (!inner) return undefined
-        let frame = 0
-        const measure = () => {
-          if (frame) cancelAnimationFrame(frame)
-          frame = requestAnimationFrame(() => {
-            const box = inner.getBoundingClientRect()
-            const nextEdges = []
-            for (const child of states) {
-              if (typeof child.parentStateId !== 'string' || child.parentStateId === '') continue
-              const parentEl = nodeRefs.current.get(child.parentStateId)
-              const childEl = nodeRefs.current.get(child.id)
-              if (!parentEl || !childEl) continue
-              const parentRect = parentEl.getBoundingClientRect()
-              const childRect = childEl.getBoundingClientRect()
-              const fromX = parentRect.right - box.left
-              const fromY = parentRect.top - box.top + parentRect.height / 2
-              const toX = childRect.left - box.left
-              const toY = childRect.top - box.top + childRect.height / 2
-              const bend = Math.max(24, Math.abs(toX - fromX) / 2)
-              nextEdges.push({
-                id: `${child.parentStateId}->${child.id}`,
-                from: child.parentStateId,
-                to: child.id,
-                d: `M ${fromX} ${fromY} C ${fromX + bend} ${fromY}, ${toX - bend} ${toY}, ${toX} ${toY}`,
-              })
-            }
-            setEdges((previous) => {
-              if (previous.length === nextEdges.length
-                && previous.every((edge, index) => edge.d === nextEdges[index].d && edge.id === nextEdges[index].id)) {
-                return previous
-              }
-              return nextEdges
-            })
-          })
-        }
-        measure()
-        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
-        if (observer) observer.observe(inner)
-        window.addEventListener('resize', measure)
-        return () => {
-          if (frame) cancelAnimationFrame(frame)
-          if (observer) observer.disconnect()
-          window.removeEventListener('resize', measure)
-        }
-      }, [states])
-
-      return h('div', {
-        className: 'dsh-df-explore-map-scroll',
-        role: 'group',
-        'aria-label': t('exploreViewMap'),
-      },
-      h('div', { className: 'dsh-df-explore-map-inner', ref: innerRef },
-        h('svg', { className: 'dsh-df-explore-map-edges', 'aria-hidden': true },
-          edges.map((edge) => h('path', {
-            key: edge.id,
-            d: edge.d,
-            className: `dsh-df-explore-map-edge${
-              pathIds && pathIds.has(edge.from) && pathIds.has(edge.to) ? ' is-path' : ''
-            }`,
-          }))),
-        h('div', { className: 'dsh-df-explore-map-columns' },
-          columns.map((column, depth) => h('div', {
-            key: `depth-${depth}`,
-            className: 'dsh-df-explore-map-column',
-          },
-          column.length === 0
-            ? h('span', { className: 'dsh-df-explore-map-empty' }, '—')
-            : null,
-          column.map((state) => h('button', {
-            key: state.id,
-            ref: (node) => {
-              if (node) nodeRefs.current.set(state.id, node)
-              else nodeRefs.current.delete(state.id)
-            },
-            type: 'button',
-            className: `dsh-df-explore-map-node${
-              state.id === selectedId ? ' is-selected' : ''
-            }${pathIds && pathIds.has(state.id) ? ' is-path' : ''}`,
-            onClick: () => onSelect(state.id),
-            'aria-pressed': state.id === selectedId,
-            title: `${state.id} · ${exploreStateText(state)}`,
-          },
-          h('span', { className: 'dsh-df-explore-map-thumb' },
-            h(ExploreImage, {
-              src: state.screenshotUrl,
-              alt: exploreText(t('exploreScreenshotAlt'), { id: state.id }),
-              t,
-            })),
-          h('span', { className: 'dsh-df-explore-map-meta' },
-            h('span', { className: 'dsh-df-explore-map-name' }, exploreStateText(state)),
-            h('span', { className: 'dsh-df-explore-map-id' },
-              `${state.id}${state.entry ? ` · ${t('exploreEntryBadge')}` : state.isOverlay ? ` · ${t('exploreOverlayBadge')}` : ''}`)))))))))
-    }
-
-    function ExploreLog({ edges, states, probeCount, t }) {
-      const stateById = exploreStateIndex(states)
-      const counts = exploreEffectCounts(edges)
-      const known = EXPLORE_EFFECT_ORDER.filter((effect) => counts[effect] > 0)
-      const extras = Object.keys(counts).filter((effect) => !EXPLORE_EFFECT_ORDER.includes(effect))
-      const effects = known.concat(extras.sort())
-      return h('div', { className: 'dsh-df-explore-log-view' },
-        h('p', { className: 'dsh-df-hint' }, t('exploreLogHint')),
-        effects.length > 0
-          ? h('div', { className: 'dsh-df-explore-effect-bar' },
-            effects.map((effect) => h('span', {
-              key: effect,
-              className: `dsh-df-explore-effect${exploreEffectTone(effect)}`,
-            }, `${exploreEffectLabel(effect, t)} ${counts[effect]}`)))
-          : null,
-        probeCount > edges.length
-          ? h('p', { className: 'dsh-df-hint' },
-            exploreText(t('exploreLogCoverage'), {
-              probes: probeCount,
-              edges: edges.length,
-            }))
-          : null,
-        edges.length === 0
-          ? h('p', { className: 'dsh-df-hint' }, t('exploreLogEmpty'))
-          : h('div', { className: 'dsh-df-explore-log-scroll' },
-            h('table', {
-              className: 'dsh-df-explore-log',
-              'aria-label': t('exploreLogLabel'),
-            },
-            h('thead', null,
-              h('tr', null,
-                h('th', null, t('exploreLogFrom')),
-                h('th', null, t('exploreLogAction')),
-                h('th', null, t('exploreLogResult')))),
-            h('tbody', null,
-              edges.map((edge, index) => {
-                const from = stateById.get(edge.from)
-                const target = typeof edge.to === 'string' ? stateById.get(edge.to) : null
-                const action = edge && edge.action && typeof edge.action === 'object' ? edge.action : {}
-                return h('tr', { key: `${edge.from || 'unknown'}-${index}` },
-                  h('td', null,
-                    h('span', { className: 'dsh-df-explore-log-state' },
-                      h('code', null, edge.from || '—'),
-                      from ? ` ${exploreStateText(from)}` : '')),
-                  h('td', null,
-                    h('span', { className: 'dsh-df-explore-log-action-title' }, exploreActionText(action)),
-                    typeof action.selector === 'string' && action.selector !== ''
-                      ? h('code', {
-                        className: 'dsh-df-explore-log-selector',
-                        title: action.selector,
-                      }, action.selector)
-                      : null),
-                  h('td', null,
-                    h('div', { className: 'dsh-df-explore-log-result' },
-                      h('span', { className: `dsh-df-explore-effect${exploreEffectTone(edge.effect)}` },
-                        exploreEffectLabel(edge.effect, t)),
-                      target
-                        ? h('span', { className: 'dsh-df-explore-log-target' },
-                          edge.effect === 'revisit'
-                            ? exploreText(t('exploreRevisit'), { id: target.id })
-                            : `→ ${target.id} · ${exploreStateText(target)}`)
-                        : (typeof edge.to === 'string' && edge.to !== ''
-                          ? h('span', { className: 'dsh-df-explore-log-target' }, `→ ${edge.to}`)
-                          : null),
-                      edge.error
-                        ? h('span', { className: 'dsh-df-explore-log-error' }, String(edge.error))
-                        : null)))
-              })))))
+    function BatchResults({ rows, reports, running, stopped, onView, t }) {
+      const done = rows.filter((row) => reports[row.id]?.result).length
+      const failed = rows.filter((row) => reports[row.id]?.error).length
+      const count = rows.length
+      const completed = done + failed
+      return h(React.Fragment, null,
+        h('p', { className: 'dsh-df-copy', role: 'status' }, running
+          ? exploreText(t('batchRunning'), { current: Math.min(completed + 1, count), count })
+          : stopped ? t('batchStopped') : completed === count ? exploreText(t('batchResult'), { done, failed }) : exploreText(t('batchIntro'), { count })),
+        running ? h('progress', { className: 'dsh-df-progress', max: count, value: completed, 'aria-label': t('runningButton') }) : null,
+        rows.map((row, index) => {
+          const { result, error } = reports[row.id] || {}
+          const comparing = running && index === completed
+          return h('article', { key: row.id, className: 'dsh-df-pair' },
+            h('div', { className: 'dsh-df-pair-bar' },
+              h('h3', null, rowTitle(row, t)),
+              result ? h(Button, { onClick: () => onView(result) }, t('viewReport'))
+                : h('span', { className: 'dsh-df-hint' }, t(error ? 'runFailed' : comparing ? 'runningButton' : 'batchPending'))),
+            error ? h('p', { className: 'dsh-df-run-status is-error' }, error) : null,
+            result ? h('p', { className: 'dsh-df-hint' },
+              `${t('resultDifference')} ${result.differencePercent}% · ${t('resultRegions')} ${result.regionCount} · ${t('resultStyleFindings')} ${result.styleFindingCount}`,
+              result.warnings.length ? ` · ${t('resultWarnings')} ${result.warnings.length}` : '') : null)
+        }))
     }
 
     function PanelIcon({ size = 18 }) {
@@ -3991,22 +2639,6 @@ button.dsh-df-link {
       return result
     }
 
-    function normalizeMappingState(value) {
-      const result = { ...EMPTY_MAPPING }
-      if (plainObject(value)) {
-        for (const key of Object.keys(result)) {
-          if (key !== 'appliedPage' && typeof value[key] === 'string') result[key] = value[key]
-        }
-        const page = value.appliedPage
-        if (plainObject(page) && typeof page.id === 'string' && typeof page.name === 'string'
-          && typeof page.entry === 'boolean' && typeof page.actions === 'string'
-          && Array.isArray(page.pathSummary) && page.pathSummary.every((label) => typeof label === 'string')) {
-          result.appliedPage = page
-        }
-      }
-      return result
-    }
-
     function normalizeNoticeState(value) {
       if (!plainObject(value) || typeof value.text !== 'string') return null
       const kind = value.kind === 'error' || value.kind === 'success' || value.kind === 'info'
@@ -4028,18 +2660,17 @@ button.dsh-df-link {
         loadNotice: null,
         saveNotice: null,
         step: 1,
-        mapping: { ...EMPTY_MAPPING },
         envPhase: 'checking',
         envReport: null,
         envError: '',
         runPhase: 'idle',
-        runResult: null,
-        runError: '',
-        reportOpen: false,
-        explorePhase: 'idle',
-        exploreResult: null,
-        exploreError: '',
-        exploreLimitDraft: {},
+        reports: {},
+        analysis: null,
+        analysisProgress: null,
+        analysisError: '',
+        analysisExpired: false,
+        overrides: {},
+        selections: [],
         projectExploreLimits: null,
       }
     }
@@ -4047,7 +2678,7 @@ button.dsh-df-link {
     function normalizePanelState(saved) {
       const next = createEmptyPanelState()
       if (!plainObject(saved)) return next
-      for (const key of ['projectRoot', 'loadedRoot', 'configPath', 'envError', 'runError']) {
+      for (const key of ['projectRoot', 'loadedRoot', 'configPath', 'envError']) {
         if (typeof saved[key] === 'string') next[key] = saved[key]
       }
       if (typeof saved.useConfig === 'boolean') next.useConfig = saved.useConfig
@@ -4061,10 +2692,6 @@ button.dsh-df-link {
         next.saveNotice = null
       }
       if (saved.step === 1 || saved.step === 2 || saved.step === 3) next.step = saved.step
-      next.mapping = normalizeMappingState(saved.mapping)
-      next.exploreLimitDraft = Object.fromEntries(EXPLORE_LIMIT_FIELDS
-        .filter((key) => typeof saved.exploreLimitDraft?.[key] === 'string')
-        .map((key) => [key, saved.exploreLimitDraft[key]]))
       if (EXPLORE_LIMIT_FIELDS.every((key) => Number.isInteger(saved.projectExploreLimits?.[key]))) {
         next.projectExploreLimits = saved.projectExploreLimits
       }
@@ -4073,30 +2700,22 @@ button.dsh-df-link {
         next.envPhase = saved.envPhase
       }
       if (plainObject(saved.envReport)) next.envReport = saved.envReport
-      if (saved.runPhase === 'error') {
-        const runError = typeof saved.runError === 'string' ? saved.runError : ''
-        if (LEGACY_FIX_FIELDS.has(runError)) {
-          next.runError = ''
-        } else {
-          next.runPhase = 'error'
-          next.runError = runError
+      if (analysisIsValid(saved.analysis) && plainObject(saved.analysis.form)
+        && EXPLORE_LIMIT_FIELDS.every((key) => Number.isInteger(saved.analysis.limits?.[key]))
+        && sameForm(next.form, saved.analysis.form) && saved.analysis.root === (next.useConfig ? next.projectRoot.trim() : '')) {
+        next.analysis = saved.analysis
+        next.analysisExpired = saved.analysisExpired === true
+        next.overrides = plainObject(saved.overrides) ? saved.overrides : {}
+        const restored = buildRows(next.analysis, next.overrides)
+        for (const row of restored) {
+          if (!row.ready || !Array.isArray(saved.selections) || !saved.selections.includes(row.id)) continue
+          next.selections.push(row.id)
+          const report = saved.reports?.[row.id]
+          if (checkResultIsValid(report?.result) || typeof report?.error === 'string') next.reports[row.id] = report
         }
-      } else if (saved.runPhase === 'done' && checkResultIsValid(saved.runResult)) {
-        next.runPhase = 'done'
-        next.runResult = saved.runResult
-        next.reportOpen = saved.reportOpen === true
+        if (next.selections.length && next.selections.every((id) => Object.hasOwn(next.reports, id))) next.runPhase = 'done'
       }
-      if (exploreResultIsValid(saved.exploreResult)) {
-        next.explorePhase = 'done'
-        next.exploreResult = saved.exploreResult
-      }
-      if (saved.explorePhase === 'error') {
-        const exploreError = typeof saved.exploreError === 'string' ? saved.exploreError : ''
-        if (!LEGACY_FIX_FIELDS.has(exploreError)) {
-          next.explorePhase = 'error'
-          next.exploreError = exploreError
-        }
-      }
+      if (next.step === 3 && (!next.selections.length || next.analysisExpired)) next.step = 2
       return next
     }
 
@@ -4150,6 +2769,9 @@ button.dsh-df-link {
     }
 
     const panelStore = createPanelStore()
+    // Survives sidebar navigation just like panelStore. Never serialize a controller.
+    let activeAnalysis = null
+    let activeBatch = null
 
     function usePanelState(key) {
       const getSnapshot = React.useCallback(() => panelStore.getState()[key], [key])
@@ -4190,45 +2812,38 @@ button.dsh-df-link {
       const envSequence = React.useRef(0)
       const envStarted = React.useRef(false)
       const [step, setStep] = usePanelState('step')
-      const [mapping, setMapping] = usePanelState('mapping')
       const [runPhase, setRunPhase] = usePanelState('runPhase')
-      const [runResult, setRunResult] = usePanelState('runResult')
-      const [runError, setRunError] = usePanelState('runError')
-      const [reportOpen, setReportOpen] = usePanelState('reportOpen')
-      const [explorePhase, setExplorePhase] = usePanelState('explorePhase')
-      const [exploreResult, setExploreResult] = usePanelState('exploreResult')
-      const [exploreError, setExploreError] = usePanelState('exploreError')
-      const [exploreLimitDraft, setExploreLimitDraft] = usePanelState('exploreLimitDraft')
+      const [reports, setReports] = usePanelState('reports')
+      const [analysis, setAnalysis] = usePanelState('analysis')
+      const [analysisProgress, setAnalysisProgress] = usePanelState('analysisProgress')
+      const [analysisError, setAnalysisError] = usePanelState('analysisError')
+      const [analysisExpired, setAnalysisExpired] = usePanelState('analysisExpired')
+      const [overrides, setOverrides] = usePanelState('overrides')
+      const [selections, setSelections] = usePanelState('selections')
+      const [report, setReport] = React.useState(null)
+      const [modal, setModal] = React.useState(null)
       const [projectExploreLimits, setProjectExploreLimits] = usePanelState('projectExploreLimits')
       const [exploreLimitSpec, setExploreLimitSpec] = React.useState(null)
       const [exploreLimitReadError, setExploreLimitReadError] = React.useState(false)
       const [exploreLimitRetry, setExploreLimitRetry] = React.useState(0)
-      const exploreRangeRef = React.useRef(null)
-      const [exploreQuery, setExploreQuery] = React.useState('')
-      const previewRef = React.useRef(null)
-      const [exploreView, setExploreView] = React.useState('states')
-      const [exploreSelectedId, setExploreSelectedId] = React.useState('')
-      const [exploreShot, setExploreShot] = React.useState(null)
       const [toasts, setToasts] = React.useState([])
       const toastSequence = React.useRef(0)
       const entryCheckLock = React.useRef(false)
-      const exploreSequence = React.useRef(0)
       const pageRef = React.useRef(null)
       const previousStep = React.useRef(1)
 
       const resetRun = () => {
         setRunPhase('idle')
-        setRunResult(null)
-        setRunError('')
-        setReportOpen(false)
+        setReports({})
+        setReport(null)
       }
 
       const resetExplore = () => {
-        exploreSequence.current += 1
-        setExplorePhase('idle')
-        setExploreResult(null)
-        setExploreError('')
-        setMapping((previous) => previous.appliedPage ? { ...previous, appliedPage: null } : previous)
+        setAnalysis(null)
+        setAnalysisError('')
+        setAnalysisExpired(false)
+        setSelections([])
+        setOverrides({})
       }
 
       const dismissToast = React.useCallback((id) => {
@@ -4326,27 +2941,6 @@ button.dsh-df-link {
         }
       }, [toasts, dismissToast])
 
-      React.useEffect(() => {
-        if (!exploreResult || !Array.isArray(exploreResult.states)) {
-          setExploreSelectedId('')
-          setExploreShot(null)
-          return
-        }
-        const fallbackId = exploreResult.states[0] ? exploreResult.states[0].id : ''
-        const entryId = typeof exploreResult.entryStateId === 'string'
-          && exploreResult.states.some((state) => state.id === exploreResult.entryStateId)
-          ? exploreResult.entryStateId
-          : fallbackId
-        const { appliedPage, designActions } = panelStore.getState().mapping
-        const selected = appliedPage?.actions === designActions
-          ? explorePages(exploreResult.states, exploreResult.edges).find((state) => matchesAdoptedPage(state, appliedPage))
-          : null
-        setExploreSelectedId(selected?.id || entryId)
-        setExploreQuery('')
-        setExploreView('states')
-        setExploreShot(null)
-      }, [exploreResult])
-
       const checkEnvironment = async (options = {}) => {
         const openGate = options.openGate !== false
         const sequence = envSequence.current + 1
@@ -4393,7 +2987,6 @@ button.dsh-df-link {
           const payload = await requestConfig('GET', root)
           if (requestSequence.current !== sequence) return
           const nextForm = formFromConfig(payload.config)
-          const previousDesignKey = designCaptureKey(form)
           setProjectRoot(payload.projectRoot)
           setLoadedRoot(payload.projectRoot)
           setConfigPath(payload.configPath)
@@ -4402,8 +2995,7 @@ button.dsh-df-link {
           setForm(nextForm)
           setSavedForm(nextForm)
           setProjectExploreLimits(payload.config.explore ?? null)
-          if (payload.projectRoot !== loadedRoot) setExploreLimitDraft({})
-          if (designCaptureKey(nextForm) !== previousDesignKey) resetExplore()
+          if (payload.projectRoot !== loadedRoot || !sameForm(nextForm, form)) resetExplore()
           safeStorageSet(LAST_PROJECT_KEY, payload.projectRoot)
           setLoadNotice({
             kind: 'info',
@@ -4500,18 +3092,10 @@ button.dsh-df-link {
       }, [step])
 
       React.useEffect(() => {
-        if (runPhase !== 'done' || typeof document === 'undefined') return
-        const title = document.getElementById('dsh-df-result-title')
-        if (!title) return
-        if (typeof title.scrollIntoView === 'function') title.scrollIntoView({ block: 'nearest' })
-        if (typeof title.focus === 'function') title.focus({ preventScroll: true })
-      }, [runPhase])
-
-      React.useEffect(() => {
         if (step !== 2 || exploreLimitSpec) return undefined
         const controller = new AbortController()
         setExploreLimitReadError(false)
-        requestExplore(undefined, controller.signal).then((payload) => {
+        readLimitSpec(controller.signal).then((payload) => {
           if (controller.signal.aborted) return
           if (!isExploreLimitSpec(payload?.limits)) throw new Error('Invalid exploration limits')
           setExploreLimitSpec(payload.limits)
@@ -4525,20 +3109,12 @@ button.dsh-df-link {
       const configActive = useConfig && rootFilled
       const isLoaded = configActive && loadedRoot !== '' && projectRoot.trim() === loadedRoot
       const fieldsDisabled = busy !== '' || (configActive && !isLoaded)
-      const exploreBudget = exploreLimitSpec
-        ? readExploreLimitDraft(exploreLimitSpec, isLoaded ? projectExploreLimits : null, exploreLimitDraft)
-        : null
       const dirty = !sameForm(form, savedForm)
-      const limitDraftChanged = EXPLORE_LIMIT_FIELDS.some((key) => {
-        if (!(key in exploreLimitDraft)) return false
-        if (!exploreBudget) return true
-        return exploreBudget.values[key] !== (projectExploreLimits?.[key] ?? exploreLimitSpec[key].default)
-      })
       const pathMismatch = configActive && loadedRoot !== '' && projectRoot.trim() !== loadedRoot
 
       const requestLoad = () => {
         if (busy !== '' || projectRoot.trim() === '') return
-        if (dirty || (projectRoot.trim() !== loadedRoot && limitDraftChanged)) {
+        if (dirty) {
           setPendingDiscard({ action: 'read' })
           return
         }
@@ -4547,7 +3123,7 @@ button.dsh-df-link {
 
       const requestPick = () => {
         if (busy !== '' || typeof pickDirectory !== 'function') return
-        if (dirty || limitDraftChanged) {
+        if (dirty) {
           setPendingDiscard({ action: 'pick' })
           return
         }
@@ -4558,7 +3134,7 @@ button.dsh-df-link {
         if (busy !== '') return
         const target = String(root ?? '').trim()
         if (target === '') return
-        if (dirty || (target !== loadedRoot && limitDraftChanged)) {
+        if (dirty) {
           setPendingDiscard({ action: 'workspace', root: target })
           return
         }
@@ -4584,26 +3160,17 @@ button.dsh-df-link {
         setSaveNotice(null)
         setPendingDiscard(null)
         resetRun()
-        if (key !== 'appUrl') resetExplore()
+        resetExplore()
       }
 
       const toggleConfig = (next) => {
         if (busy !== '') return
         setUseConfig(next)
-        setExploreLimitDraft({})
+        resetExplore()
         safeStorageSet(USE_CONFIG_KEY, next ? '1' : '0')
         setPendingDiscard(null)
         setLoadNotice(null)
         setSaveNotice(null)
-        resetRun()
-      }
-
-      const setMappingField = (key) => (event) => {
-        const value = event.target.value
-        setMapping((previous) => ({
-          ...previous, [key]: value,
-          appliedPage: key === 'designActions' ? null : previous.appliedPage,
-        }))
         resetRun()
       }
 
@@ -4619,187 +3186,146 @@ button.dsh-df-link {
         return await checkEntryAccess(validation.patch)
       }
 
-      const validateMappingForm = (options = {}) => {
-        const parsed = parseMappingInput(mapping, t)
-        if (Object.keys(parsed.errors).length > 0) {
-          showValidationErrors(parsed.errors)
-          if (options.focus !== false) focusFirstError(parsed.errors, MAPPING_FIELD_IDS)
-          return false
-        }
-        return true
-      }
-
-      const goToPages = async () => {
-        if (runPhase === 'running') return
-        if (busy !== '' || (configActive && !isLoaded)) return
+      const comparing = runPhase === 'running'
+      const analyzing = analysisProgress !== null
+      const working = comparing || analyzing
+      const analysisRoot = configActive ? projectRoot.trim() : ''
+      const current = analysis && sameForm(form, analysis.form) && analysisRoot === analysis.root ? analysis : null
+      const rows = React.useMemo(() => buildRows(current, overrides), [current, overrides])
+      const ready = rows.filter((row) => row.ready)
+      const reviewCount = rows.filter((row) => row.review).length
+      const needsAnalysis = !current || analysisExpired || (!ready.length && !reviewCount && !rows.some((row) => row.candidates?.length))
+      const selected = ready.filter((row) => selections.includes(row.id))
+      const canCompare = !analysisExpired && selected.length > 0 && !fieldsDisabled
+      const canAnalyze = !working && !fieldsDisabled && envPhase === 'ready' && Boolean(exploreLimitSpec)
+      const goToStep = async (target) => {
+        if (working || busy !== '' || step === target) return
+        if (target > 1 && (fieldsDisabled || (target === 3 && !canCompare))) return
         if (step === 1 && !(await validateEntryForm())) return
         setPendingDiscard(null)
-        setStep(2)
+        setStep(target)
       }
 
-      const goToEntry = () => {
-        if (runPhase === 'running') return
-        setStep(1)
+      const cancelAnalysis = () => {
+        activeAnalysis?.abort()
+        activeAnalysis = null
+        setAnalysisProgress(null)
+        pushToast(t('pagesCancelled'))
       }
 
-      const goToCompare = () => {
-        if (runPhase === 'running') return
-        if (busy !== '' || (configActive && !isLoaded)) return
-        if (!validateMappingForm()) return
-        setStep(3)
-      }
-
-      const goToStep = async (target) => {
-        if (runPhase === 'running' || target === step) return
-        if (target === 1) {
-          goToEntry()
-          return
-        }
-        if (busy !== '' || (configActive && !isLoaded)) return
-        if (target === 2) {
-          await goToPages()
-          return
-        }
-        if (step === 1) {
-          if (!(await validateEntryForm())) return
-          if (!validateMappingForm({ focus: false })) {
-            setStep(2)
-            requestAnimationFrame(() => focusFirstError(parseMappingInput(mapping, t).errors, MAPPING_FIELD_IDS))
-            return
+      const startAnalysis = async (capture, mode, limits, saveDefaults) => {
+        if (!canAnalyze || activeAnalysis) return
+        const { patch, errors } = validateForm(capture, t)
+        if (Object.keys(errors).length) throw new Error(errorMessages(errors).join(' · '))
+        if (saveDefaults && isLoaded) {
+          setBusy('saving')
+          try {
+            const { width, height, locale, colorScheme } = patch
+            const changes = exists ? { width, height, locale, colorScheme, explore: limits } : { ...patch, explore: limits }
+            const saved = await requestConfig('POST', loadedRoot, changes, revision)
+            setRevision(saved.revision ?? null)
+            setExists(true)
+            setProjectExploreLimits(saved.config.explore)
+            setSavedForm(formFromConfig(saved.config))
+          } catch (failure) {
+            throw new Error(failure?.code === 'config-conflict' ? t('configConflict') : `${t('saveFailed')} ${messageOf(failure)}`)
+          } finally {
+            setBusy('')
           }
-          setStep(3)
-          return
         }
-        goToCompare()
-      }
-
-      const runCheck = async () => {
-        if (runPhase === 'running' || busy !== '' || envPhase !== 'ready') return
-        const validation = validateForm(form, t)
-        const parsed = parseMappingInput(mapping, t)
-        if (Object.keys(validation.errors).length > 0 || Object.keys(parsed.errors).length > 0) {
-          setRunResult(null)
-          showValidationErrors([validation.errors, parsed.errors])
-          return
-        }
-        if (!(await checkEntryAccess(validation.patch))) return
-        setRunPhase('running')
-        setRunError('')
-        setRunResult(null)
-        setReportOpen(false)
+        const controller = new AbortController()
+        activeAnalysis = controller
+        setModal(null)
+        setAnalysisError('')
+        setAnalysisProgress({ phase: 'explore', design: 'running', app: 'running' })
         try {
-          const payload = await requestCheck({
-            projectRoot: configActive ? projectRoot.trim() : '',
-            config: validation.patch,
-            designSelector: parsed.values.designSelector,
-            appSelector: parsed.values.appSelector,
-            designActions: parsed.values.designActions,
-            appActions: parsed.values.appActions,
-          })
-          if (!checkResultIsValid(payload)) throw new Error(t('runInvalidResponse'))
-          setRunResult(payload)
-          setRunPhase('done')
-          setReportOpen(true)
+          const result = await analyzePages({ ...patch, projectRoot: analysisRoot, ...limits }, controller.signal,
+            (event) => { if (activeAnalysis === controller) setAnalysisProgress(event) }, t)
+          if (activeAnalysis !== controller) return
+          // Keep the previous batch usable on cancellation or request failure.
+          resetRun()
+          setSelections([])
+          setOverrides({})
+          setAnalysisExpired(false)
+          const analyzedForm = formFromConfig(patch)
+          setForm(analyzedForm)
+          setAnalysis({ ...result, form: analyzedForm, root: analysisRoot, mode, limits })
         } catch (error) {
-          setRunResult(null)
-          setRunError(`${t('runFailed')}: ${messageOf(error)}`)
-          setRunPhase('error')
-        }
-      }
-
-      const runExplore = async () => {
-        if (explorePhase === 'running' || runPhase === 'running' || busy !== '') return
-        if (!exploreBudget) return
-        if (exploreBudget.invalid.length) {
-          focusExploreLimit(exploreBudget.invalid[0])
-          return
-        }
-        if (envPhase !== 'ready') {
-          setExplorePhase('error')
-          setExploreError(t('exploreEnvNotReady'))
-          return
-        }
-        const validation = validateForm(form, t)
-        if (Object.keys(validation.errors).length > 0) {
-          showValidationErrors(validation.errors)
-          return
-        }
-        if (!(await checkEntryAccess(validation.patch))) return
-        const sequence = exploreSequence.current + 1
-        exploreSequence.current = sequence
-        setExplorePhase('running')
-        setExploreError('')
-        try {
-          const payload = await requestExplore({
-            projectRoot: configActive ? projectRoot.trim() : '',
-            designUrl: validation.patch.designUrl,
-            width: validation.patch.width,
-            height: validation.patch.height,
-            locale: validation.patch.locale,
-            colorScheme: validation.patch.colorScheme,
-            ...exploreBudget.values,
-          })
-          if (exploreSequence.current !== sequence) return
-          if (!exploreResultIsValid(payload)) throw new Error(t('exploreInvalidResponse'))
-          setExploreResult(payload)
-          setExplorePhase('done')
-        } catch (error) {
-          if (exploreSequence.current !== sequence) return
-          setExploreError(`${t('exploreFailed')}: ${messageOf(error)}`)
-          setExplorePhase('error')
-        }
-      }
-
-      const focusExploreLimit = (key) => {
-        const details = exploreRangeRef.current
-        if (!details) return
-        details.open = true
-        details.querySelector(`#${exploreLimitInputId(key)}`)?.focus()
-      }
-
-      const saveExploreLimits = async () => {
-        if (!isLoaded || busy !== '' || runPhase === 'running' || explorePhase === 'running' || !exploreBudget) return
-        if (exploreBudget.invalid.length) {
-          focusExploreLimit(exploreBudget.invalid[0])
-          return
-        }
-        const patch = { explore: exploreBudget.values }
-        if (!exists) {
-          const validation = validateForm(form, t)
-          if (showValidationErrors(validation.errors)) return
-          Object.assign(patch, validation.patch)
-        }
-        setBusy('saving')
-        try {
-          const payload = await requestConfig('POST', loadedRoot, patch, revision)
-          setRevision(payload.revision ?? null)
-          setExists(true)
-          setProjectExploreLimits(payload.config.explore)
-          setExploreLimitDraft({})
-          if (!exists) setSavedForm(formFromConfig(payload.config))
-          pushToast(t('exploreRangeSaved'), 'success')
-        } catch (error) {
-          const message = error?.code === 'config-conflict' ? t('configConflict') : `${t('saveFailed')} ${messageOf(error)}`
-          pushToast(message, 'error')
+          if (activeAnalysis === controller) setAnalysisError(messageOf(error))
         } finally {
-          setBusy('')
+          if (activeAnalysis === controller) {
+            activeAnalysis = null
+            setAnalysisProgress(null)
+          }
         }
       }
 
-      const applyExplorePath = (state) => {
-        if (runPhase === 'running' || explorePhase === 'running') return
-        const actions = state.pathActions.length ? JSON.stringify(state.pathActions, null, 2) : ''
-        setExploreSelectedId(state.id)
-        setMapping((previous) => ({
-          ...previous,
-          appliedPage: {
-            id: state.id, name: exploreStateText(state), entry: state.entry === true,
-            pathSummary: state.pathSummary, actions,
-          },
-          designActions: actions,
-        }))
-        pushToast(`${t('exploreApplied')} · ${exploreStateText(state)}`, 'info', 3000)
-        resetRun()
+      const chooseRows = (ids) => {
+        setSelections(ids)
+        setRunPhase(ids.length && ids.every((id) => reports[id]) ? 'done' : 'idle')
+      }
+      const changePair = (row, appId) => {
+        if (row.entry || (appId && !row.candidates?.some((candidate) => candidate.id === appId))) return
+        setModal(null)
+        if (row.ready && row.app.id === appId) return
+        setOverrides((previous) => ({ ...previous, [row.id]: appId }))
+        setReports((previous) => {
+          const next = { ...previous }
+          delete next[row.id]
+          return next
+        })
+        chooseRows(selections.filter((id) => id !== row.id))
+        if (appId) pushToast(t('pagesConfirmed'), 'success', 3500)
+      }
+      const shotFailed = React.useCallback((url) => {
+        setAnalysis((previous) => {
+          if (!previous) return previous
+          const sides = { ...previous.sides }
+          for (const key of ['design', 'app']) {
+            sides[key] = { ...sides[key], states: sides[key].states.map((state) =>
+              state.screenshotUrl === url ? { ...state, screenshotUrl: '' } : state) }
+          }
+          return { ...previous, sides }
+        })
+      }, [setAnalysis])
+
+      const stopBatch = () => {
+        activeBatch?.abort()
+        activeBatch = null
+        setRunPhase('stopped')
+      }
+      const runBatch = async () => {
+        if (working || activeBatch || !canCompare || envPhase !== 'ready' || !current) return
+        const controller = new AbortController()
+        activeBatch = controller
+        setRunPhase('running')
+        setReports({})
+        setReport(null)
+        try {
+          for (const row of selected) {
+            try {
+              const result = await requestCheck({
+                analysisId: current.analysisId, designId: row.design.id, appId: row.app.id,
+              }, controller.signal)
+              if (controller.signal.aborted) return
+              if (!checkResultIsValid(result)) throw new Error(t('runInvalidResponse'))
+              setReports((previous) => ({ ...previous, [row.id]: { result } }))
+            } catch (error) {
+              if (controller.signal.aborted) return
+              if (error?.code === 'analysis-expired') {
+                setAnalysisExpired(true)
+                setRunPhase('idle')
+                setStep(2)
+                return
+              }
+              const reason = error?.code === 'analysis-state-changed' ? t('batchChanged') : messageOf(error)
+              setReports((previous) => ({ ...previous, [row.id]: { error: reason } }))
+            }
+          }
+          setRunPhase('done')
+        } finally {
+          if (activeBatch === controller) activeBatch = null
+        }
       }
 
       const loadNoticeView = loadNotice
@@ -4872,288 +3398,74 @@ button.dsh-df-link {
           ? null
           : h(Button, { onClick: () => { void checkEnvironment() } }, t('envRetry')))
 
-      const mappingPreview = parseMappingInput(mapping, t)
-      const selectorSummary = `${t('compareDesign')}: ${mappingPreview.values.designSelector || t('compareWholePage')} · ${t('compareApp')}: ${mappingPreview.values.appSelector || t('compareWholePage')}`
-      const resultWarnings = runResult && Array.isArray(runResult.warnings) ? runResult.warnings : []
-      const resultRegions = runResult && Array.isArray(runResult.topRegions) ? runResult.topRegions : []
-      const summaryRow = (label, value) => h('div', { className: 'dsh-df-summary-row', key: label },
-        h('span', { className: 'dsh-df-summary-label' }, label),
-        h('span', { className: 'dsh-df-summary-value' }, value))
-      const exploreRunning = explorePhase === 'running'
-      const exploreEdges = exploreResult?.edges || []
-      const exploreStates = React.useMemo(() => exploreResult
-        ? explorePages(exploreResult.states, exploreResult.edges) : [], [exploreResult])
-      const adoptedPage = mapping.appliedPage?.actions === mapping.designActions && !mappingPreview.errors.designActions
-        ? mapping.appliedPage : null
-      const appliedPage = exploreStates.find((page) => matchesAdoptedPage(page, adoptedPage))
-      const comparisonTargets = h(ComparisonTargets, {
-        design: comparisonTarget(mappingPreview.values.designActions, mappingPreview.errors.designActions, adoptedPage, t),
-        app: comparisonTarget(mappingPreview.values.appActions, mappingPreview.errors.appActions, null, t),
-        editable: step === 2, t,
-      })
-      const exploreStats = exploreResult && exploreResult.stats && typeof exploreResult.stats === 'object'
-        ? exploreResult.stats
-        : {}
-      const exploreTruncated = exploreResult && exploreResult.truncated && typeof exploreResult.truncated === 'object'
-        ? exploreResult.truncated
-        : {}
-      const exploreClickFailures = Number(exploreStats.clickFailureCount) || 0
-      const exploreReplayFailures = Number(exploreStats.pathReplayFailureCount) || 0
-      const exploreProbeCount = Number(exploreStats.probeCount) || 0
-      const exploreBlockedCount = Number(exploreStats.blockedCandidateCount) || 0
-      const exploreExternalCount = Number(exploreStats.externalNavigationCount) || 0
-      const exploreEffectCountsMap = exploreEffectCounts(exploreEdges)
-      const exploreDataCount = exploreEffectCountsMap.data || 0
-      const exploreOverlayCount = exploreStates.filter((state) => state.isOverlay === true).length
-      const entryIdCandidate = exploreResult && typeof exploreResult.entryStateId === 'string'
-        ? exploreResult.entryStateId
-        : ''
-      const exploreEntryId = exploreStates.some((state) => state.id === entryIdCandidate)
-        ? entryIdCandidate
-        : (exploreStates[0] ? exploreStates[0].id : '')
-      const groups = exploreGroups(exploreStates, exploreView === 'states' ? exploreQuery : '', t)
-      const visiblePages = groups.flatMap((group) => group.items)
-      const exploreActiveState = visiblePages.find((page) => page.id === exploreSelectedId)
-        || visiblePages.find((page) => page.id === exploreEntryId) || visiblePages[0]
-      const exploreActiveStateId = exploreActiveState?.id
-      const selectPreview = (id) => {
-        if (!visiblePages.some((page) => page.id === id)) setExploreQuery('')
-        setExploreSelectedId(id)
-        requestAnimationFrame(() => {
-          const preview = previewRef.current
-          if (!preview) return
-          if (exploreView === 'map' || getComputedStyle(preview.parentElement).gridTemplateColumns.split(' ').length === 1) {
-            preview.focus({ preventScroll: true })
-            preview.scrollIntoView({ block: 'start' })
-          }
-        })
-      }
-      const exploreActiveChain = exploreActiveState
-        ? explorePathChain(exploreStates, exploreActiveState.id)
-        : []
-      const explorePathIds = new Set(exploreActiveChain.map((state) => state.id))
-      const exploreDisabled = exploreRunning || runPhase === 'running'
-      const runHasLimits = EXPLORE_LIMIT_FIELDS.every((key) => Number.isInteger(exploreTruncated[key]))
-      const hasPendingLimits = runHasLimits && exploreBudget && EXPLORE_LIMIT_FIELDS.some((key) =>
-        exploreBudget.values[key] !== exploreTruncated[key])
-      const exploreLimitHits = [
-        ['timedOut', 'maxDurationMs', 'explorePartialTimedOut'],
-        ['reachedMaxStates', 'maxStates', 'explorePartialMaxStates'],
-        ['reachedMaxDepth', 'maxDepth', 'explorePartialMaxDepth'],
-        ['reachedActionLimit', 'maxActionsPerState', 'explorePartialMaxActions'],
-      ].filter(([flag, key]) => exploreTruncated[flag] === true && (key !== 'maxDepth' || exploreTruncated.maxDepth > 0))
-        .map(([, key, label]) => ({ key, label: exploreText(t(label), {
-          n: exploreTruncated[key] / (key === 'maxDurationMs' ? 1000 : 1),
-        }) }))
-      if (exploreTruncated.reachedScanLimit === true) {
-        const scanLimit = exploreTruncated.maxScanElements
-        exploreLimitHits.push({ key: 'scan', label: Number.isInteger(scanLimit)
-          ? exploreText(t('explorePartialScanCount'), { n: formatCount(scanLimit) })
-          : t('explorePartialScan') })
-      }
-      if (Number(exploreTruncated.unexpandedStateCount) > 0) {
-        exploreLimitHits.push({ key: 'unexpanded', label: exploreText(t('explorePartialUnexpanded'), {
-          n: exploreTruncated.unexpandedStateCount,
-        }) })
-      }
-      const exploreSkippedText = exploreBlockedCount > 0 || exploreExternalCount > 0
-        ? exploreText(t('exploreSkipped'), {
-          blocked: exploreBlockedCount,
-          external: exploreExternalCount,
-        })
-        : ''
-      // Older reports include limit notices as strings as well as truncation flags.
-      const exploreWarnings = [...new Set(exploreResult?.warnings || [])].filter((warning) => !(
-        (exploreTruncated.reachedMaxDepth && warning.startsWith('探索达到深度上限'))
-        || (exploreTruncated.reachedMaxStates && warning.startsWith('状态数量达到上限'))
-        || (exploreTruncated.reachedActionLimit && warning.startsWith('部分状态的可点击元素超过上限'))
-        || (exploreTruncated.reachedScanLimit && warning.startsWith('部分状态的 DOM 扫描达到'))
-        || (exploreTruncated.timedOut && warning.startsWith('探索达到时间上限'))
-      ))
-      const exploreMetric = (key, label, value, sub) => h('div', { key, className: 'dsh-df-explore-metric' },
-        h('span', { className: 'dsh-df-explore-metric-label' }, label),
-        h('strong', { className: 'dsh-df-explore-metric-value' }, formatCount(value)),
-        sub ? h('span', { className: 'dsh-df-explore-metric-sub' }, sub) : null)
-      const exploreInspector = exploreActiveState ? h(ExploreInspector, {
-        key: exploreActiveStateId,
-        state: exploreActiveState, states: exploreStates, edges: exploreEdges,
-        chain: exploreActiveChain, t, previewRef,
-        onSelect: selectPreview, onApply: applyExplorePath, onOpenShot: setExploreShot,
-        disabled: exploreDisabled || busy !== '',
-        applied: appliedPage?.id === exploreActiveStateId,
-        replacing: mapping.designActions.trim() !== '' && !adoptedPage,
-      }) : null
-      const exploreButtonLabel = exploreRunning
-        ? t('exploreRunning')
-        : explorePhase === 'done'
-          ? t('exploreRerun')
-          : explorePhase === 'error'
-            ? t('exploreRetry')
-            : t('exploreStart')
-      const exploreStatus = exploreRunning
-        ? t('exploreRunningHint')
-        : explorePhase === 'error'
-          ? exploreError
-          : ''
-      const exploreBody = exploreStates.length === 0
-        ? h('p', { className: 'dsh-df-hint' }, t('exploreEmpty'))
-        : exploreView === 'map'
-          ? h(React.Fragment, null,
-            h('p', { className: 'dsh-df-hint' }, t('exploreMapHint')),
-          h(ExploreMap, {
-              states: exploreStates, selectedId: exploreActiveStateId,
-              pathIds: explorePathIds, onSelect: selectPreview, t,
-            }), exploreInspector)
-          : !groups.length ? h('p', { className: 'dsh-df-hint', role: 'status' }, t('exploreNoMatch'))
-            : h('div', { className: 'dsh-df-explore-workspace' },
-              h('nav', { className: 'dsh-df-explore-nav', 'aria-label': t('exploreViewStates') },
-                groups.map((group) => h('section', { key: group.key },
-                  h('h4', null, `${group.name} · ${group.items.length}`),
-                  h('ul', { className: 'dsh-df-explore-list' },
-                    group.items.map((state) => h(ExploreStateCard, {
-                      key: state.id, state, selected: state.id === exploreActiveStateId,
-                      applied: state.id === appliedPage?.id, onSelect: selectPreview, t,
-                    })))))),
-              exploreInspector)
-      const exploreRangeView = h('details', { ref: exploreRangeRef, className: 'dsh-df-explore-method' },
-        h('summary', null, t('exploreRange'), exploreBudget && !exploreBudget.invalid.length
-          ? ` · ${exploreRangeText(exploreBudget.values, t)}` : ''),
-        exploreBudget ? h(React.Fragment, null,
-            h('div', { className: 'dsh-df-grid' }, EXPLORE_LIMIT_FIELDS.map((key) => {
-              const time = key === 'maxDurationMs'
-              const scale = time ? 1000 : 1
-              const spec = exploreLimitSpec[key]
-              const range = { min: spec.minimum / scale, max: spec.maximum / scale, value: spec.default / scale }
-              const help = exploreText(t('exploreRangeAllowed'), range)
-              return h(Field, {
-                key,
-                id: exploreLimitInputId(key),
-                label: t(EXPLORE_LIMIT_LABELS[key]),
-                help: key === 'maxDepth' ? `${help} ${t('exploreRangeEntryOnly')}` : help,
-                error: exploreBudget.invalid.includes(key)
-                  ? exploreText(t(time ? 'exploreRangeInvalidTime' : 'exploreRangeInvalid'), range) : '',
-              }, h('input', {
-                className: 'dsh-df-input', type: 'number', min: range.min, max: range.max, step: time ? 0.001 : 1,
-                value: exploreBudget.inputs[key], disabled: exploreDisabled || fieldsDisabled,
-                onChange: (event) => {
-                  const value = event.target.value
-                  setExploreLimitDraft((previous) => ({ ...previous, [key]: value }))
-                },
-              }))
-            })),
-            h('div', { className: 'dsh-df-explore-toolbar' },
-              h(Button, {
-                disabled: exploreDisabled || fieldsDisabled,
-                onClick: () => setExploreLimitDraft(readExploreLimitDraft(exploreLimitSpec).inputs),
-              }, t('exploreRangeReset')),
-              isLoaded ? h(Button, {
-                disabled: exploreDisabled || fieldsDisabled,
-                onClick: () => { void saveExploreLimits() },
-              }, t(exists ? 'exploreRangeSave' : 'exploreRangeCreate')) : null),
-            !isLoaded ? h('p', null, t('exploreRangeLocal')) : null) : null)
-      const exploreResultView = exploreResult === null
-        ? null
-        : h('div', { className: 'dsh-df-explore-result' },
-          runHasLimits ? h('p', { className: 'dsh-df-explore-detail-note' },
-            `${t(explorePhase === 'done' ? 'exploreRangeUsed' : 'exploreRangePrevious')} · ${exploreRangeText(exploreTruncated, t)}`,
-            hasPendingLimits && !exploreRunning ? ` ${t('exploreRangeNext')}` : '') : null,
-          exploreLimitHits.length > 0 ? h('div', { className: 'dsh-df-explore-partial' },
-            h('strong', null, t('explorePartial')),
-            h('ul', { className: 'dsh-df-explore-limit-list' }, exploreLimitHits.map(({ key, label }) =>
-              h('li', { key }, label,
-                exploreBudget && EXPLORE_LIMIT_LABELS[key] && !exploreDisabled ? h('button', {
-                  type: 'button', className: 'dsh-df-link', onClick: () => focusExploreLimit(key),
-                }, exploreText(t('exploreRangeAdjust'), { field: t(EXPLORE_LIMIT_LABELS[key]) })) : null)))) : null,
-          exploreWarnings.length > 0
-            ? h('ul', { className: 'dsh-df-result-list dsh-df-explore-partial', role: 'status' },
-              exploreWarnings.map((warning) => h('li', { key: warning }, warning))) : null,
-          h('div', { className: 'dsh-df-explore-toolbar' },
-            h('div', { className: 'dsh-df-explore-views', role: 'group', 'aria-label': t('exploreViewsLabel') },
-              [['states', 'exploreViewStates'], ['map', 'exploreViewMap']].map(([key, labelKey]) => h('button', {
-                key, type: 'button',
-                className: `dsh-df-explore-view${exploreView === key ? ' is-active' : ''}`,
-                'aria-pressed': exploreView === key,
-                onClick: () => { setExploreSelectedId(exploreActiveStateId); setExploreQuery(''); setExploreView(key) },
-              }, t(labelKey)))),
-            exploreView === 'states' ? h('input', {
-              className: 'dsh-df-input', type: 'search', placeholder: t('exploreSearch'),
-              'aria-label': t('exploreSearch'), value: exploreQuery,
-              onChange: (event) => setExploreQuery(event.target.value),
-            }) : null),
-          exploreBody)
-      const exploreDetails = !exploreResult ? null
-        : h('details', { className: 'dsh-df-group dsh-df-explore-method dsh-df-explore-result' },
-          h('summary', null, t('exploreDetails')),
-          h('p', null, exploreText(t('exploreDuration'), {
-            seconds: Math.round((exploreStats.elapsedMs || 0) / 1000), count: exploreStats.transitionCount || 0,
-          })),
-          h('div', { className: 'dsh-df-explore-metrics' },
-            exploreMetric('states', t('exploreMetricStates'), exploreStates.length,
-              exploreOverlayCount > 0
-                ? exploreText(t('exploreMetricOverlays'), { n: exploreOverlayCount })
-                : ''),
-            exploreMetric('probes', t('exploreMetricProbes'), exploreProbeCount,
-              exploreText(t('exploreMetricEdges'), { n: exploreEdges.length })),
-            exploreMetric('merged', t('exploreMetricMerged'), exploreDataCount,
-              t('exploreMetricMergedSub')),
-            exploreMetric('failures', t('exploreMetricFailures'),
-              exploreClickFailures + exploreReplayFailures,
-              exploreText(t('exploreMetricFailureSub'), {
-                click: exploreClickFailures,
-                replay: exploreReplayFailures,
-              }))),
-          exploreSkippedText !== ''
-            ? h('p', { className: 'dsh-df-explore-meta' }, exploreSkippedText)
-            : null,
-          h('details', { className: 'dsh-df-explore-method' },
-            h('summary', null, t('exploreMethodTitle')),
-            h('p', null, t('exploreMethodBody')),
-            h('p', null, t('exploreMethodLimits'))),
-          h('h4', { className: 'dsh-df-result-subtitle' }, t('exploreViewLog')),
-          h(ExploreLog, { edges: exploreEdges, states: exploreStates, probeCount: exploreProbeCount, t }))
-      const flowActions = step === 1
-        ? [
-          h(Button, {
-            key: 'next',
-            onClick: goToPages,
-            disabled: busy !== '' || (configActive && !isLoaded),
-            primary: true,
-            'aria-describedby': gateView ? 'dsh-df-entry-gate' : undefined,
-          }, busy === 'checking' ? t('checkingEntry') : t('nextStep')),
-        ]
-        : step === 2
-          ? [
-            h(Button, {
-              key: 'previous',
-              onClick: goToEntry,
-              disabled: runPhase === 'running' || busy !== '',
-            }, t('previousStep')),
-            h(Button, {
-              key: 'next',
-              onClick: goToCompare,
-              disabled: runPhase === 'running' || busy !== '',
-              primary: true,
-            }, t('nextStep')),
-          ]
-          : [
-            h(Button, {
-              key: 'previous',
-              onClick: goToPages,
-              disabled: runPhase === 'running' || busy !== '',
-            }, t('previousStep')),
-            h(Button, {
-              key: 'run',
-              onClick: runCheck,
-              disabled: runPhase === 'running' || envPhase !== 'ready' || busy !== '',
-              primary: true,
-            }, busy === 'checking'
-              ? t('checkingEntry')
-              : runPhase === 'running'
-                ? t('runningButton')
-                : runPhase === 'done'
-                  ? t('rerunButton')
-                  : t('runButton')),
-          ]
+      const setupButton = (primary) => h(Button, {
+        key: 'setup', primary, disabled: !canAnalyze, 'aria-haspopup': 'dialog',
+        onClick: () => setModal({ type: 'setup' }),
+      }, t(current ? 'exploreRerun' : 'pagesSetup'))
+      const flowActions = [
+        step > 1 ? h(Button, {
+          key: 'back', onClick: () => goToStep(step - 1), disabled: working || busy !== '',
+        }, t('previousStep')) : null,
+        step === 1 ? h(Button, {
+          key: 'next', primary: true, onClick: () => goToStep(2), disabled: fieldsDisabled,
+          'aria-describedby': gateView ? 'dsh-df-entry-gate' : undefined,
+        }, t(busy === 'checking' ? 'checkingEntry' : 'nextStep')) : null,
+        step === 2 && analyzing ? h(Button, { key: 'cancel', onClick: cancelAnalysis }, t('pagesCancel')) : null,
+        step === 2 && !analyzing && needsAnalysis ? setupButton(true) : null,
+        step === 2 && !analyzing && !needsAnalysis ? h(Button, {
+          key: 'review', primary: true, onClick: () => goToStep(3), disabled: !canCompare,
+        }, exploreText(t('pagesNext'), { count: selected.length })) : null,
+        step === 3 && comparing ? h(Button, { key: 'stop', onClick: stopBatch }, t('batchStop')) : null,
+        step === 3 && !comparing ? h(Button, {
+          key: 'batch', primary: true, onClick: runBatch, disabled: working || !canCompare || envPhase !== 'ready',
+        }, t(runPhase === 'done' ? 'rerunButton' : 'runButton')) : null,
+      ]
+      const limitMessage = !exploreLimitSpec ? h('p', { className: 'dsh-df-run-status', role: 'status' },
+        t(exploreLimitReadError ? 'exploreRangeLoadError' : 'exploreRangeLoading'), ' ',
+        exploreLimitReadError ? h('button', {
+          type: 'button', className: 'dsh-df-link', onClick: () => setExploreLimitRetry((value) => value + 1),
+        }, t('exploreRangeRetry')) : null) : null
+      const environmentMessage = envPhase === 'ready' ? null : h('p', { className: 'dsh-df-run-status is-error' },
+        t(envPhase === 'checking' ? 'runEnvChecking' : 'runEnvNotReady'))
+      const pagesView = step === 2 ? h('section', { className: 'dsh-df-card' },
+        h('div', { className: 'dsh-df-card-head' },
+          h('h2', { id: 'dsh-df-step-title-2', className: 'dsh-df-card-title', tabIndex: -1 }, t('pagesTitle')),
+          !needsAnalysis && !analyzing ? setupButton(false) : null),
+        environmentMessage, limitMessage,
+        analysisError ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, `${t('exploreFailed')} · ${analysisError}`) : null,
+        analyzing ? h('div', { className: 'dsh-df-analysis-progress', role: 'status' },
+          h('strong', null, t(analysisProgress.phase === 'pair' ? 'pagesPairing' : 'pagesProgress')),
+          h('progress', { className: 'dsh-df-progress', 'aria-label': t('pagesProgress') }),
+          ['design', 'app'].map((key) => h('p', { key, className: 'dsh-df-hint' },
+            sideProgress(key, analysisProgress[key], analysisProgress[`${key}Count`], t))))
+          : analysisExpired ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, t('pagesExpired'))
+            : !current ? h('p', { className: 'dsh-df-copy' }, t('pagesIntro'))
+              : h(React.Fragment, null,
+                h('p', { className: 'dsh-df-copy' }, t(!rows.length ? 'pagesNone'
+                  : needsAnalysis ? 'pagesRetryHint' : ready.length ? 'pagesHint' : 'pagesReviewHint')),
+                ['design', 'app'].map((key) => current.sides[key].status === 'error' ? h('p', {
+                  key, role: 'alert', className: 'dsh-df-run-status is-error',
+                }, sideProgress(key, 'error', undefined, t), ' · ', current.sides[key].error) : null),
+                h('div', { className: 'dsh-df-review-bar' },
+                  h('span', { className: 'dsh-df-hint', role: 'status' }, exploreText(t('pagesPairSummary'), {
+                    ready: ready.length, review: reviewCount, missing: rows.length - ready.length - reviewCount,
+                  })),
+                  ready.length ? h('button', {
+                    type: 'button', className: 'dsh-df-link',
+                    onClick: () => chooseRows(selected.length === ready.length ? [] : ready.map((row) => row.id)),
+                  }, t(selected.length === ready.length ? 'pagesClear' : 'pagesPickAll')) : null,
+                  h(AnalysisDetails, { analysis: current, t })),
+                rows.map((row) => h(PairRow, {
+                  key: `${current.analysisId}:${row.id}`, row, sides: current.sides, checked: row.ready && selections.includes(row.id),
+                  onSelect: (checked) => chooseRows(checked ? [...selections, row.id] : selections.filter((id) => id !== row.id)),
+                  onOpen: (type) => setModal({ type, id: row.id }), onChange: (id) => changePair(row, id), onFailure: shotFailed, t,
+                })))) : null
+      const compareView = step === 3 ? h('section', { className: 'dsh-df-card' },
+        h('h2', { id: 'dsh-df-step-title-3', className: 'dsh-df-card-title', tabIndex: -1 }, t('compareTitle')),
+        environmentMessage,
+        h(BatchResults, { rows: selected, reports, running: comparing, stopped: runPhase === 'stopped', onView: setReport, t })) : null
+      const modalRow = modal?.id ? rows.find((row) => row.id === modal.id) : null
+      const closeModal = () => setModal(null)
 
       return h('div', { className: 'dsh-df-page', ref: pageRef },
         h('style', null, CSS),
@@ -5172,18 +3484,21 @@ button.dsh-df-link {
           onClose: () => setEnvGateOpen(false),
         }),
         h(ReportViewer, {
-          open: reportOpen,
-          reportUrl: runResult && typeof runResult.reportUrl === 'string' ? runResult.reportUrl : '',
-          reportPath: runResult && typeof runResult.reportPath === 'string' ? runResult.reportPath : '',
+          open: Boolean(report),
+          reportUrl: report?.reportUrl,
           t,
-          onClose: () => setReportOpen(false),
+          onClose: () => setReport(null),
         }),
-        h(ExploreScreenshotDialog, {
-          shot: exploreShot,
-          t,
-          onClose: () => setExploreShot(null),
-        }),
-        h('div', { className: 'dsh-df-inner' },
+        modal?.type === 'setup' && exploreLimitSpec ? h(AnalysisSetup, {
+          t, form, spec: exploreLimitSpec, defaults: isLoaded ? projectExploreLimits : null, previous: current,
+          saveLabel: isLoaded ? t(exists ? 'exploreRangeSave' : 'exploreRangeCreate') : '',
+          onClose: closeModal, onStart: startAnalysis,
+        }) : null,
+        modalRow ? h(PictureDialog, {
+          t, row: modalRow, sides: current.sides, choosing: modal.type === 'choose', onClose: closeModal,
+          onConfirm: (appId) => changePair(modalRow, appId), onFailure: shotFailed,
+        }) : null,
+        h('div', { className: `dsh-df-inner${step === 2 && current ? ' has-pairs' : ''}` },
           h('header', { className: 'dsh-df-header' },
             h('div', { className: 'dsh-df-header-row' },
               h('div', { className: 'dsh-df-header-main' },
@@ -5198,7 +3513,7 @@ button.dsh-df-link {
                 const target = index + 1
                 const current = step === target
                 const done = step > target
-                const locked = runPhase === 'running'
+                const locked = working || (target === 3 && !canCompare)
                   || (target > 1 && (busy !== '' || (configActive && !isLoaded)))
                 return h('li', {
                   key: stepDef.key,
@@ -5233,7 +3548,56 @@ button.dsh-df-link {
                 className: 'dsh-df-card-title',
                 tabIndex: -1,
               }, t('projectTitle'))),
-            h('p', { className: 'dsh-df-copy' }, t('projectIntro')),
+            h('div', { className: 'dsh-df-group' },
+              h('div', { className: 'dsh-df-entry-grid' },
+                h(EntryField, {
+                  id: 'dsh-df-design-url',
+                  label: t('designLabel'),
+                  role: t('designRole'),
+                  tone: 'design',
+                  icon: h(DesignSourceIcon),
+                  requiredLabel: t('requiredLabel'),
+                  help: t('designHelp'),
+                  example: 'file:///path/to/design.html',
+                  exampleLabel: t('exampleLabel'),
+                }, h('input', {
+                  id: 'dsh-df-design-url',
+                  className: 'dsh-df-input',
+                  type: 'text',
+                  value: form.designUrl,
+                  placeholder: t('designPlaceholder'),
+                  disabled: fieldsDisabled,
+                  required: true,
+                  'aria-required': true,
+                  inputMode: 'url',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: setField('designUrl'),
+                })),
+                h(EntryField, {
+                  id: 'dsh-df-app-url',
+                  label: t('appLabel'),
+                  role: t('appRole'),
+                  tone: 'app',
+                  icon: h(AppPageIcon),
+                  requiredLabel: t('requiredLabel'),
+                  help: t('appHelp'),
+                  example: 'http://localhost:5173/page',
+                  exampleLabel: t('exampleLabel'),
+                }, h('input', {
+                  id: 'dsh-df-app-url',
+                  className: 'dsh-df-input',
+                  type: 'text',
+                  value: form.appUrl,
+                  placeholder: t('appPlaceholder'),
+                  disabled: fieldsDisabled,
+                  required: true,
+                  'aria-required': true,
+                  inputMode: 'url',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: setField('appUrl'),
+                })))),
 
             h('div', { className: 'dsh-df-group' },
               h('div', { className: 'dsh-df-switch-row' },
@@ -5281,6 +3645,7 @@ button.dsh-df-link {
                         onChange: (event) => {
                           setProjectRoot(event.target.value)
                           resetRun()
+                          resetExplore()
                           setLoadNotice(null)
                           setSaveNotice(null)
                           setPendingDiscard(null)
@@ -5344,321 +3709,15 @@ button.dsh-df-link {
                   : null)
               : null),
 
-            h('div', { className: 'dsh-df-group' },
-              h('h3', { className: 'dsh-df-group-title' }, t('entryTitle')),
-              h('p', { className: 'dsh-df-copy' }, t('entryIntro')),
-              h('div', { className: 'dsh-df-entry-grid' },
-                h(EntryField, {
-                  id: 'dsh-df-design-url',
-                  label: t('designLabel'),
-                  role: t('designRole'),
-                  tone: 'design',
-                  icon: h(DesignSourceIcon),
-                  requiredLabel: t('requiredLabel'),
-                  help: t('designHelp'),
-                  example: 'file:///path/to/design.html',
-                  exampleLabel: t('exampleLabel'),
-                }, h('input', {
-                  id: 'dsh-df-design-url',
-                  className: 'dsh-df-input',
-                  type: 'text',
-                  value: form.designUrl,
-                  placeholder: t('designPlaceholder'),
-                  disabled: fieldsDisabled,
-                  required: true,
-                  'aria-required': true,
-                  inputMode: 'url',
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  onChange: setField('designUrl'),
-                })),
-                h(EntryField, {
-                  id: 'dsh-df-app-url',
-                  label: t('appLabel'),
-                  role: t('appRole'),
-                  tone: 'app',
-                  icon: h(AppPageIcon),
-                  requiredLabel: t('requiredLabel'),
-                  help: t('appHelp'),
-                  example: 'http://localhost:5173/page',
-                  exampleLabel: t('exampleLabel'),
-                }, h('input', {
-                  id: 'dsh-df-app-url',
-                  className: 'dsh-df-input',
-                  type: 'text',
-                  value: form.appUrl,
-                  placeholder: t('appPlaceholder'),
-                  disabled: fieldsDisabled,
-                  required: true,
-                  'aria-required': true,
-                  inputMode: 'url',
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  onChange: setField('appUrl'),
-                })))),
-
-            h('div', { className: 'dsh-df-group' },
-              h('h3', { className: 'dsh-df-group-title' }, t('captureTitle')),
+            h('details', { className: 'dsh-df-group dsh-df-capture' },
+              h('summary', null, t('captureTitle'), ' · ', captureSummary(form, t)),
               h('p', { className: 'dsh-df-copy' }, t('captureIntro')),
-              h('div', { className: 'dsh-df-grid' },
-                h(Field, {
-                  id: 'dsh-df-width',
-                  label: t('widthLabel'),
-                  help: '320–3840',
-                  required: true,
-                }, h('input', {
-                  id: 'dsh-df-width',
-                  className: 'dsh-df-input',
-                  type: 'number',
-                  min: 320,
-                  max: 3840,
-                  step: 1,
-                  value: form.width,
-                  disabled: fieldsDisabled,
-                  required: true,
-                  'aria-required': true,
-                  onChange: setField('width'),
-                })),
-                h(Field, {
-                  id: 'dsh-df-height',
-                  label: t('heightLabel'),
-                  help: '240–3000',
-                  required: true,
-                }, h('input', {
-                  id: 'dsh-df-height',
-                  className: 'dsh-df-input',
-                  type: 'number',
-                  min: 240,
-                  max: 3000,
-                  step: 1,
-                  value: form.height,
-                  disabled: fieldsDisabled,
-                  required: true,
-                  'aria-required': true,
-                  onChange: setField('height'),
-                })),
-                h(Field, {
-                  id: 'dsh-df-locale',
-                  label: t('localeLabel'),
-                  required: true,
-                }, h('input', {
-                  id: 'dsh-df-locale',
-                  className: 'dsh-df-input',
-                  type: 'text',
-                  value: form.locale,
-                  disabled: fieldsDisabled,
-                  required: true,
-                  'aria-required': true,
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  onChange: setField('locale'),
-                })),
-                h(Field, {
-                  id: 'dsh-df-color-scheme',
-                  label: t('colorSchemeLabel'),
-                }, h('select', {
-                  id: 'dsh-df-color-scheme',
-                  className: 'dsh-df-select',
-                  value: form.colorScheme,
-                  disabled: fieldsDisabled,
-                  onChange: setField('colorScheme'),
-                },
-                h('option', { value: 'light' }, t('lightLabel')),
-                h('option', { value: 'dark' }, t('darkLabel')))))),
+              h(CaptureFields, { t, form, setField, disabled: fieldsDisabled })),
 
           ) : null,
 
-          step === 2 ? h('section', { className: 'dsh-df-card', 'aria-busy': runPhase === 'running' || explorePhase === 'running' },
-            h('div', { className: 'dsh-df-card-head' },
-              h('h2', {
-                id: 'dsh-df-step-title-2',
-                className: 'dsh-df-card-title',
-                tabIndex: -1,
-              }, t('pagesTitle'))),
-            h('p', { className: 'dsh-df-copy' }, t('pagesIntro')),
-            h('div', { className: 'dsh-df-group' },
-              h('h3', { className: 'dsh-df-group-title', 'aria-live': 'polite' }, exploreResult
-                ? exploreText(t('exploreSummary'), { n: exploreStates.length, overlays: exploreOverlayCount })
-                : t('exploreTitle')),
-              envPhase !== 'ready'
-                ? h('p', { className: 'dsh-df-notice is-error' }, t('exploreEnvNotReady'))
-                : null,
-              h('div', { className: 'dsh-df-explore-toolbar' },
-                h(Button, {
-                  onClick: () => { void runExplore() },
-                   primary: !exploreResult,
-                   disabled: exploreRunning || runPhase === 'running' || busy !== ''
-                     || !exploreBudget || envPhase !== 'ready' || (configActive && !isLoaded),
-                 }, busy === 'checking' ? t('checkingEntry') : exploreButtonLabel),
-                 h('p', { className: 'dsh-df-hint' }, t(exploreResult ? 'exploreNote' : 'exploreIntro'))),
-              exploreBudget ? exploreRangeView : h('p', { className: 'dsh-df-run-status', role: 'status' },
-                exploreLimitReadError ? t('exploreRangeLoadError') : t('exploreRangeLoading'), ' ',
-                exploreLimitReadError ? h('button', {
-                  type: 'button', className: 'dsh-df-link', onClick: () => setExploreLimitRetry((value) => value + 1),
-                }, t('exploreRangeRetry')) : null),
-              exploreRunning ? h('progress', { className: 'dsh-df-explore-progress', 'aria-label': t('exploreRunning') }) : null,
-              exploreStatus ? h('p', {
-                className: `dsh-df-run-status${explorePhase === 'error' ? ' is-error' : ''}`,
-                role: explorePhase === 'error' ? 'alert' : 'status',
-                'aria-live': 'polite',
-              }, exploreStatus) : null,
-              exploreResultView),
-            comparisonTargets,
-            h('details', { className: 'dsh-df-group dsh-df-explore-method' },
-              h('summary', null, t('mappingAdvanced')),
-              h('div', { className: 'dsh-df-grid' },
-                h(Field, {
-                  id: 'dsh-df-design-selector',
-                  label: t('designSelectorLabel'),
-                  help: t('selectorHelp'),
-                  wide: true,
-                }, h('input', {
-                  id: 'dsh-df-design-selector',
-                  className: 'dsh-df-input',
-                  type: 'text',
-                  value: mapping.designSelector,
-                  placeholder: t('selectorPlaceholder'),
-                  disabled: runPhase === 'running',
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  onChange: setMappingField('designSelector'),
-                })),
-                h(Field, {
-                  id: 'dsh-df-app-selector',
-                  label: t('appSelectorLabel'),
-                  help: t('selectorHelp'),
-                  wide: true,
-                }, h('input', {
-                  id: 'dsh-df-app-selector',
-                  className: 'dsh-df-input',
-                  type: 'text',
-                  value: mapping.appSelector,
-                  placeholder: t('selectorPlaceholder'),
-                  disabled: runPhase === 'running',
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  onChange: setMappingField('appSelector'),
-                })),
-                h(Field, {
-                  id: 'dsh-df-design-actions',
-                  label: t('designActionsLabel'),
-                  help: t('actionsHelp'),
-                  wide: true,
-                }, h('textarea', {
-                  id: 'dsh-df-design-actions',
-                  className: 'dsh-df-input dsh-df-textarea',
-                  rows: 4,
-                  value: mapping.designActions,
-                  placeholder: t('actionsPlaceholder'),
-                  disabled: runPhase === 'running',
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  onChange: setMappingField('designActions'),
-                })),
-                h(Field, {
-                  id: 'dsh-df-app-actions',
-                  label: t('appActionsLabel'),
-                  help: t('actionsHelp'),
-                  wide: true,
-                }, h('textarea', {
-                  id: 'dsh-df-app-actions',
-                  className: 'dsh-df-input dsh-df-textarea',
-                  rows: 4,
-                  value: mapping.appActions,
-                  placeholder: t('actionsPlaceholder'),
-                  disabled: runPhase === 'running',
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  onChange: setMappingField('appActions'),
-                })))),
-            exploreDetails,
-
-          ) : null,
-
-          step === 3 ? h('section', { className: 'dsh-df-card', 'aria-busy': runPhase === 'running' },
-            h('div', { className: 'dsh-df-card-head' },
-              h('h2', {
-                id: 'dsh-df-step-title-3',
-                className: 'dsh-df-card-title',
-                tabIndex: -1,
-              }, t('compareTitle'))),
-            h('p', { className: 'dsh-df-copy' }, t('compareIntro')),
-            h('p', {
-              className: `dsh-df-run-status${runPhase === 'error' ? ' is-error' : runPhase === 'done' ? ' is-success' : ''}`,
-              role: runPhase === 'error' ? 'alert' : 'status',
-              'aria-live': 'polite',
-            }, runPhase === 'running'
-              ? t('runStarting')
-              : runPhase === 'error'
-                ? runError
-                : runPhase === 'done'
-                  ? t('runDone')
-                  : ''),
-            h('div', { className: 'dsh-df-summary' },
-              summaryRow(t('compareDesign'), form.designUrl.trim()),
-              summaryRow(t('compareApp'), form.appUrl.trim()),
-              summaryRow(t('compareCapture'), `${form.width} × ${form.height} · ${form.locale.trim()} · ${form.colorScheme === 'dark' ? t('darkLabel') : t('lightLabel')}`),
-              summaryRow(t('compareSelectors'), selectorSummary)),
-            comparisonTargets,
-            !configActive
-              ? h('p', { className: 'dsh-df-notice' }, t('runInlineHint'))
-              : isLoaded && dirty
-                ? h('p', { className: 'dsh-df-notice' }, t('runUnsavedHint'))
-                : null,
-            envPhase !== 'ready'
-              ? h('p', { className: 'dsh-df-notice is-error' }, envPhase === 'checking' ? t('runEnvChecking') : t('runEnvNotReady'))
-              : null,
-            runPhase === 'done' && runResult !== null
-              ? h('div', { className: 'dsh-df-result' },
-                h('h3', {
-                  id: 'dsh-df-result-title',
-                  className: 'dsh-df-result-title',
-                  tabIndex: -1,
-                }, t('resultTitle')),
-                h('div', { className: 'dsh-df-metrics' },
-                  h('div', { className: 'dsh-df-metric' },
-                    h('span', { className: 'dsh-df-metric-label' }, t('resultDifference')),
-                    h('strong', { className: 'dsh-df-metric-value' },
-                      `${formatCount(runResult.changedPixels)} / ${formatCount(runResult.totalPixels)}`),
-                    h('span', { className: 'dsh-df-metric-sub' }, `${runResult.differencePercent}%`)),
-                  h('div', { className: 'dsh-df-metric' },
-                    h('span', { className: 'dsh-df-metric-label' }, t('resultRegions')),
-                    h('strong', { className: 'dsh-df-metric-value' }, formatCount(runResult.regionCount))),
-                  h('div', { className: 'dsh-df-metric' },
-                    h('span', { className: 'dsh-df-metric-label' }, t('resultStyleFindings')),
-                    h('strong', { className: 'dsh-df-metric-value' }, formatCount(runResult.styleFindingCount)))),
-                h('p', { className: 'dsh-df-result-summary' }, runResult.summary),
-                resultWarnings.length > 0
-                  ? h('div', { className: 'dsh-df-result-group' },
-                    h('h4', { className: 'dsh-df-result-subtitle' }, t('resultWarnings')),
-                    h('ul', { className: 'dsh-df-result-list' },
-                      resultWarnings.map((warning, index) => h('li', { key: `warning-${index}` }, warning))))
-                  : null,
-                resultRegions.length > 0
-                  ? h('div', { className: 'dsh-df-result-group' },
-                    h('h4', { className: 'dsh-df-result-subtitle' }, t('regionsTitle')),
-                    h('ul', { className: 'dsh-df-result-list' },
-                      resultRegions.map((region) => h('li', { key: String(region.id) },
-                        h('code', { className: 'dsh-df-result-region' },
-                          `#${region.id} · (${region.x}, ${region.y}) · ${region.width}×${region.height} · ${formatCount(region.changedPixels)} px`),
-                        region.appSelector || region.designSelector
-                          ? h('span', { className: 'dsh-df-result-candidates' },
-                            [
-                              region.appSelector ? `${t('compareApp')}: ${region.appSelector}` : '',
-                              region.designSelector ? `${t('compareDesign')}: ${region.designSelector}` : '',
-                            ].filter(Boolean).join(' · '))
-                          : null))))
-                  : null,
-                h('div', { className: 'dsh-df-report-row' },
-                  h('span', { className: 'dsh-df-result-label' }, t('resultReport')),
-                  h('code', { className: 'dsh-df-path' }, runResult.reportPath),
-                  h('button', {
-                    type: 'button',
-                    className: 'dsh-df-link',
-                    onClick: () => setReportOpen(true),
-                  }, t('viewReport'))))
-              : null)
-          : null))
+          step === 2 ? pagesView : null,
+          step === 3 ? compareView : null))
     }
 
     function apply(ctx) {
