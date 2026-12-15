@@ -77,7 +77,7 @@ function parseModelOutput(output) {
   return { suggestions: value.suggestions }
 }
 
-export async function assistPairing({ enabled, rank, pairs, diagnostics, design, app, signal, requested }) {
+export async function assistPairing({ enabled, rank, pairs, diagnostics, design, app, signal, requested, onRank }) {
   if (!enabled) return { status: 'off' }
   if (!rank) return { status: 'unavailable' }
   const designs = new Map(design.states.map((state) => [state.id, state]))
@@ -105,6 +105,7 @@ export async function assistPairing({ enabled, rank, pairs, diagnostics, design,
     })
     const result = await Promise.race([Promise.resolve().then(() => {
       controller.throwIfAborted()
+      onRank?.(rows.length)
       return rank(rows, controller, requested)
     }), canceled])
     if (!result) return { status: 'unavailable' }

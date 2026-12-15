@@ -306,6 +306,11 @@ function sendComparison(res, result) {
   sendJson(res, 200, { ...summarizeCheckResult(result), reportUrl })
 }
 
+function previewForWeb({ screenshotPath, ...state }) {
+  const token = screenshotPath && Buffer.from(dirname(screenshotPath)).toString('base64url')
+  return { ...state, screenshotUrl: token ? `${EXPLORE_FILE_ROUTE_PREFIX}${token}/${basename(screenshotPath)}` : '' }
+}
+
 async function handlePages(req, res, pathname, options) {
   const body = await readJsonBody(req)
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new SetupError('invalid-body', '请求体必须是一个对象。')
@@ -330,12 +335,11 @@ async function handlePages(req, res, pathname, options) {
       if (!signal.aborted && !res.destroyed) res.write(`${JSON.stringify(event)}\n`)
     }
     try {
-      const result = await options.analyses.analyze(input, { signal, progress: write })
+      const result = await options.analyses.analyze(input, { signal, progress(event) {
+        write(event.preview ? { ...event, preview: previewForWeb(event.preview) } : event)
+      } })
       for (const side of Object.values(result.sides)) {
-        side.states = side.states.map(({ screenshotPath, ...state }) => {
-          const token = screenshotPath && Buffer.from(dirname(screenshotPath)).toString('base64url')
-          return { ...state, screenshotUrl: token ? `${EXPLORE_FILE_ROUTE_PREFIX}${token}/${basename(screenshotPath)}` : '' }
-        })
+        side.states = side.states.map(previewForWeb)
       }
       write({ type: 'result', result })
     } catch (error) {

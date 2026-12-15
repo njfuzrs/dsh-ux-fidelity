@@ -170,7 +170,9 @@ test('model suggestions rank only eligible previews and keep manual review', asy
   } }
   const rank = createModelPairer({ get: (name) => name === 'llm' ? llm
     : { currentSelection: () => ({ provider: 'test-provider', model: 'test-model' }) } })
-  const result = await assistPairing({ enabled: true, rank, pairs, diagnostics, design, app })
+  const updates = []
+  const result = await assistPairing({ enabled: true, rank, pairs, diagnostics, design, app, onRank: (count) => updates.push(count) })
+  assert.deepEqual(updates, [1])
   assert.equal(result.status, 'done')
   const pair = byPairId(pairs, 'design:S3')
   assert.equal(pair.status, 'review')

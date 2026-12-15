@@ -54,6 +54,21 @@ test('paired exploration uses different real paths, avoids mutations, replays a 
   const result = await service.analyze(options, { progress: (event) => progress.push(event) })
   assert.equal(progress[0].phase, 'explore')
   assert.equal(progress.at(-1).phase, 'pair')
+  for (const key of ['design', 'app']) {
+    const events = progress.filter((event) => event.activity?.[key]?.stage)
+    assert.equal(events[0].activity[key].stage, 'open')
+    assert.ok(events.some((event) => event.activity[key].stage === 'capture'))
+    assert.ok(events.some((event) => event.activity[key].stage === 'click' && event.activity[key].depth === 1))
+    const firstLayer = events.find((event) => event.activity[key].stage === 'layerEnd').activity[key]
+    assert.equal(firstLayer.depth, 1)
+    assert.ok(firstLayer.completed > 0)
+    assert.equal(firstLayer.completed, firstLayer.total)
+    assert.equal(events.at(-1).activity[key].stage, 'save')
+    assert.equal(events.at(-1).activity[key].total, undefined)
+    const previews = events.filter((event) => event.preview?.side === key).map((event) => event.preview)
+    assert.deepEqual(previews.map((state) => state.id), result.sides[key].states.map((state) => state.id))
+    assert.ok(previews.every((state) => existsSync(state.screenshotPath)))
+  }
   assert.equal(result.pairs[0].reason, 'entry-state-different')
   assert.equal(result.sides.app.states.length, 2)
   assert.equal(result.pairs.find((pair) => pair.name === '整体分析').appId, 'S0')

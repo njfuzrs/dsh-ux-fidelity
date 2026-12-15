@@ -88,7 +88,8 @@ export function normalizeExploreOptions(raw, defaults) {
  *   browserChannel?: string,
  *   signal?: AbortSignal,
  *   paired?: boolean,
- *   onState?: (count: number) => void,
+ *   onState?: (count: number, state: object) => void,
+ *   onActivity?: (activity: object) => void,
  * }} raw
  */
 export async function exploreDesign(raw) {
@@ -165,10 +166,19 @@ export async function exploreDesign(raw) {
       removeAbortListener = () => signal.removeEventListener('abort', closeOnAbort)
     }
 
+    const deadline = Date.now() + options.maxDurationMs
     timeoutTimer = setTimeout(() => {
       timedOut = true
       void browser?.close().catch(() => {})
     }, options.maxDurationMs)
+
+    // Only the current breadth-first layer has a known amount of work.
+    // New views can add controls to the next layer, never to this one.
+    let layerProgress
+    function activity(stage, action) {
+      raw.onActivity?.({ stage, deadline, probeCount, ...layerProgress,
+        label: action?.label ? clip(action.label, 64) : undefined })
+    }
 
     const contextOptions = {
       viewport: { width: options.width, height: options.height },
@@ -362,7 +372,9 @@ export async function exploreDesign(raw) {
 
     let rootOpen = null
     try {
+      activity('open')
       rootOpen = await openPage()
+      activity('capture')
       rootCapture = await capturePage(rootOpen.page)
       const rootScreenshot = await saveScreenshot(rootOpen.page, 'S0').catch((error) => {
         if (signal?.aborted) throw createAbortError()
@@ -380,7 +392,7 @@ export async function exploreDesign(raw) {
         : null
       const root = makeState('S0', rootCapture, 0, [], null, rootActions, rootScreenshot)
       states.push(root)
-      raw.onState?.(states.length)
+      raw.onState?.(states.length, root)
       stateByKey.set(root.screenKey, root)
     } catch (error) {
       if (signal?.aborted) throw createAbortError()
@@ -397,6 +409,7 @@ export async function exploreDesign(raw) {
       if (budgetStopped || timedOut) return
       if (signal?.aborted) throw createAbortError()
       probeCount += 1
+      activity('replay', action)
       const probeStartedAt = Date.now()
       let stage = 'open-replay-verify'
       let phaseStartedAt = probeStartedAt
@@ -450,6 +463,7 @@ export async function exploreDesign(raw) {
         node.verifiedByReplay = true
 
         advance('click-settle')
+        activity('click', action)
         const popupCountBefore = issues.popupCount
         try {
           if (paired) await clickView(opened.page, action, CLICK_TIMEOUT_MS)
@@ -526,9 +540,10 @@ export async function exploreDesign(raw) {
         states.push(child)
         stateByKey.set(child.screenKey, child)
         advance('screenshot-scan')
+        activity('capture')
         try {
           await finishStateArtifacts(child, opened.page)
-          raw.onState?.(states.length)
+          raw.onState?.(states.length, child)
         } catch (error) {
           if (signal?.aborted) throw createAbortError()
           if (timedOut) return
@@ -581,6 +596,7 @@ export async function exploreDesign(raw) {
     if (paired) {
       for (let depth = 0; depth < options.maxDepth && !budgetStopped && !timedOut; depth++) {
         const layer = states.filter((state) => state.depth === depth)
+        layerProgress = { depth: depth + 1, total: layer.reduce((sum, node) => sum + node.actions.length, 0), completed: 0 }
         for (let actionIndex = 0; actionIndex < options.maxActionsPerState; actionIndex++) {
           let found = false
           for (const node of layer) {
@@ -598,10 +614,12 @@ export async function exploreDesign(raw) {
               break
             }
             await probeAction(node, action)
+            if (!timedOut) layerProgress.completed++
             if (!timedOut && !node.stopProbing && actionIndex + 1 === node.actions.length) expandedStateIds.add(node.id)
           }
           if (!found || timedOut || budgetStopped) break
         }
+        if (layerProgress.completed && !timedOut) activity('layerEnd')
       }
     }
 
@@ -651,6 +669,8 @@ export async function exploreDesign(raw) {
     }
 
     ensureActive(signal)
+    layerProgress = undefined
+    activity('save')
     const elapsedMs = Date.now() - startedAt
     const publicStates = states.map((state) => publicStateOf(state))
     const stats = buildStats({

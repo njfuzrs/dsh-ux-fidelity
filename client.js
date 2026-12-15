@@ -132,7 +132,7 @@ window.__ModuleLoader__.load({
       configSummaryTitle: '当前配置',
       configEdit: '修改',
       configSectionCapture: '截图条件',
-      configSectionCaptureDesc: '设计稿和实现页面共用同一组视口、语言和外观设置。',
+      configSectionCaptureDesc: '设计稿和页面共用同一组视口、语言和外观设置。',
       configSectionScope: '分析范围',
       configSectionScopeDesc: '控制自动探索的深度和规模；所有上限由两侧分别计数。',
       configSectionModel: '模型辅助配对',
@@ -193,7 +193,7 @@ window.__ModuleLoader__.load({
       helpReadConfig: '从项目根目录读取 dsh-ux-fidelity.config.json 并填入当前表单；文件不存在时填入默认值。读取后还需要点击“应用”才会生效。如果表单中有未保存的修改，会先询问是否替换。',
       helpSaveConfig: '把当前表单中的设计稿地址和页面地址、截图条件和分析范围写入项目配置文件，并同时应用到当前页面。模型辅助配对属于当前页面设置，不会写入项目配置文件。',
       helpProjectFile: '显示当前读取的配置文件位置，以及它是否已经存在。保存时如果文件原本不存在，会创建新文件。',
-      helpEntryAddresses: '入口地址决定分析从哪里开始：设计稿是用于对照的原型，实现页面是正在运行的待检查页面。读取项目配置会替换这里显示的地址，保存项目配置也会写入它们；要修改入口地址请回到第一步。',
+      helpEntryAddresses: '入口地址决定分析从哪里开始：设计稿是用于对照的原型，页面是正在运行的待检查页面。读取项目配置会替换这里显示的地址，保存项目配置也会写入它们；要修改入口地址请回到第一步。',
       notLoaded: '请在配置中心填写项目根目录并读取配置后再继续。',
       chosenNotLoaded: '请在配置中心重新读取项目配置，或关闭“使用项目配置”后手动填写。',
       saveButton: '保存配置',
@@ -246,7 +246,7 @@ window.__ModuleLoader__.load({
       nextStep: '下一步',
       previousStep: '上一步',
       pagesTitle: '页面解析',
-      pagesIntro: '同时分析设计稿和实现页面，找出对应的页面和弹窗。看过左右截图后，勾选需要对比的画面。',
+      pagesIntro: '同时分析设计稿和页面，找出对应的页面和弹窗。看过左右截图后，勾选需要对比的画面。',
       pagesSetup: '设置并分析',
       pagesStart: '开始分析',
       pagesCancel: '取消分析',
@@ -262,6 +262,22 @@ window.__ModuleLoader__.load({
       pagesActive: '将在两侧自动点击页面控件。请使用测试环境和测试数据。',
       pagesProgress: '正在查找页面',
       pagesPairing: '正在匹配两侧画面',
+      livePrepare: '正在准备分析',
+      liveLaunch: '正在启动浏览器',
+      liveOpen: '正在打开入口',
+      liveCapture: '正在截图并识别画面',
+      liveReplay: '正在核对路径',
+      liveClick: '正在测试控件',
+      liveLayerEnd: '正在汇总本层结果',
+      liveSave: '正在整理结果',
+      liveModel: '模型正在为 {count} 组候选画面排序',
+      liveElapsed: '已用时 {time}',
+      liveRemaining: '距探索上限 {time}',
+      liveTimeout: '已达到探索时限',
+      liveLayer: '第 {depth} 层 · 已检查 {done}/{total} 个控件',
+      liveAttempts: '尝试 {count} 次',
+      liveAll: '查看全部',
+      liveRecent: '只看最新 3 个',
       pagesSideRunning: '分析中',
       pagesSideDone: '完成',
       pagesSidePartial: '已获取部分结果',
@@ -287,7 +303,7 @@ window.__ModuleLoader__.load({
       analysisKpiProbes: '探索尝试',
       analysisKpiTime: '最长耗时',
       analysisKpiErrors: '页面错误',
-      analysisKpiSidesSub: '设计稿 {design} · 实现页面 {app}',
+      analysisKpiSidesSub: '设计稿 {design} · 页面 {app}',
       analysisKpiPairsSub: '共 {total} 组 · 待确认 {review}',
       analysisKpiErrorsSub: 'console {console} · 未捕获 {page}',
       analysisTimeValue: '{value} 秒',
@@ -439,7 +455,7 @@ window.__ModuleLoader__.load({
       exploreScreenshotClose: '关闭截图',
       compareTitle: '差异对比',
       compareDesign: '设计稿',
-      compareApp: '实现页面',
+      compareApp: '页面',
       compareCapture: '截图条件',
       runButton: '开始对比',
       rerunButton: '重新对比',
@@ -663,6 +679,22 @@ window.__ModuleLoader__.load({
       pagesActive: 'Analysis clicks controls on both sides automatically. Use test environments and test data.',
       pagesProgress: 'Finding views',
       pagesPairing: 'Matching views',
+      livePrepare: 'Preparing analysis',
+      liveLaunch: 'Launching the browser',
+      liveOpen: 'Opening the entry page',
+      liveCapture: 'Capturing and identifying the view',
+      liveReplay: 'Checking the path',
+      liveClick: 'Testing control',
+      liveLayerEnd: 'Collecting results for this depth',
+      liveSave: 'Preparing results',
+      liveModel: 'Ranking candidates for {count} groups with the model',
+      liveElapsed: 'Elapsed {time}',
+      liveRemaining: '{time} until exploration limit',
+      liveTimeout: 'Exploration time limit reached',
+      liveLayer: 'Depth {depth} · Controls checked: {done}/{total}',
+      liveAttempts: 'Attempts: {count}',
+      liveAll: 'Show all',
+      liveRecent: 'Show latest 3',
       pagesSideRunning: 'Analyzing',
       pagesSideDone: 'Complete',
       pagesSidePartial: 'Partial results',
@@ -1819,7 +1851,71 @@ button.dsh-df-link {
   text-align: center;
   overflow-wrap: anywhere;
 }
-.dsh-df-analysis-progress { display: grid; gap: 10px; padding: 22px 0; font-size: 13px; }
+.dsh-df-analysis-progress {
+  --dsh-df-side: var(--dsw-alias-brand-primary);
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.dsh-df-live-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.dsh-df-live-row > strong { margin-right: auto; font-size: 14px; font-weight: 600; }
+.dsh-df-live-row > button { margin-left: auto; }
+.dsh-df-live-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.dsh-df-live-sides .dsh-df-analysis-side {
+  gap: 10px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.dsh-df-live-sides .dsh-df-analysis-side-head { flex-wrap: wrap; }
+.dsh-df-live-activity { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; }
+.dsh-df-live-activity .dsh-df-hint { margin-left: auto; }
+.dsh-df-live-ellipsis { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dsh-df-live-activity .dsh-df-live-ellipsis { flex: 1 1 130px; }
+.dsh-df-live-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+  max-height: 245px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.dsh-df-live-gallery li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.dsh-df-live-gallery .dsh-df-analysis-thumb { width: 100%; height: auto; aspect-ratio: 1.6; }
+.dsh-df-live-gallery .dsh-df-shot-button { border-radius: 7px; outline-offset: -2px; }
+.dsh-df-live-gallery .dsh-df-shot-button:hover .dsh-df-analysis-thumb { border-color: var(--dsw-alias-brand-primary); }
+.dsh-df-live-preview .dsh-df-shot { max-height: 70vh; }
+.dsh-df-live-preview.is-zoom .dsh-df-shot { width: 200%; max-width: none; max-height: none; }
+.dsh-df-analysis-progress .dsh-df-analysis-meter { display: flex; }
+.dsh-df-analysis-progress .dsh-df-analysis-meter > span + span { opacity: .28; }
+.dsh-df-analysis-progress .dsh-df-analysis-meter.is-busy > span {
+  width: 33.333%;
+  animation: dsh-df-live-scan 1.6s ease-in-out infinite alternate;
+}
+@keyframes dsh-df-live-scan { to { transform: translateX(200%); } }
+@media (prefers-reduced-motion: reduce) {
+  .dsh-df-analysis-progress .dsh-df-analysis-meter.is-busy > span {
+    animation: none;
+    width: 100%;
+    background: repeating-linear-gradient(110deg, var(--dsh-df-side) 0 4px, transparent 4px 8px);
+  }
+}
 .dsh-df-progress { display: block; width: 100%; height: 8px; margin: 10px 0; accent-color: var(--dsw-alias-brand-primary); }
 .dsh-df-tone-success { --dsh-df-tone: var(--dsw-alias-state-success-primary); }
 .dsh-df-tone-warn { --dsh-df-tone: var(--dsw-alias-state-warn-primary); }
@@ -2771,7 +2867,7 @@ button.dsh-df-link {
   border-radius: 50%;
 }
 .dsh-df-help-button:hover,
-.dsh-df-help-button.is-open {
+.dsh-df-help-button:has(+ .dsh-df-help-panel:popover-open) {
   border-color: var(--dsw-alias-brand-primary);
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
   color: var(--dsw-alias-brand-primary);
@@ -2781,32 +2877,24 @@ button.dsh-df-link {
   outline-offset: 2px;
 }
 .dsh-df-help-panel {
-  display: block;
-  margin: 6px 0 0;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, var(--dsw-alias-border-l1));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-layer-2));
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-overlay);
+  box-shadow: 0 6px 22px var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.6;
+  overflow: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
   text-align: left;
   white-space: normal;
-}
-.dsh-df-help-panel[hidden] { display: none; }
-.dsh-df-help-hint {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  max-width: 100%;
-}
-.dsh-df-help-hint .dsh-df-help-panel {
-  width: min(340px, calc(100vw - 80px));
-  max-width: 100%;
-  margin-top: 0;
 }
 .dsh-df-config-summary {
   display: flex;
@@ -3615,41 +3703,63 @@ button.dsh-df-link {
       h('path', { d: 'M8 12.5h7M8 16h4' }))
     }
 
-    function helpLabelOf(label, t) {
-      return exploreText(t('helpShow'), { label })
-    }
-
-    function HelpToggleButton({ open, onClick, label, controls }) {
-      return h('button', {
-        type: 'button',
-        className: `dsh-df-help-button${open ? ' is-open' : ''}`,
-        'aria-label': label,
-        'aria-expanded': open,
-        'aria-controls': controls,
-        title: label,
-        onClick,
-      }, '?')
-    }
-
-    function HelpHint({ label, text, t }) {
-      const [open, setOpen] = React.useState(false)
-      const tipId = React.useId()
-      return h('span', { className: 'dsh-df-help-hint' },
-        h(HelpToggleButton, {
-          open,
-          onClick: () => setOpen((value) => !value),
-          label: helpLabelOf(label, t),
-          controls: tipId,
-        }),
+    function HelpHint({ id, label, text, t }) {
+      const generatedId = React.useId()
+      const tipId = id ?? generatedId
+      const panel = React.useRef(null)
+      const place = (event) => {
+        const button = event.currentTarget
+        const tip = panel.current
+        if (tip.matches(':popover-open')) return // Let the native button action close it.
+        event.preventDefault()
+        const rect = button.getBoundingClientRect()
+        const viewport = button.ownerDocument.documentElement
+        const edge = 12
+        const gap = 6
+        const width = Math.min(340, viewport.clientWidth - edge * 2)
+        const left = Math.min(viewport.clientWidth - width - edge, Math.max(edge, rect.right))
+        const spaceAbove = rect.top - gap - edge
+        const spaceBelow = viewport.clientHeight - rect.bottom - gap - edge
+        // Measure in the top layer before paint, preferring the icon's upper-right corner.
+        Object.assign(tip.style, { width: `${width}px`, left: `${left}px`, maxHeight: 'none' })
+        tip.showPopover({ source: button })
+        const above = spaceAbove >= spaceBelow || tip.getBoundingClientRect().height <= spaceAbove
+        Object.assign(tip.style, {
+          top: above ? 'auto' : `${rect.bottom + gap}px`,
+          bottom: above ? `${viewport.clientHeight - rect.top + gap}px` : 'auto',
+          maxHeight: `${above ? spaceAbove : spaceBelow}px`,
+        })
+      }
+      return h(React.Fragment, null,
+        h('button', {
+          type: 'button', className: 'dsh-df-help-button',
+          'aria-label': exploreText(t('helpShow'), { label }),
+          'aria-describedby': tipId,
+          'aria-controls': tipId,
+          popoverTarget: tipId,
+          onClick: place,
+          onKeyDown: (event) => {
+            const tip = panel.current
+            if (!tip.matches(':popover-open')) return
+            if (event.key === 'Tab') return tip.hidePopover()
+            if (tip.scrollHeight <= tip.clientHeight) return
+            // Keep focus on the trigger even when a long explanation needs scrolling.
+            const page = Math.max(40, tip.clientHeight - 24)
+            const delta = { ArrowUp: -40, ArrowDown: 40, PageUp: -page, PageDown: page }[event.key]
+            if (delta) {
+              event.preventDefault()
+              tip.scrollTop += delta
+            }
+          },
+        }, '?'),
         h('span', {
-          className: 'dsh-df-help-panel', id: tipId, role: 'note', hidden: !open,
+          ref: panel, className: 'dsh-df-help-panel', id: tipId, role: 'tooltip', popover: 'auto',
         }, text))
     }
 
     function ConfigSwitch({
       id, label, tip, hint, checked, disabled, onChange, t,
     }) {
-      const [tipOpen, setTipOpen] = React.useState(false)
       const tipId = React.useId()
       const describedBy = [hint ? `${id}-hint` : null, tip ? tipId : null].filter(Boolean).join(' ')
       return h('div', { className: 'dsh-df-switch-row' },
@@ -3669,18 +3779,8 @@ button.dsh-df-link {
             h('label', {
               id: `${id}-label`, htmlFor: id, className: 'dsh-df-switch-label',
             }, label),
-            tip ? h(HelpToggleButton, {
-              open: tipOpen,
-              onClick: () => setTipOpen((value) => !value),
-              label: helpLabelOf(label, t),
-              controls: tipId,
-            }) : null),
-          hint ? h('p', { id: `${id}-hint`, className: 'dsh-df-switch-help' }, hint) : null,
-          tip
-            ? h('p', {
-              className: 'dsh-df-help-panel', id: tipId, role: 'note', hidden: !tipOpen,
-            }, tip)
-            : null))
+            tip ? h(HelpHint, { id: tipId, label, text: tip, t }) : null),
+          hint ? h('p', { id: `${id}-hint`, className: 'dsh-df-switch-help' }, hint) : null))
     }
 
     function Field({
@@ -3689,7 +3789,6 @@ button.dsh-df-link {
       const helpId = help ? `${id}-help` : null
       const errorId = error ? `${id}-error` : null
       const tipId = React.useId()
-      const [tipOpen, setTipOpen] = React.useState(false)
       const control = React.isValidElement(children)
         ? React.cloneElement(children, {
           id,
@@ -3702,18 +3801,8 @@ button.dsh-df-link {
         h('div', { className: 'dsh-df-label-row' },
           h('label', { className: 'dsh-df-label', htmlFor: id }, label),
           required ? h('span', { className: 'dsh-df-required-mark', 'aria-hidden': true }, '*') : null,
-          tip ? h(HelpToggleButton, {
-            open: tipOpen,
-            onClick: () => setTipOpen((value) => !value),
-            label: helpLabelOf(label, t),
-            controls: tipId,
-          }) : null),
+          tip ? h(HelpHint, { id: tipId, label, text: tip, t }) : null),
         control,
-        tip
-          ? h('p', {
-            className: 'dsh-df-help-panel', id: tipId, role: 'note', hidden: !tipOpen,
-          }, tip)
-          : null,
         help ? h('p', { className: 'dsh-df-field-help', id: helpId }, help) : null,
         error ? h('p', { className: 'dsh-df-field-error', id: errorId }, error) : null)
     }
@@ -4218,10 +4307,17 @@ button.dsh-df-link {
       const [busy, setBusy] = React.useState('')
       const [projectNotice, setProjectNotice] = React.useState(null)
       const [pendingRead, setPendingRead] = React.useState(null)
-      const [scopeTipOpen, setScopeTipOpen] = React.useState(false)
       const [modelCatalog, setModelCatalog] = React.useState(null)
       const [modelCatalogError, setModelCatalogError] = React.useState(false)
       const [modelReload, setModelReload] = React.useState(0)
+
+      const dismissHelp = React.useCallback(() => {
+        dialogRef.current?.querySelector('.dsh-df-help-panel:popover-open')?.hidePopover()
+      }, [])
+      React.useEffect(() => {
+        window.addEventListener('resize', dismissHelp)
+        return () => window.removeEventListener('resize', dismissHelp)
+      }, [dismissHelp])
 
       React.useLayoutEffect(() => {
         const dialog = dialogRef.current
@@ -4635,18 +4731,7 @@ button.dsh-df-link {
         h('div', { className: 'dsh-df-config-item' },
           h('div', { className: 'dsh-df-label-row' },
             h('span', { className: 'dsh-df-label', id: scopeLabelId }, t('configScopePreset')),
-            h(HelpToggleButton, {
-              open: scopeTipOpen,
-              onClick: () => setScopeTipOpen((value) => !value),
-              label: helpLabelOf(t('configScopePreset'), t),
-              controls: `${scopeLabelId}-tip`,
-            })),
-          h('p', {
-            className: 'dsh-df-help-panel',
-            id: `${scopeLabelId}-tip`,
-            role: 'note',
-            hidden: !scopeTipOpen,
-          }, t('helpScope')),
+            h(HelpHint, { label: t('configScopePreset'), text: t('helpScope'), t })),
           h('div', {
             className: 'dsh-df-scope-options', role: 'radiogroup',
             'aria-labelledby': scopeLabelId,
@@ -4926,7 +5011,7 @@ button.dsh-df-link {
             disabled: busy !== '',
             onClick: requestClose,
           }, h(DetailIcon, { name: 'close', size: 18 }))),
-        h('div', { className: 'dsh-df-config-body' },
+        h('div', { className: 'dsh-df-config-body', onScroll: dismissHelp },
           captureSection,
           scopeSection,
           modelSection,
@@ -5057,10 +5142,101 @@ button.dsh-df-link {
           }, t(row.app ? 'pagesReplaceApp' : 'pagesChoose')) : null))
     }
 
-    function sideProgress(key, status, count, t) {
-      const statusKey = { running: 'pagesSideRunning', partial: 'pagesSidePartial', done: 'pagesSideDone', error: 'pagesSideError' }
-      return [t(key === 'design' ? 'compareDesign' : 'compareApp'), t(statusKey[status] || 'pagesSideRunning'),
-        Number.isInteger(count) ? exploreText(t('pagesSideCount'), { count }) : ''].filter(Boolean).join(' · ')
+    function liveTime(seconds) {
+      return [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':')
+    }
+
+    function AnalysisClock({ startedAt, deadline, t }) {
+      const [now, setNow] = React.useState(Date.now)
+      React.useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), 1000)
+        return () => clearInterval(timer)
+      }, [])
+      const elapsed = Math.max(0, Math.floor((now - startedAt) / 1000))
+      const remaining = Math.ceil((deadline - Date.now()) / 1000)
+      return h('span', { className: 'dsh-df-live-row dsh-df-hint' },
+        h(DetailIcon, { name: 'clock', size: 14 }),
+        h('span', null, exploreText(t('liveElapsed'), { time: liveTime(elapsed) })),
+        deadline ? h('span', null, remaining > 0
+          ? exploreText(t('liveRemaining'), { time: liveTime(remaining) }) : t('liveTimeout')) : null)
+    }
+
+    function LiveMeter({ label, completed, total, active }) {
+      const measured = total > 0 && Number.isInteger(completed)
+      return h('div', {
+        className: `dsh-df-analysis-meter${measured ? '' : ' is-busy'}`,
+        role: 'progressbar', 'aria-label': label,
+        ...(measured ? { 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': completed } : {}),
+      }, h('span', { style: measured ? { width: `${100 * completed / total}%` } : undefined }),
+      measured && active && completed < total ? h('span', { style: { width: `${100 / total}%` } }) : null)
+    }
+
+    function AnalysisSideHeader({ sideKey, status, t }) {
+      const tone = status === 'running' ? 'brand' : analysisStatusTone(status)
+      return h('div', { className: 'dsh-df-analysis-side-head' },
+        h('span', { className: 'dsh-df-analysis-side-icon', 'aria-hidden': true },
+          sideKey === 'design' ? h(DesignSourceIcon) : h(AppPageIcon)),
+        h('h4', { className: 'dsh-df-analysis-side-title' }, t(sideKey === 'design' ? 'compareDesign' : 'compareApp')),
+        h('span', { className: `dsh-df-analysis-status dsh-df-tone-${tone}` }, t(sideStatusKey(status))))
+    }
+
+    function LivePreview({ state, onClose, t }) {
+      const [zoom, setZoom] = React.useState(false)
+      const sideName = t(state.side === 'design' ? 'compareDesign' : 'compareApp')
+      return h(PairDialog, {
+        title: `${sideName} · ${state.name}`, wide: true, onClose,
+        actions: h(React.Fragment, null,
+          h(Button, { onClick: () => setZoom(!zoom), 'aria-pressed': zoom }, t(zoom ? 'pagesFit' : 'pagesZoom')),
+          h(Button, { onClick: onClose }, t('exploreScreenshotClose'))),
+      }, h('div', { className: `dsh-df-preview-scroll dsh-df-live-preview${zoom ? ' is-zoom' : ''}` },
+        h(ScreenImage, { state, sideName, t })))
+    }
+
+    function LiveSide({ sideKey, progress, onPreview, t }) {
+      const [expanded, setExpanded] = React.useState(false)
+      const status = progress[sideKey]
+      const name = t(sideKey === 'design' ? 'compareDesign' : 'compareApp')
+      const { stage, label, probeCount, depth, completed, total, timedOut, error } = progress.activity?.[sideKey] || {}
+      const states = progress.previews[sideKey]
+      const stageKey = { open: 'liveOpen', capture: 'liveCapture', replay: 'liveReplay', click: 'liveClick', layerEnd: 'liveLayerEnd', save: 'liveSave' }[stage]
+      const action = [t(stageKey || (progress.phase === 'prepare' ? 'livePrepare' : 'liveLaunch')), label].filter(Boolean).join(' · ')
+      const layer = total > 0 ? exploreText(t('liveLayer'), { depth, done: completed, total }) : ''
+      const count = progress[`${sideKey}Count`] ?? states.length
+      return h('section', { className: `dsh-df-analysis-side is-${sideKey}`, 'aria-label': name },
+        h(AnalysisSideHeader, { sideKey, status, t }),
+        status === 'running' ? h('div', { className: 'dsh-df-live-activity' },
+          h('div', { className: 'dsh-df-live-row' },
+            h('span', { className: 'dsh-df-live-ellipsis', title: action }, action),
+            layer ? h('span', { className: 'dsh-df-hint' }, layer) : null),
+          h(LiveMeter, { label: `${name} · ${layer || action}`, completed, total, active: stage !== 'layerEnd' })) : null,
+        error ? h('div', { className: 'dsh-df-analysis-side-error', role: 'alert' }, h('p', null, error)) : null,
+        timedOut ? h('span', { className: 'dsh-df-hint' }, t('liveTimeout')) : null,
+        status !== 'error' ? h('div', { className: 'dsh-df-live-row' },
+          h('span', { role: 'status', 'aria-label': name }, exploreText(t('pagesSideCount'), { count })),
+          probeCount > 0 ? h('span', { className: 'dsh-df-hint' }, exploreText(t('liveAttempts'), { count: probeCount })) : null,
+          states.length > 3 ? h('button', {
+            type: 'button', className: 'dsh-df-link', 'aria-expanded': expanded,
+            'aria-label': `${t(expanded ? 'liveRecent' : 'liveAll')} · ${name}`,
+            onClick: () => setExpanded((value) => !value),
+          }, t(expanded ? 'liveRecent' : 'liveAll')) : null) : null,
+        states.length ? h('ul', { className: 'dsh-df-live-gallery', 'aria-label': t('analysisStatesTitle') },
+          (expanded ? states : states.slice(-3)).map((state) => h('li', { key: state.id, title: state.name },
+            h(StateThumb, { state, onPreview: () => onPreview(state),
+              openLabel: `${t('exploreScreenshotOpen')} · ${name} · ${state.name}` }),
+            h('span', { className: 'dsh-df-live-ellipsis' }, state.name)))) : null)
+    }
+
+    function AnalysisProgress({ progress, t, onFocus, onPreview }) {
+      const pairing = progress.phase === 'pair' || progress.phase === 'model'
+      const title = progress.phase === 'model' ? exploreText(t('liveModel'), { count: progress.count })
+        : t(pairing ? 'pagesPairing' : progress.phase === 'prepare' ? 'livePrepare' : 'pagesProgress')
+      return h('div', { className: 'dsh-df-analysis-progress', onFocus },
+        h('div', { className: 'dsh-df-live-row' },
+          h('strong', { role: 'status' }, title),
+          h(AnalysisClock, { startedAt: progress.startedAt, deadline: progress.deadline, t })),
+        pairing ? h(LiveMeter, { label: title }) : null,
+        h('div', { className: 'dsh-df-live-sides' }, ['design', 'app'].map((sideKey) =>
+          h(LiveSide, { key: sideKey, sideKey, progress, onPreview, t }))))
     }
 
     function DetailIcon({ name, size = 16 }) {
@@ -5172,7 +5348,7 @@ button.dsh-df-link {
       }
     }
 
-    function StateThumb({ state, mini = false }) {
+    function StateThumb({ state, mini = false, onPreview, openLabel }) {
       const [broken, setBroken] = React.useState(false)
       const src = typeof state?.screenshotUrl === 'string' ? state.screenshotUrl : ''
       if (!src || broken) {
@@ -5180,10 +5356,15 @@ button.dsh-df-link {
           className: `dsh-df-analysis-thumb${mini ? ' is-mini' : ''} is-empty`, 'aria-hidden': true,
         }, h(DetailIcon, { name: 'image', size: mini ? 14 : 18 }))
       }
-      return h('img', {
+      const image = h('img', {
         className: `dsh-df-analysis-thumb${mini ? ' is-mini' : ''}`,
         src, alt: '', 'aria-hidden': true, loading: 'lazy', onError: () => setBroken(true),
       })
+      if (!onPreview) return image
+      return h('button', {
+        type: 'button', className: 'dsh-df-shot-button', onClick: onPreview,
+        title: openLabel, 'aria-label': openLabel, 'aria-haspopup': 'dialog',
+      }, image)
     }
 
     function sideStatusKey(status) {
@@ -5393,7 +5574,6 @@ button.dsh-df-link {
       const safeSide = plainObject(side) ? side : { status: 'error', states: [], warnings: [] }
       const states = Array.isArray(safeSide.states) ? safeSide.states : []
       const status = safeSide.status || 'error'
-      const statusTone = analysisStatusTone(status)
       const sideName = t(sideKey === 'design' ? 'compareDesign' : 'compareApp')
       const stateMax = Number.isInteger(limits?.maxStates) ? limits.maxStates : null
       const timeMax = Number.isInteger(limits?.maxDurationMs) ? limits.maxDurationMs : null
@@ -5403,11 +5583,7 @@ button.dsh-df-link {
       const statePercent = stateMax && stateMax > 0 ? Math.min(100, Math.round((states.length / stateMax) * 100)) : null
       const timePercent = timeMax && timeMax > 0 && elapsed !== null
         ? Math.min(100, Math.round((elapsed / timeMax) * 100)) : null
-      const header = h('div', { className: 'dsh-df-analysis-side-head' },
-        h('span', { className: 'dsh-df-analysis-side-icon', 'aria-hidden': true },
-          sideKey === 'design' ? h(DesignSourceIcon) : h(AppPageIcon)),
-        h('h4', { className: 'dsh-df-analysis-side-title' }, sideName),
-        h('span', { className: `dsh-df-analysis-status dsh-df-tone-${statusTone}` }, t(sideStatusKey(status))))
+      const header = h(AnalysisSideHeader, { sideKey, status, t })
       if (status === 'error') {
         return h('div', { className: `dsh-df-analysis-side is-${sideKey}` },
           header,
@@ -6086,14 +6262,14 @@ button.dsh-df-link {
           listeners.add(listener)
           return () => listeners.delete(listener)
         },
-        setState(updater) {
+        setState(updater, persist = true) {
           const next = typeof updater === 'function' ? updater(state) : updater
           if (next === state) return
           state = next
           try {
-            window.sessionStorage.setItem(
+            if (persist) window.sessionStorage.setItem(
               PANEL_SESSION_KEY,
-              JSON.stringify({ version: PANEL_SESSION_VERSION, state }),
+              JSON.stringify({ version: PANEL_SESSION_VERSION, state: { ...state, analysisProgress: null } }),
             )
           } catch {
             // The in-memory store still preserves the panel across navigation.
@@ -6122,7 +6298,7 @@ button.dsh-df-link {
           const nextValue = typeof updater === 'function' ? updater(current[key]) : updater
           if (Object.is(nextValue, current[key])) return current
           return { ...current, [key]: nextValue }
-        })
+        }, key !== 'analysisProgress')
       }, [key])
       return [value, setValue]
     }
@@ -6397,6 +6573,19 @@ button.dsh-df-link {
 
       const comparing = runPhase === 'running'
       const analyzing = analysisProgress !== null
+      const livePreviewOpen = modal?.type === 'live-preview'
+      const analysisFocus = React.useRef(null)
+      const rememberAnalysisFocus = (event) => { analysisFocus.current = event.target }
+      React.useEffect(() => {
+        // The dialog restores its opener. Keep a fallback if the live gallery
+        // changes or disappears while the screenshot is open.
+        if (livePreviewOpen) return
+        const previous = analysisFocus.current
+        analysisFocus.current = null
+        if (!previous || previous.isConnected || document.activeElement !== document.body) return
+        const target = analyzing ? '#dsh-df-analysis-cancel' : '#dsh-df-step-title-2'
+        pageRef.current?.querySelector(target)?.focus({ preventScroll: true })
+      }, [analyzing, livePreviewOpen])
       const working = comparing || analyzing
       const analysisRoot = configActive ? projectRoot.trim() : ''
       const current = analysis && sameForm(form, analysis.form) && analysisRoot === analysis.root ? analysis : null
@@ -6500,7 +6689,9 @@ button.dsh-df-link {
         setModal(null)
         setConfigOpen(false)
         setAnalysisError('')
-        setAnalysisProgress({ phase: 'explore', design: 'running', app: 'running' })
+        const startedAt = Date.now()
+        const previews = { design: [], app: [] }
+        setAnalysisProgress({ phase: 'prepare', design: 'running', app: 'running', startedAt, previews: { ...previews } })
         try {
           const result = await analyzePages({
             ...patch,
@@ -6509,7 +6700,13 @@ button.dsh-df-link {
             modelAssist: Boolean(activePairing),
             ...(activePairing ? { pairingModel: activePairing } : {}),
           }, controller.signal,
-            (event) => { if (activeAnalysis === controller) setAnalysisProgress(event) }, t)
+            (event) => {
+              if (activeAnalysis !== controller) return
+              const { preview, remainingMs } = event
+              if (preview) previews[preview.side] = [...previews[preview.side], preview]
+              const deadline = Number.isFinite(remainingMs) ? Date.now() + remainingMs : null
+              setAnalysisProgress({ ...event, startedAt, deadline, previews: { ...previews } })
+            }, t)
           if (activeAnalysis !== controller) return
           // Keep the previous batch usable on cancellation or request failure.
           resetRun()
@@ -6660,7 +6857,7 @@ button.dsh-df-link {
 
       const startButton = (primary) => h(Button, {
         key: 'start', primary, disabled: !canAnalyze,
-        onClick: requestStart,
+        onClick: requestStart, onFocus: rememberAnalysisFocus,
       }, t(current ? 'exploreRerun' : 'pagesStart'))
       const flowActions = [
         step > 1 ? h(Button, {
@@ -6670,7 +6867,9 @@ button.dsh-df-link {
           key: 'next', primary: true, onClick: () => goToStep(2), disabled: !entriesReady,
           'aria-describedby': gateView ? 'dsh-df-entry-gate' : undefined,
         }, t('nextStep')) : null,
-        step === 2 && analyzing ? h(Button, { key: 'cancel', onClick: cancelAnalysis }, t('pagesCancel')) : null,
+        step === 2 && analyzing ? h(Button, {
+          key: 'cancel', id: 'dsh-df-analysis-cancel', onClick: cancelAnalysis, onFocus: rememberAnalysisFocus,
+        }, t('pagesCancel')) : null,
         step === 2 && !analyzing && needsAnalysis ? startButton(true) : null,
         step === 2 && !analyzing && !needsAnalysis ? h(Button, {
           key: 'review', primary: true, onClick: () => goToStep(3), disabled: !canCompare,
@@ -6714,11 +6913,10 @@ button.dsh-df-link {
         runSafetyHint,
         scopeMismatchView, configIssueView, environmentMessage, limitMessage,
         analysisError ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, `${t('exploreFailed')} · ${analysisError}`) : null,
-        analyzing ? h('div', { className: 'dsh-df-analysis-progress', role: 'status' },
-          h('strong', null, t(analysisProgress.phase === 'pair' ? 'pagesPairing' : 'pagesProgress')),
-          h('progress', { className: 'dsh-df-progress', 'aria-label': t('pagesProgress') }),
-          ['design', 'app'].map((key) => h('p', { key, className: 'dsh-df-hint' },
-            sideProgress(key, analysisProgress[key], analysisProgress[`${key}Count`], t))))
+        analyzing ? h(AnalysisProgress, {
+          progress: analysisProgress, t, onFocus: rememberAnalysisFocus,
+          onPreview: (state) => setModal({ type: 'live-preview', state }),
+        })
           : analysisExpired ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, t('pagesExpired'))
             : !current ? h('p', { className: 'dsh-df-copy' }, t('pagesIntro'))
               : h(React.Fragment, null,
@@ -6726,7 +6924,7 @@ button.dsh-df-link {
                   : needsAnalysis ? 'pagesRetryHint' : ready.length ? 'pagesHint' : 'pagesReviewHint')),
                 ['design', 'app'].map((key) => current.sides[key].status === 'error' ? h('p', {
                   key, role: 'alert', className: 'dsh-df-run-status is-error',
-                }, sideProgress(key, 'error', undefined, t), ' · ', current.sides[key].error) : null),
+                }, t(key === 'design' ? 'compareDesign' : 'compareApp'), ' · ', t('pagesSideError'), ' · ', current.sides[key].error) : null),
                 h('div', { className: 'dsh-df-review-bar' },
                   h('span', { className: 'dsh-df-hint', role: 'status' }, exploreText(t('pagesPairSummary'), {
                     ready: ready.length, review: reviewCount, missing: rows.length - ready.length - reviewCount,
@@ -6809,9 +7007,11 @@ button.dsh-df-link {
             h(Button, {
               primary: true,
               disabled: !canAnalyze,
+              onFocus: rememberAnalysisFocus,
               onClick: () => { setModal(null); void startAnalysis() },
             }, t('exploreRerun'))),
         }, h('p', { className: 'dsh-df-hint' }, t('pagesReplace'))) : null,
+        livePreviewOpen ? h(LivePreview, { state: modal.state, onClose: closeModal, t }) : null,
         modalRow ? h(PictureDialog, {
           t, row: modalRow, sides: current.sides, choosing: modal.type === 'choose', onClose: closeModal,
           onConfirm: (appId) => changePair(modalRow, appId), onFailure: shotFailed,

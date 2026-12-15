@@ -471,6 +471,8 @@ test('paired routes stream both sides, expose only previews and compare exactly 
         const dir = input.runDir
         await mkdir(dir, { recursive: true })
         const states = []
+        const deadline = Date.now() + input.maxDurationMs
+        input.onActivity({ deadline, stage: 'open', probeCount: 0 })
         for (const [index, name] of ['Overview', 'Team', 'Schedule'].entries()) {
           const id = `S${index}`
           const screenshot = `${id}.png`
@@ -480,8 +482,13 @@ test('paired routes stream both sides, expose only previews and compare exactly 
           states.push({ id, name, entry: index === 0, depth: index ? 1 : 0, screenshot, screenshotPath,
             replayable: true, pathSummary: index ? [name] : [], pathActions: index ? [{ type: 'click', selector }] : [],
             replay: { key: `${side}-${id}`, clicks: index ? [{ selector, label: name }] : [] } })
-          input.onState(states.length)
+          input.onState(states.length, states.at(-1))
         }
+        // A revisit or no-op must still move the progress bar without
+        // resending images or changing the discovery count.
+        for (const completed of [2, 3]) input.onActivity({
+          deadline, stage: 'click', label: 'Overview', depth: 1, completed, total: 4, probeCount: completed + 1,
+        })
         return {
           states, warnings: [],
           truncated: { maxDepth: 3, maxStates: 9, reachedMaxDepth: true, unexpandedStateCount: 2 },
@@ -515,6 +522,7 @@ test('paired routes stream both sides, expose only previews and compare exactly 
     assert.equal(events[0].design, 'running')
     assert.equal(events[0].app, 'running')
     assert.equal(events.at(-2).phase, 'pair')
+    assert.equal(events.at(-2).remainingMs, undefined)
     assert.equal(events.at(-1).type, 'result')
     const { analysisId, pairs, sides } = events.at(-1).result
     assert.equal('debugUrl' in events.at(-1).result, false)
@@ -539,6 +547,13 @@ test('paired routes stream both sides, expose only previews and compare exactly 
       for (const [key, value] of Object.entries(options)) if (!key.endsWith('Url')) assert.equal(call[key], value)
     }
     for (const [key, side] of Object.entries(sides)) {
+      const previews = events.filter((event) => event.preview?.side === key)
+      assert.deepEqual(previews.map((event) => event.preview.name), ['Overview', 'Team', 'Schedule'])
+      assert.deepEqual(previews.map((event) => event.preview.screenshotUrl), side.states.map((state) => state.screenshotUrl))
+      assert.ok(previews.every((event) => event[key] === 'running' && event.remainingMs > 0 && event.remainingMs <= options.maxDurationMs))
+      for (const completed of [2, 3]) {
+        assert.ok(events.some((event) => event.activity?.[key]?.completed === completed && event[`${key}Count`] === 3))
+      }
       const file = await request(route, { url: side.states[1].screenshotUrl })
       assert.equal(file.text, `${key}-S1`)
     }
@@ -571,6 +586,38 @@ test('paired routes stream both sides, expose only previews and compare exactly 
   })
 })
 
+test('a preview is readable while exploration is running and a timeout only ends its own countdown', async () => {
+  await withTempDir(async (root) => {
+    const events = []
+    let liveFile
+    const [route] = registerRoutes({
+      defaultReportRoot: root, assertEnvironment: async () => {},
+      runExplore: async (input) => {
+        const timedOut = basename(input.runDir) === 'design'
+        input.onActivity({ stage: 'open', deadline: Date.now() + (timedOut ? -1 : 20000) })
+        if (timedOut) return { states: [], truncated: { timedOut } }
+        const state = { id: 'S0', entry: true, name: 'Entry', pathSummary: [], screenshot: 'S0.png', screenshotPath: join(input.runDir, 'S0.png') }
+        await mkdir(input.runDir, { recursive: true })
+        await writeFile(state.screenshotPath, 'live-image')
+        input.onState(1, state)
+        const preview = events.find((event) => event.preview?.side === 'app').preview
+        liveFile = await request(route, { url: preview.screenshotUrl })
+        return { states: [state], truncated: { timedOut } }
+      },
+    })
+    const req = Readable.from([Buffer.from(JSON.stringify({ designUrl: 'http://design.test', appUrl: 'http://app.test' }))])
+    req.method = 'POST'
+    req.url = `${ROUTE_PREFIX}/analyze`
+    const res = createResponse()
+    res.write = (chunk) => events.push(JSON.parse(chunk))
+    await route.handler(req, res, OWNER)
+    assert.equal(liveFile.text, 'live-image')
+    assert.ok(events.some((event) => event.remainingMs === 0))
+    assert.ok(events.some((event) => event.activity?.design?.timedOut && event.app === 'running' && event.remainingMs > 0))
+    assert.equal(events.at(-2).remainingMs, undefined)
+  })
+})
+
 test('paired analysis keeps the successful side and identifies a failed side', async () => {
   const [route] = registerRoutes({
     assertEnvironment: async () => {},
@@ -581,7 +628,9 @@ test('paired analysis keeps the successful side and identifies a failed side', a
   })
   const response = await request(route, { method: 'POST', url: `${ROUTE_PREFIX}/analyze`,
     body: JSON.stringify({ designUrl: 'http://design.test', appUrl: 'http://app.test' }) })
-  const { result } = JSON.parse(response.text.trim().split('\n').at(-1))
+  const events = response.text.trim().split('\n').map((line) => JSON.parse(line))
+  assert.match(events.find((event) => event.app === 'error').activity.app.error, /503/)
+  const { result } = events.at(-1)
   assert.equal(result.sides.design.states.length, 1)
   assert.equal(result.sides.app.status, 'error')
   assert.match(result.sides.app.error, /503/)

@@ -82,7 +82,7 @@ const PARAMETERS = {
     },
     appUrl: {
       type: 'string',
-      description: '已经运行起来、当前浏览器可以直接访问的实现页面 URL。',
+      description: '已经运行起来、当前浏览器可以直接访问的页面 URL。',
     },
     designSelector: {
       type: 'string',
@@ -90,7 +90,7 @@ const PARAMETERS = {
     },
     appSelector: {
       type: 'string',
-      description: '只比较实现页面中该选择器匹配的元素；省略时比较整个视口。适合页面内区域/组件级检查。',
+      description: '只比较页面中该选择器匹配的元素；省略时比较整个视口。适合页面内区域/组件级检查。',
     },
     designActions: ACTION_SCHEMA,
     appActions: ACTION_SCHEMA,
@@ -242,7 +242,7 @@ const SETUP_CONFIG_INPUT_SCHEMA = {
     },
     appUrl: {
       type: 'string',
-      description: '运行中的实现页面 URL。',
+      description: '运行中的页面 URL。',
     },
     width: {
       type: 'integer',
@@ -925,7 +925,7 @@ function renderSetupResult(_args, value) {
     `- 项目：${value.projectRoot}`,
     `- 配置文件：${value.configPath}${value.exists ? '' : '（不存在，以下为默认值）'}`,
     `- 设计稿：${config.designUrl || '未配置'}`,
-    `- 实现页面：${config.appUrl || '未配置'}`,
+    `- 页面：${config.appUrl || '未配置'}`,
     `- 截图：${config.width}×${config.height} · ${config.locale} · ${config.colorScheme}`,
     `- 像素阈值：${config.threshold}`,
     `- 探索默认值：${formatExploreBudget(config.explore)}`,

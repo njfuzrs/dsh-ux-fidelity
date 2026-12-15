@@ -112,8 +112,14 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
   async function analyze(options, { signal, progress } = {}) {
     const { designUrl, appUrl, modelAssist, pairingModel, ...shared } = options
     const status = { design: 'running', app: 'running', designCount: 0, appCount: 0 }
+    const activity = {}
     const rawResults = {}
-    const notify = (phase = 'explore') => progress?.({ type: 'progress', phase, ...status })
+    const notify = (phase = 'explore', extra) => {
+      if (!progress || signal?.aborted) return
+      const deadlines = Object.values(activity).map((item) => item.deadline).filter(Number.isFinite)
+      const remainingMs = deadlines.length ? Math.max(0, Math.max(...deadlines) - Date.now()) : undefined
+      progress({ type: 'progress', phase, ...status, activity: { ...activity }, remainingMs, ...extra })
+    }
     signal?.throwIfAborted()
     notify()
     const taskDir = join(options.reportRoot, createRunId())
@@ -123,9 +129,16 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
       try {
         const result = await runExplore({
           ...shared, designUrl: url, paired: true, runDir: join(taskDir, side), signal,
-          onState(count) {
-            status[`${side}Count`] = count
+          onActivity(update) {
+            activity[side] = update
             notify()
+          },
+          onState(count, state) {
+            status[`${side}Count`] = count
+            // Send a preview once, after the image is written. Never stream the
+            // exploration graph, page contents, selectors or replay actions.
+            const preview = state && { side, id: state.id, name: state.name, screenshotPath: state.screenshotPath }
+            notify('explore', { preview })
           },
         })
         rawResults[side] = result
@@ -136,6 +149,7 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
       }
       status[side] = output.status
       status[`${side}Count`] = output.states.length
+      activity[side] = { probeCount: output.probeCount, error: output.error, timedOut: output.limits?.timedOut }
       notify()
       return output
     }
@@ -145,7 +159,10 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
     const pairs = pairExploredStates(design, app)
     const analysisId = randomUUID()
     const pairingDiagnostics = explainPairCandidates(design, app)
-    const model = await assistPairing({ enabled: modelAssist, requested: pairingModel, rank, pairs, diagnostics: pairingDiagnostics, design, app, signal })
+    const model = await assistPairing({ enabled: modelAssist, requested: pairingModel, rank, pairs,
+      diagnostics: pairingDiagnostics, design, app, signal,
+      onRank: (count) => notify('model', { count }),
+    })
     signal?.throwIfAborted()
     const diagnostics = redactDebugData({
       version: 1,
