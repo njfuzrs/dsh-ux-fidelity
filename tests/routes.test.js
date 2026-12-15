@@ -145,6 +145,25 @@ test('POST entry-check returns checker results and rejects other methods', async
   assert.equal(invalid.json.code, 'entry-check-invalid')
 })
 
+test('entry-check can preflight either field while the other is blank', async () => {
+  await withTempDir(async (root) => {
+    const [route] = registerRoutes()
+    const file = join(root, '入口 with spaces.html')
+    await writeFile(file, '<!doctype html><title>Entry</title>')
+    for (const [side, other] of [['design', 'app'], ['app', 'design']]) {
+      const result = await request(route, {
+        method: 'POST', url: ENTRY_CHECK_URL,
+        body: JSON.stringify({ [`${side}Url`]: file, [`${other}Url`]: '' }),
+      })
+      assert.equal(result.status, 200)
+      assert.equal(result.json.ok, false)
+      assert.equal(result.json.entries[side].ok, true)
+      assert.equal(result.json.entries[side].kind, 'file')
+      assert.equal(result.json.entries[other].reason, 'invalid')
+    }
+  })
+})
+
 test('GET and POST round-trip config with revision checks', async () => {
   await withTempDir(async (root) => {
     const [route] = registerRoutes()

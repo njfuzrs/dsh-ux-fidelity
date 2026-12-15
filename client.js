@@ -90,22 +90,21 @@ window.__ModuleLoader__.load({
       configFileNew: '保存后创建',
       loadedExisting: '已读取现有配置。',
       loadedDefaults: '还没有配置文件，已显示默认值；填写后保存即可创建。',
-      entryTitle: '设计稿与实现页面',
-      entryIntro: '两个地址都是必填项：设计稿是用于对照的原型，实现页面是实际运行中的前端页面，请区分并注意不要填反。',
+      entryIntro: '两个地址都会自动检测，均可访问后即可进入下一步。',
       designLabel: '设计稿地址',
-      designRole: '原型 · 对照参照',
-      designHelp: '本地 HTML 路径、file:// URL 或可访问的设计页面地址。',
+      designHelp: '原型网址或本地 HTML 文件的绝对路径',
       designPlaceholder: 'file:///path/to/design.html',
       appLabel: '实现页面地址',
-      appRole: '运行中 · 待检查',
-      appHelp: '已经运行起来、浏览器可以直接访问的页面。',
+      appHelp: '运行中的页面网址或本地 HTML 文件的绝对路径',
       appPlaceholder: 'http://localhost:5173/page',
-      requiredLabel: '必填',
-      exampleLabel: '示例',
       checkingEntry: '正在检查地址…',
+      entryFileReady: '文件可读取',
+      entryPageReady: '页面可访问',
+      entryRetry: '重新检测',
+      entryTooLong: '地址不能超过 4096 个字符。',
       entryCheckInvalid: '地址格式无效。',
       entryCheckUnsupported: '仅支持 http(s)、file:// 或本地绝对路径。',
-      entryCheckFileMissing: '文件不存在，请检查路径。',
+      entryCheckFileMissing: '文件不存在，请检查路径',
       entryCheckFileDirectory: '这是一个目录，请填写 HTML 文件。',
       entryCheckFileUnreadable: '文件无法读取，请检查访问权限。',
       entryCheckHttpStatus: '返回 HTTP {status}，请检查地址和路由。',
@@ -116,7 +115,6 @@ window.__ModuleLoader__.load({
       entryCheckUnreachable: '主机或网络不可达，请检查地址和网络。',
       entryCheckConnectionReset: '连接被重置，请检查服务状态。',
       entryCheckNetwork: '访问失败：{detail}',
-      entryCheckLine: '{label}：{message}',
       entryCheckFailed: '地址检查失败：{detail}',
       entryCheckInvalidResponse: '地址检查服务返回了无效结果。',
       captureTitle: '截图条件',
@@ -175,8 +173,6 @@ window.__ModuleLoader__.load({
       configEntryRequiredForSave: '保存项目配置需要有效的设计稿地址和实现页面地址，请返回第一步补全后再试。',
       configEntryAddresses: '入口地址',
       helpShow: '查看“{label}”说明',
-      helpDesignUrl: '设计稿是用于对照的原型页面。插件会打开它、点击浏览型控件并生成状态截图。请填写 HTML 文件的绝对路径、file:// URL 或可以直接访问的设计页面地址；登录态、测试数据和路由需要页面本身已经准备好。',
-      helpAppUrl: '实现页面是正在运行、要被检查的前端页面。插件会在相同视口、语言和外观下打开它，与设计稿状态配对并截图对比。请使用可重复访问的隔离测试环境和脱敏测试数据。',
       helpWidth: '浏览器视口的宽度（像素），默认 1440，范围 320–3840。两侧始终使用相同宽度。宽度会影响响应式布局、换行和元素位置；修改后需要重新分析并重新勾选画面。',
       helpHeight: '浏览器视口的高度（像素），默认 900，范围 240–3000，决定首屏能显示多少内容。两侧始终使用相同高度；修改后需要重新分析并重新勾选画面。',
       helpLocale: '浏览器页面使用的语言（locale），例如 zh-CN 或 en-US。它会影响页面语言、日期和数字格式，以及其他依赖语言的文案。两侧始终使用同一个语言，避免语言不同造成假差异。',
@@ -199,7 +195,7 @@ window.__ModuleLoader__.load({
       helpProjectFile: '显示当前读取的配置文件位置，以及它是否已经存在。保存时如果文件原本不存在，会创建新文件。',
       helpEntryAddresses: '入口地址决定分析从哪里开始：设计稿是用于对照的原型，实现页面是正在运行的待检查页面。读取项目配置会替换这里显示的地址，保存项目配置也会写入它们；要修改入口地址请回到第一步。',
       notLoaded: '请在配置中心填写项目根目录并读取配置后再继续。',
-      chosenNotLoaded: '项目路径已填写；请打开配置中心读取配置后再继续。',
+      chosenNotLoaded: '请在配置中心重新读取项目配置，或关闭“使用项目配置”后手动填写。',
       saveButton: '保存配置',
       saving: '保存中…',
       saveFailed: '保存失败',
@@ -495,19 +491,18 @@ window.__ModuleLoader__.load({
       configFileNew: 'Created on save',
       loadedExisting: 'Loaded the existing config.',
       loadedDefaults: 'No config file yet; defaults are shown. Fill in the fields and save to create it.',
-      entryTitle: 'Design source and app',
-      entryIntro: 'Both fields are required: the design source is the prototype to compare against, and the app URL is the running frontend page. Keep them distinct and do not swap them.',
+      entryIntro: 'Enter the design and app addresses for the same page. Both are checked automatically before you continue.',
       designLabel: 'Design source',
-      designRole: 'Prototype · reference',
-      designHelp: 'Local HTML path, file:// URL, or an accessible design page.',
+      designHelp: 'Prototype URL or absolute path to a local HTML file',
       designPlaceholder: 'file:///path/to/design.html',
       appLabel: 'App URL',
-      appRole: 'Running · to check',
-      appHelp: 'A page that is already running and can be opened directly by the browser.',
+      appHelp: 'Running app URL or absolute path to a local HTML file',
       appPlaceholder: 'http://localhost:5173/page',
-      requiredLabel: 'Required',
-      exampleLabel: 'Example',
-      checkingEntry: 'Checking addresses…',
+      checkingEntry: 'Checking address…',
+      entryFileReady: 'File is readable',
+      entryPageReady: 'Page is reachable',
+      entryRetry: 'Check again',
+      entryTooLong: 'Use no more than 4096 characters for the address.',
       entryCheckInvalid: 'The address is invalid.',
       entryCheckUnsupported: 'Only http(s), file://, and absolute local paths are supported.',
       entryCheckFileMissing: 'The file does not exist; check the path.',
@@ -521,7 +516,6 @@ window.__ModuleLoader__.load({
       entryCheckUnreachable: 'The host or network is unreachable; check the address and network.',
       entryCheckConnectionReset: 'The connection was reset; check the service.',
       entryCheckNetwork: 'Request failed: {detail}',
-      entryCheckLine: '{label}: {message}',
       entryCheckFailed: 'Address check failed: {detail}',
       entryCheckInvalidResponse: 'The address check service returned an invalid result.',
       captureTitle: 'Capture settings',
@@ -580,8 +574,6 @@ window.__ModuleLoader__.load({
       configEntryRequiredForSave: 'Saving project config needs valid design and app addresses. Return to step 1 and complete them first.',
       configEntryAddresses: 'Entry addresses',
       helpShow: 'Show explanation for “{label}”',
-      helpDesignUrl: 'The design source is the prototype you compare against. The plugin opens it, clicks navigational controls, and captures view states. Enter an absolute HTML file path, a file:// URL, or a reachable design page URL; sign-in state, test data, and routing must already work in that page.',
-      helpAppUrl: 'The app page is the running frontend you want to check. The plugin opens it with the same viewport, locale, and appearance, matches its views to the design, and compares screenshots. Use an isolated test environment with sanitized test data.',
       helpWidth: 'Browser viewport width in pixels. Default 1440, range 320–3840. Both sides always use the same width. Width changes responsive layout, wrapping, and positions, so re-analyze and select the views again after changing it.',
       helpHeight: 'Browser viewport height in pixels. Default 900, range 240–3000. It determines how much appears above the fold. Both sides always use the same height; re-analyze and select views again after changing it.',
       helpLocale: 'The locale used by the browser page, for example zh-CN or en-US. It affects page language, date and number formats, and other locale-dependent copy. Both sides always use the same locale to avoid false differences.',
@@ -604,7 +596,7 @@ window.__ModuleLoader__.load({
       helpProjectFile: 'Shows where the loaded config file lives and whether it already exists. Saving creates the file when it is missing.',
       helpEntryAddresses: 'The entry addresses decide where analysis starts: the design source is the reference prototype, and the app page is the running frontend under test. Reading the project config replaces the addresses shown here, and saving writes them; edit them in step 1.',
       notLoaded: 'Open Settings, enter a project root, and read the config before continuing.',
-      chosenNotLoaded: 'The project path is set; open Settings and read the config before continuing.',
+      chosenNotLoaded: 'Open Settings to reload the project config or turn it off to enter addresses manually.',
       saveButton: 'Save config',
       saving: 'Saving…',
       saveFailed: 'Save failed',
@@ -1123,115 +1115,100 @@ window.__ModuleLoader__.load({
 .dsh-df-field-help { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.5; }
 .dsh-df-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin-top: 12px; }
 .dsh-df-wide { grid-column: 1 / -1; }
-.dsh-df-entry-grid {
+.dsh-df-entries {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  margin-top: 22px;
 }
-.dsh-df-entry {
-  --dsh-df-entry-accent: var(--dsw-alias-brand-primary);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 12px;
-  background: var(--dsw-alias-bg-layer-2);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
-}
-.dsh-df-entry.is-app {
-  --dsh-df-entry-accent: var(--dsw-alias-state-success-primary);
-}
-.dsh-df-entry:focus-within {
-  border-color: color-mix(in srgb, var(--dsh-df-entry-accent) 45%, var(--dsw-alias-border-l1));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsh-df-entry-accent) 10%, transparent);
-}
-.dsh-df-entry-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.dsh-df-entry-icon {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--dsh-df-entry-accent) 12%, transparent);
-  color: var(--dsh-df-entry-accent);
-}
-.dsh-df-entry-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
-.dsh-df-entry-label {
-  color: var(--dsw-alias-label-primary);
+.dsh-df-entries .dsh-df-label {
   font-size: 13px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 20px;
 }
-.dsh-df-required {
-  color: var(--dsw-alias-state-error-primary);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
+.dsh-df-page .dsh-df-entries .dsh-df-input {
+  field-sizing: content;
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 12px;
+  line-height: 20px;
+  resize: none;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 110px;
 }
-.dsh-df-entry-role {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-.dsh-df-entry-role-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--dsh-df-entry-accent);
-}
-.dsh-df-entry .dsh-df-input { min-height: 38px; padding: 8px 11px; border-radius: 9px; }
-.dsh-df-entry .dsh-df-input:focus-visible {
-  outline-color: color-mix(in srgb, var(--dsh-df-entry-accent) 55%, transparent);
-}
-.dsh-df-entry-foot { display: flex; flex-direction: column; gap: 4px; }
-.dsh-df-entry-help { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.5; }
-.dsh-df-entry-example {
+.dsh-df-entry-heading {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 1.5;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
 }
-.dsh-df-entry-example-label { font-weight: 400; }
-.dsh-df-entry-example code {
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+.dsh-df-entry-heading .dsh-df-label { flex: none; flex-wrap: nowrap; }
+.dsh-df-entry-feedback {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 2px;
   color: var(--dsw-alias-label-secondary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 20px;
   overflow-wrap: anywhere;
 }
-.dsh-df-input, .dsh-df-select {
+.dsh-df-entry-retry {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-block: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--dsw-alias-label-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+.dsh-df-entry-retry:hover, .dsh-df-entry-retry:focus-visible {
+  color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-df-entry-retry:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+.dsh-df-entry-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dsh-df-page :is(.dsh-df-input, .dsh-df-select) {
+  --dsh-df-field-accent: var(--dsw-alias-brand-primary);
   width: 100%;
   min-height: 34px;
   padding: 7px 10px;
   box-sizing: border-box;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 8px;
+  outline: none;
+  box-shadow: none;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
   font: inherit;
   font-size: 13px;
   line-height: 18px;
 }
+.dsh-df-page .dsh-df-input:not([type=number]) { appearance: none; }
 .dsh-df-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: .75; }
-.dsh-df-input:focus-visible, .dsh-df-select:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  outline-offset: 1px;
+.dsh-df-page :is(.dsh-df-input, .dsh-df-select)[aria-invalid=true] {
+  --dsh-df-field-accent: var(--dsw-alias-state-error-primary);
+  border-color: var(--dsh-df-field-accent);
+}
+.dsh-df-page :is(.dsh-df-input, .dsh-df-select):focus {
+  border-color: var(--dsh-df-field-accent);
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsh-df-field-accent) 14%, transparent);
 }
 .dsh-df-input:disabled, .dsh-df-select:disabled { opacity: .5; cursor: not-allowed; }
 .dsh-df-textarea {
@@ -1348,24 +1325,27 @@ window.__ModuleLoader__.load({
   flex-wrap: wrap;
   gap: 6px 8px;
 }
-.dsh-df-env-summary::before {
+.dsh-df-check-status {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.dsh-df-check-status::before {
   content: '';
   flex: none;
   width: 7px;
   height: 7px;
+  margin-top: calc((1lh - 7px) / 2);
   border-radius: 50%;
-  background: var(--dsw-alias-label-secondary);
+  background: currentColor;
 }
-.dsh-df-env-summary.is-success::before { background: var(--dsw-alias-state-success-primary); }
-.dsh-df-env-summary.is-error::before { background: var(--dsw-alias-state-error-primary); }
-.dsh-df-env-summary-text {
-  flex: 0 1 auto;
-  min-width: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
+.dsh-df-check-status.is-success { color: var(--dsw-alias-state-success-primary); }
+.dsh-df-check-status.is-error { color: var(--dsw-alias-state-error-primary); }
 .dsh-df-env-dialog {
   width: min(560px, calc(100vw - 32px));
   max-height: min(84vh, 760px);
@@ -1751,7 +1731,6 @@ button.dsh-df-link {
 }
 @media (prefers-reduced-motion: reduce) {
   .dsh-df-switch, .dsh-df-switch-thumb { transition: none; }
-  .dsh-df-entry { transition: none; }
   .dsh-df-toast { animation: none; }
 }
 .dsh-df-inner.has-pairs { max-width: 1440px; }
@@ -3112,7 +3091,6 @@ button.dsh-df-link {
   .dsh-df-wide { grid-column: auto; }
   .dsh-df-project-actions { width: 100%; }
   .dsh-df-project-actions .dsh-df-button { flex: 1 1 auto; }
-  .dsh-df-entry-grid { grid-template-columns: 1fr; }
   .dsh-df-pair { padding: 10px; }
   .dsh-df-shots { gap: 6px; }
   .dsh-df-pair-bar h3 { font-size: 14px; }
@@ -3259,14 +3237,27 @@ button.dsh-df-link {
         && a.colorScheme === b.colorScheme
     }
 
+    // Only infer a scheme for a bare host. Keep paths, explicit schemes and
+    // the original path/query/fragment spelling intact on repeated checks.
+    function completeEntryAddress(raw) {
+      const value = raw.trim().replace(/^(https?:\/\/)\1+/i, '$1')
+      if (!value || /[\s\\]/.test(value)) return value
+      const host = value.split(/[/?#]/, 1)[0].replace(/:\d+$/, '')
+      if (/^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(host)) return `http://${value}`
+      if (/\.html?$/i.test(host)) return value
+      const domain = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+(?:\p{L}{2,63}|xn--[a-z0-9-]+)$/iu
+      return domain.test(host) ? `https://${value}` : value
+    }
+
     function isEntryReference(value) {
+      if (/[\r\n\t]/.test(value) || /^(?:https?:\/\/){2}/i.test(value)) return false
       if (value.startsWith('/') || /^[A-Za-z]:[\\/]/.test(value) || value.startsWith('\\\\')) {
         return true
       }
-      if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) {
+      if (/^(?:https?|file):\/\//i.test(value)) {
         try {
           const parsed = new URL(value)
-          return parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'file:'
+          return !parsed.username && !parsed.password
         } catch {
           return false
         }
@@ -3276,11 +3267,13 @@ button.dsh-df-link {
 
     function validateForm(form, t) {
       const errors = {}
-      const designUrl = form.designUrl.trim()
+      const designUrl = completeEntryAddress(form.designUrl)
       if (designUrl === '') errors.designUrl = t('designRequired')
+      else if (designUrl.length > 4096) errors.designUrl = t('entryTooLong')
       else if (!isEntryReference(designUrl)) errors.designUrl = t('designInvalid')
-      const appUrl = form.appUrl.trim()
+      const appUrl = completeEntryAddress(form.appUrl)
       if (appUrl === '') errors.appUrl = t('appRequired')
+      else if (appUrl.length > 4096) errors.appUrl = t('entryTooLong')
       else if (!isEntryReference(appUrl)) errors.appUrl = t('appInvalid')
       const width = Number(form.width)
       if (!Number.isInteger(width) || width < 320 || width > 3840) errors.width = t('invalidWidth')
@@ -3339,10 +3332,50 @@ button.dsh-df-link {
       }
     }
 
-    function formatEntryCheckFailure(label, entry, t) {
-      return t('entryCheckLine')
-        .replace('{label}', () => label)
-        .replace('{message}', () => entryCheckMessage(entry, t))
+    function useEntryCheck(side, value, formatError, active, t) {
+      const [result, setResult] = React.useState(null)
+      const [attempt, setAttempt] = React.useState(0)
+      const lastAttempt = React.useRef(0)
+      const invalid = Boolean(formatError)
+      React.useEffect(() => {
+        const retrying = lastAttempt.current !== attempt
+        lastAttempt.current = attempt
+        setResult(retrying ? { value, checking: true } : null)
+        if (!active || !value) return
+        const controller = new AbortController()
+        const { signal } = controller
+        const timer = setTimeout(async () => {
+          if (invalid) {
+            setResult({ value, invalid: true })
+            return
+          }
+          if (!retrying) setResult({ value, checking: true })
+          // The paired endpoint skips I/O for a blank address. Only inspect this side.
+          const payload = { designUrl: '', appUrl: '', [`${side}Url`]: value }
+          try {
+            const response = await requestEntryCheck(payload, signal)
+            if (signal.aborted) return
+            const entry = entryCheckResultIsValid(response) ? response.entries[side] : null
+            setResult({ value, entry })
+          } catch (error) {
+            if (!signal.aborted) setResult({ value, failure: messageOf(error) })
+          }
+        }, retrying ? 0 : 450)
+        return () => {
+          clearTimeout(timer)
+          controller.abort()
+        }
+      }, [side, value, active, invalid, attempt])
+
+      // A changed address must lose its previous success even before effect cleanup.
+      if (!active || !value || result?.value !== value) return {}
+      if (result.invalid) return { error: formatError }
+      if (result.checking) return { checking: true }
+      if (result.entry?.ok) return { ok: true, file: result.entry.kind === 'file' }
+      const error = result.entry ? entryCheckMessage(result.entry, t)
+        : result.failure ? t('entryCheckFailed').replace('{detail}', () => result.failure)
+          : t('entryCheckInvalidResponse')
+      return { error, retry: () => setAttempt((n) => n + 1) }
     }
 
     function checkResultIsValid(payload) {
@@ -3406,8 +3439,9 @@ button.dsh-df-link {
       }
     }
 
-    async function requestEntryCheck(payload) {
+    async function requestEntryCheck(payload, signal) {
       const response = await fetch(ENTRY_CHECK_ROUTE, {
+        signal,
         method: 'POST',
         credentials: 'same-origin',
         headers: { accept: 'application/json', 'content-type': 'application/json' },
@@ -3684,57 +3718,83 @@ button.dsh-df-link {
         error ? h('p', { className: 'dsh-df-field-error', id: errorId }, error) : null)
     }
 
-    function EntryField({
-      id,
-      label,
-      role,
-      tone,
-      icon,
-      requiredLabel,
-      help,
-      example,
-      exampleLabel,
-      tip,
-      t,
-      children,
-    }) {
-      const helpId = `${id}-help`
-      const tipId = React.useId()
-      const [tipOpen, setTipOpen] = React.useState(false)
-      const control = React.isValidElement(children)
-        ? React.cloneElement(children, {
-          id,
-          'aria-describedby': [helpId, tip ? tipId : null].filter(Boolean).join(' '),
+    function EntryField({ side, value, address, check, disabled, onChange, onEnter, t }) {
+      const id = ENTRY_FIELD_IDS[`${side}Url`]
+      const label = t(`${side}Label`)
+      const [touched, setTouched] = React.useState(false)
+      const input = React.useRef(null)
+      const composing = React.useRef(false)
+      const complete = () => {
+        if (address !== value.trim()) onChange(address)
+      }
+      // The preflight already uses the completed address. Reflect it without
+      // moving a caret in the middle of an edit or triggering another probe.
+      React.useEffect(() => {
+        if (!check.checking && !check.ok && !check.retry) return
+        if (!composing.current && input.current.selectionStart === value.length) complete()
+      }, [check.checking, check.ok, Boolean(check.retry), address, value])
+      React.useLayoutEffect(() => {
+        if (window.CSS?.supports('field-sizing', 'content')) return
+        const node = input.current
+        const fit = () => {
+          node.style.height = 'auto'
+          node.style.height = `${node.scrollHeight + 2}px`
+        }
+        fit()
+        let width = node.clientWidth
+        const observer = new ResizeObserver(() => {
+          if (node.clientWidth === width) return
+          width = node.clientWidth
+          fit()
         })
-        : children
-      return h('div', { className: `dsh-df-entry is-${tone}` },
-        h('div', { className: 'dsh-df-entry-head' },
-          h('span', { className: 'dsh-df-entry-icon' }, icon),
-          h('div', { className: 'dsh-df-entry-title' },
-            h('label', { className: 'dsh-df-entry-label', htmlFor: id }, label),
-            h('span', { className: 'dsh-df-required' }, requiredLabel),
-            h('span', { className: 'dsh-df-entry-role' },
-              h('span', { className: 'dsh-df-entry-role-dot', 'aria-hidden': true }),
-              role),
-            tip ? h(HelpToggleButton, {
-              open: tipOpen,
-              onClick: () => setTipOpen((value) => !value),
-              label: helpLabelOf(label, t),
-              controls: tipId,
-            }) : null)),
-        control,
-        tip
-          ? h('p', {
-            className: 'dsh-df-help-panel', id: tipId, role: 'note', hidden: !tipOpen,
-          }, tip)
-          : null,
-        h('div', { className: 'dsh-df-entry-foot' },
-          h('p', { className: 'dsh-df-entry-help', id: helpId }, help),
-          example
-            ? h('p', { className: 'dsh-df-entry-example' },
-              h('span', { className: 'dsh-df-entry-example-label' }, exampleLabel),
-              h('code', null, example))
-            : null))
+        observer.observe(node)
+        return () => observer.disconnect()
+      }, [value])
+
+      const error = !disabled && touched && !value.trim() ? t(`${side}Required`) : check.error
+      const message = error || (check.ok ? t(check.file ? 'entryFileReady' : 'entryPageReady')
+        : check.checking ? t('checkingEntry') : t(`${side}Help`))
+      const hasStatus = error || check.checking || check.ok
+      const tone = error ? ' is-error' : check.ok ? ' is-success' : ''
+      return h('div', { className: 'dsh-df-field' },
+        h('div', { className: 'dsh-df-entry-heading' },
+          h('label', { className: 'dsh-df-label dsh-df-label-row', htmlFor: id }, label,
+            h('span', { className: 'dsh-df-required-mark', 'aria-hidden': true }, '*')),
+          h('div', { className: 'dsh-df-entry-feedback' },
+            h('span', {
+              id: `${id}-feedback`, className: hasStatus ? `dsh-df-check-status${tone}` : undefined,
+            }, message),
+            check.retry ? h('button', {
+              type: 'button', className: 'dsh-df-entry-retry', title: t('entryRetry'),
+              onClick: () => {
+                input.current?.focus({ preventScroll: true })
+                check.retry()
+              },
+              'aria-label': `${t('entryRetry')} · ${label}`,
+            }, h(DetailIcon, { name: 'refresh' })) : null)),
+        h('span', { className: 'dsh-df-entry-announcement', role: 'status', 'aria-atomic': true },
+          hasStatus ? `${label}: ${message}` : ''),
+        h('textarea', {
+          ref: input, id, className: 'dsh-df-input', rows: 1, wrap: 'soft',
+          value, disabled, required: true, placeholder: t(`${side}Placeholder`),
+          inputMode: 'url', spellCheck: false, autoComplete: 'off', autoCapitalize: 'none',
+          'aria-invalid': error ? true : undefined,
+          'aria-describedby': `${id}-feedback`,
+          onChange: (event) => onChange(event.target.value),
+          onCompositionStart: () => { composing.current = true },
+          onCompositionEnd: () => { composing.current = false },
+          onBlur: () => {
+            setTouched(true)
+            complete()
+          },
+          onKeyDown: (event) => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+            event.preventDefault()
+            setTouched(true)
+            complete()
+            onEnter()
+          },
+        }))
     }
 
     function Button({ children, onClick, disabled = false, primary = false, danger = false, autoFocus = false, ...rest }) {
@@ -5021,6 +5081,8 @@ button.dsh-df-link {
           return h('svg', common, h('path', { d: 'M4.5 19.5v-6M9.8 19.5V7.5M15.1 19.5v-4M20.4 19.5V4.5' }))
         case 'close':
           return h('svg', common, h('path', { d: 'M6 6l12 12M18 6 6 18' }))
+        case 'refresh':
+          return h('svg', common, h('path', { d: 'M20 5v5h-5M20 10a8.2 8.2 0 1 0-.4 5' }))
         case 'chevron':
           return h('svg', common, h('path', { d: 'm9 6 6 6-6 6' }))
         case 'check':
@@ -6110,7 +6172,6 @@ button.dsh-df-link {
       const [exploreLimitRetry, setExploreLimitRetry] = React.useState(0)
       const [toasts, setToasts] = React.useState([])
       const toastSequence = React.useRef(0)
-      const entryCheckLock = React.useRef(false)
       const pageRef = React.useRef(null)
       const previousStep = React.useRef(1)
 
@@ -6165,51 +6226,6 @@ button.dsh-df-link {
         pushToast(messages.join('\n'), 'error', 7000)
         return true
       }, [pushToast])
-
-      const checkEntryAccess = async (patch) => {
-        if (entryCheckLock.current) return false
-        entryCheckLock.current = true
-        setBusy('checking')
-        try {
-          let payload
-          try {
-            payload = await requestEntryCheck({
-              designUrl: patch.designUrl,
-              appUrl: patch.appUrl,
-            })
-          } catch (error) {
-            pushToast(
-              t('entryCheckFailed').replace('{detail}', () => messageOf(error)),
-              'error',
-              9000,
-            )
-            return false
-          }
-          if (!entryCheckResultIsValid(payload)) {
-            pushToast(t('entryCheckInvalidResponse'), 'error', 9000)
-            return false
-          }
-          const failures = []
-          const errors = {}
-          if (!payload.entries.design.ok) {
-            failures.push(formatEntryCheckFailure(t('designLabel'), payload.entries.design, t))
-            errors.designUrl = true
-          }
-          if (!payload.entries.app.ok) {
-            failures.push(formatEntryCheckFailure(t('appLabel'), payload.entries.app, t))
-            errors.appUrl = true
-          }
-          if (failures.length > 0) {
-            pushToast(failures.join('\n'), 'error', 9000)
-            focusFirstError(errors, ENTRY_FIELD_IDS)
-            return false
-          }
-          return true
-        } finally {
-          entryCheckLock.current = false
-          setBusy((current) => (current === 'checking' ? '' : current))
-        }
-      }
 
       React.useEffect(() => {
         if (toasts.length === 0) return undefined
@@ -6365,23 +6381,19 @@ button.dsh-df-link {
             ? `${t('configProjectStatusLoaded')}${projectDirty ? ` · ${t('unsaved')}` : ''}`
             : t('configProjectStatusNotLoaded')
 
-      const setField = (key) => (event) => {
-        const value = event.target.value
+      const setField = (key) => (value) => {
+        if (panelStore.getState().form[key] === value) return
         setForm((previous) => ({ ...previous, [key]: value }))
         setLoadNotice(null)
         resetRun()
         resetExplore()
       }
 
-      const validateEntryForm = async () => {
-        const validation = validateForm(form, t)
-        if (Object.keys(validation.errors).length > 0) {
-          showValidationErrors(validation.errors)
-          focusFirstError(validation.errors, ENTRY_FIELD_IDS)
-          return false
-        }
-        return await checkEntryAccess(validation.patch)
-      }
+      const checkEntries = step === 1 && !fieldsDisabled
+      const { patch: addresses, errors: formErrors } = validateForm(form, t)
+      const designCheck = useEntryCheck('design', addresses.designUrl, formErrors.designUrl, checkEntries, t)
+      const appCheck = useEntryCheck('app', addresses.appUrl, formErrors.appUrl, checkEntries, t)
+      const entriesReady = designCheck.ok && appCheck.ok
 
       const comparing = runPhase === 'running'
       const analyzing = analysisProgress !== null
@@ -6421,10 +6433,10 @@ button.dsh-df-link {
       const appliedScopeMessage = exploreLimitSpec && !appliedScope
         ? t('configScopeInvalid')
         : ''
-      const goToStep = async (target) => {
+      const goToStep = (target) => {
         if (working || busy !== '' || step === target) return
         if (target > 1 && (fieldsDisabled || (target === 3 && !canCompare))) return
-        if (step === 1 && !(await validateEntryForm())) return
+        if (step === 1 && (!entriesReady || showValidationErrors(formErrors))) return
         setStep(target)
       }
 
@@ -6607,7 +6619,7 @@ button.dsh-df-link {
         : pathMismatch
           ? t('switchHint')
           : t('chosenNotLoaded')
-      const gateView = configActive && !isLoaded && loadNotice === null && busy !== 'loading'
+      const gateView = configActive && !isLoaded && busy !== 'loading'
         ? h('div', { className: 'dsh-df-gate-row' },
           h('p', { className: 'dsh-df-gate', id: 'dsh-df-entry-gate' }, gateText),
           h(Button, {
@@ -6632,9 +6644,9 @@ button.dsh-df-link {
         : envPhase === 'blocked' || envPhase === 'error'
           ? ' is-error'
           : ''
-      const envSummary = h('div', { className: `dsh-df-env-summary${envSummaryClass}` },
+      const envSummary = h('div', { className: 'dsh-df-env-summary' },
         h('span', {
-          className: 'dsh-df-env-summary-text',
+          className: `dsh-df-check-status${envSummaryClass}`,
           role: 'status',
           'aria-live': 'polite',
           title: envStatusDetail,
@@ -6655,9 +6667,9 @@ button.dsh-df-link {
           key: 'back', onClick: () => goToStep(step - 1), disabled: working || busy !== '',
         }, t('previousStep')) : null,
         step === 1 ? h(Button, {
-          key: 'next', primary: true, onClick: () => goToStep(2), disabled: fieldsDisabled,
+          key: 'next', primary: true, onClick: () => goToStep(2), disabled: !entriesReady,
           'aria-describedby': gateView ? 'dsh-df-entry-gate' : undefined,
-        }, t(busy === 'checking' ? 'checkingEntry' : 'nextStep')) : null,
+        }, t('nextStep')) : null,
         step === 2 && analyzing ? h(Button, { key: 'cancel', onClick: cancelAnalysis }, t('pagesCancel')) : null,
         step === 2 && !analyzing && needsAnalysis ? startButton(true) : null,
         step === 2 && !analyzing && !needsAnalysis ? h(Button, {
@@ -6829,7 +6841,7 @@ button.dsh-df-link {
                 const current = step === target
                 const done = step > target
                 const locked = working || (target === 3 && !canCompare)
-                  || (target > 1 && (busy !== '' || (configActive && !isLoaded)))
+                  || (target > 1 && (fieldsDisabled || (step === 1 && !entriesReady)))
                 return h('li', {
                   key: stepDef.key,
                   className: `dsh-df-step${current ? ' is-current' : ''}${done ? ' is-done' : ''}`,
@@ -6864,60 +6876,16 @@ button.dsh-df-link {
                 tabIndex: -1,
               }, t('projectTitle'))),
             h('p', { className: 'dsh-df-copy' }, t('entryIntro')),
-            h('div', { className: 'dsh-df-group' },
-              h('div', { className: 'dsh-df-entry-grid' },
-                h(EntryField, {
-                  id: 'dsh-df-design-url',
-                  label: t('designLabel'),
-                  role: t('designRole'),
-                  tone: 'design',
-                  icon: h(DesignSourceIcon),
-                  requiredLabel: t('requiredLabel'),
-                  help: t('designHelp'),
-                  example: 'file:///path/to/design.html',
-                  exampleLabel: t('exampleLabel'),
-                  tip: t('helpDesignUrl'),
-                  t,
-                }, h('input', {
-                  id: 'dsh-df-design-url',
-                  className: 'dsh-df-input',
-                  type: 'text',
-                  value: form.designUrl,
-                  placeholder: t('designPlaceholder'),
-                  disabled: fieldsDisabled,
-                  required: true,
-                  'aria-required': true,
-                  inputMode: 'url',
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  onChange: setField('designUrl'),
-                })),
-                h(EntryField, {
-                  id: 'dsh-df-app-url',
-                  label: t('appLabel'),
-                  role: t('appRole'),
-                  tone: 'app',
-                  icon: h(AppPageIcon),
-                  requiredLabel: t('requiredLabel'),
-                  help: t('appHelp'),
-                  example: 'http://localhost:5173/page',
-                  exampleLabel: t('exampleLabel'),
-                  tip: t('helpAppUrl'),
-                  t,
-                }, h('input', {
-                  id: 'dsh-df-app-url',
-                  className: 'dsh-df-input',
-                  type: 'text',
-                  value: form.appUrl,
-                  placeholder: t('appPlaceholder'),
-                  disabled: fieldsDisabled,
-                  required: true,
-                  'aria-required': true,
-                  inputMode: 'url',
-                  spellCheck: false,
-                  autoComplete: 'off',
-                  onChange: setField('appUrl'),
-                })))),
+            h('div', { className: 'dsh-df-entries' },
+              h(EntryField, {
+                side: 'design', value: form.designUrl, address: addresses.designUrl, check: designCheck, disabled: fieldsDisabled, t,
+                onChange: setField('designUrl'),
+                onEnter: () => document.getElementById(ENTRY_FIELD_IDS.appUrl)?.focus(),
+              }),
+              h(EntryField, {
+                side: 'app', value: form.appUrl, address: addresses.appUrl, check: appCheck, disabled: fieldsDisabled, t,
+                onChange: setField('appUrl'), onEnter: () => goToStep(2),
+              })),
             loadNoticeView !== null || gateView !== null
               ? h('div', { className: 'dsh-df-group' }, loadNoticeView, gateView)
               : null
