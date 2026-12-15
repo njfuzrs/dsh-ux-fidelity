@@ -71,6 +71,11 @@ test('paired exploration uses different real paths, avoids mutations, replays a 
   assert.equal(data.input.appActions.length, 2)
   await writeFile(appUrl, app.replace('个体分析', '其他页面'))
   await assert.rejects(service.compare(input), { code: 'analysis-state-changed' })
+  const debug = JSON.parse(await readFile(result.debugPath, 'utf8'))
+  assert.ok(debug.sides.design.edges.some((edge) => Number.isFinite(edge.timings['open-replay-verify'])))
+  assert.deepEqual(debug.comparisons.map((attempt) => attempt.status), ['done', 'error'])
+  assert.ok(Number.isFinite(debug.comparisons[0].timings['pixel-diff']))
+  assert.equal(debug.comparisons[1].failedStage, 'capture-app')
 })
 
 // Optional, explicitly requested integration inputs only. No project config,

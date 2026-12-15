@@ -131,9 +131,9 @@ function differentEntryStates(left, right) {
   return !samePageLabel(left, right) && Boolean(left.primary && right.primary && left.primary !== right.primary)
 }
 
-function candidateFor(design, app, designParent, appParent) {
-  if ((design.kind === 'overlay') !== (app.kind === 'overlay')) return null
-  if ((design.kind === 'empty') !== (app.kind === 'empty')) return null
+function candidateFor(design, app, designParent, appParent, reject = () => null) {
+  if ((design.kind === 'overlay') !== (app.kind === 'overlay')) return reject('overlay-kind-mismatch')
+  if ((design.kind === 'empty') !== (app.kind === 'empty')) return reject('empty-kind-mismatch')
 
   const overlayMatch = overlap(design.overlayLabels, app.overlayLabels)
   const overlayConflict = design.overlayLabels.length > 0 && app.overlayLabels.length > 0 && !overlayMatch
@@ -150,12 +150,12 @@ function candidateFor(design, app, designParent, appParent) {
   const fallbackMatch = !design.primary && !app.primary && same(design.fallbackName, app.fallbackName)
 
   // Two dialogs on the same page need independent evidence from their labels or entry actions.
-  if (overlayConflict && !titleNear && !terminalMatch) return null
+  if (overlayConflict && !titleNear && !terminalMatch) return reject('overlay-label-conflict')
   const weakDialog = design.kind === 'overlay' && !overlayMatch && !terminalMatch
   const primaryScore = Math.max(overlayMatch ? 9 : 0, activeMatch ? 7 : 0,
     titleMatch ? 8 : 0, crossMatch ? 7 : 0, titleNear || fallbackMatch ? 3 : 0)
   const actionScore = terminalMatch ? 4 : actionMatchesPage ? 3 : 0
-  if (primaryScore === 0 && actionScore === 0) return null
+  if (primaryScore === 0 && actionScore === 0) return reject('no-label-or-action-evidence')
 
   let score = primaryScore + actionScore
   if (activeMatch && titleMatch && design.primary !== design.active) score += 2
@@ -181,9 +181,14 @@ function candidateFor(design, app, designParent, appParent) {
   if (subviewConflict) score -= 2
   return score >= MIN_CANDIDATE_SCORE ? {
     design, app, score, dataDifferent,
+    evidence: {
+      overlayMatch, activeMatch, titleMatch, crossMatch, titleNear,
+      terminalMatch, actionMatchesPage, parentMatch, fallbackMatch,
+      sample, activeConflict, overlayConflict, subviewConflict, uncoveredEntry,
+    },
     confident: primaryScore >= MIN_READY_SCORE && score >= MIN_READY_SCORE
       && !activeConflict && !overlayConflict && !weakDialog && !subviewConflict && design.kind === app.kind,
-  } : null
+  } : reject('below-score-threshold')
 }
 
 function clearWinner(ranked) {
@@ -285,4 +290,51 @@ export function pairExploredStates(designSide, appSide) {
     })
   }
   return pairs
+}
+
+/** Return bounded, explainable candidate evidence for a local debug artifact. */
+export function explainPairCandidates(designSide, appSide) {
+  const design = readSide(designSide)
+  const app = readSide(appSide)
+  const candidates = []
+  const rejections = new Map()
+  const reuseEntry = Boolean(design.entry && app.entry && differentEntryStates(design.entry, app.entry))
+  const designStates = design.states.filter((state) => state !== design.entry || reuseEntry)
+  const appStates = app.states.filter((state) => state !== app.entry || reuseEntry)
+  for (const left of designStates) {
+    const reasons = {}
+    for (const right of appStates) {
+      if (left === design.entry && right === app.entry) continue
+      const scored = candidateFor(left, right, design.byId.get(left.parentId), app.byId.get(right.parentId), (reason) => {
+        reasons[reason] = (reasons[reason] ?? 0) + 1
+        return null
+      })
+      if (!scored) continue
+      candidates.push({
+        designId: left.id,
+        appId: right.id,
+        designName: left.name,
+        appName: right.name,
+        score: scored.score,
+        confident: scored.confident,
+        dataDifferent: scored.dataDifferent,
+        designUsable: left.usable,
+        appUsable: right.usable,
+        evidence: scored.evidence,
+      })
+    }
+    rejections.set(left.id, reasons)
+  }
+  candidates.sort((left, right) => right.score - left.score
+    || byOrder(design.byId.get(left.designId), design.byId.get(right.designId))
+    || byOrder(app.byId.get(left.appId), app.byId.get(right.appId)))
+  return {
+    thresholds: { minCandidateScore: MIN_CANDIDATE_SCORE, minReadyScore: MIN_READY_SCORE, confidenceMargin: CONFIDENCE_MARGIN },
+    candidates,
+    rejectionsByDesignId: Object.fromEntries(rejections),
+    designStatesWithoutCandidates: designStates.filter((state) => !candidates.some((item) => item.designId === state.id))
+      .map((state) => ({ id: state.id, name: state.name, depth: state.depth, kind: state.kind })),
+    appStatesWithoutCandidates: appStates.filter((state) => !candidates.some((item) => item.appId === state.id))
+      .map((state) => ({ id: state.id, name: state.name, depth: state.depth, kind: state.kind })),
+  }
 }

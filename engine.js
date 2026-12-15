@@ -81,6 +81,16 @@ export async function comparePages(raw) {
   ensureActive(signal)
 
   let browser
+  const timings = {}
+  const startedAt = Date.now()
+  let stage = 'browser-launch'
+  let stageStartedAt = startedAt
+  const advance = (next) => {
+    const now = Date.now()
+    timings[stage] = now - stageStartedAt
+    stage = next
+    stageStartedAt = now
+  }
   let removeAbortListener = () => {}
   try {
     try {
@@ -107,10 +117,13 @@ export async function comparePages(raw) {
       colorScheme,
     }
 
+    advance('capture-design')
     const designCapture = await captureTarget(browser, design, contextOptions, signal)
+    advance('capture-app')
     const appCapture = await captureTarget(browser, app, contextOptions, signal)
     ensureActive(signal)
 
+    advance('pixel-diff')
     const diffContext = await browser.newContext({ viewport: { width: 800, height: 600 } })
     const diffPage = await diffContext.newPage()
     const diff = await raceAbort(diffPage.evaluate(analyzeImages, {
@@ -132,6 +145,7 @@ export async function comparePages(raw) {
       },
     }))
 
+    advance('dom-evidence')
     const [designCandidates, appCandidates, designText, appText] = await Promise.all([
       collectCandidates(designCapture, regionRequests(designCapture.info.captureOrigin), signal),
       collectCandidates(appCapture, regionRequests(appCapture.info.captureOrigin), signal),
@@ -198,6 +212,7 @@ export async function comparePages(raw) {
       ? 0
       : Number(((changedPixels / totalPixels) * 100).toFixed(3))
 
+    advance('write-report')
     const result = {
       version: 1,
       generatedAt: new Date().toISOString(),
@@ -239,20 +254,27 @@ export async function comparePages(raw) {
     await writeFile(join(runDir, 'design.png'), designCapture.screenshot)
     await writeFile(join(runDir, 'app.png'), appCapture.screenshot)
     await writeFile(join(runDir, 'diff.png'), decodeDataUrl(diff.diffDataUrl))
-    await writeFile(join(runDir, 'result.json'), JSON.stringify(result, null, 2))
-
     const summary = buildSummary(result)
     const reportPath = join(runDir, 'report.html')
     const resultPath = join(runDir, 'result.json')
     await writeFile(reportPath, renderReport({ ...result, summary }))
+    advance('finish')
+    const diagnostics = { elapsedMs: Date.now() - startedAt, timings }
+    await writeFile(resultPath, JSON.stringify({ ...result, diagnostics }, null, 2))
 
     return {
       ...result,
       summary,
+      diagnostics,
       reportPath,
       reportUrl: pathToFileURL(reportPath).href,
       resultPath,
     }
+  } catch (error) {
+    const failedStage = stage
+    advance('finish')
+    raw.onDiagnostics?.({ failedStage, elapsedMs: Date.now() - startedAt, timings })
+    throw error
   } finally {
     removeAbortListener()
     await browser?.close().catch(() => {})

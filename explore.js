@@ -112,9 +112,12 @@ export async function exploreDesign(raw) {
   const issues = {
     consoleErrorCount: 0,
     pageErrorCount: 0,
+    httpErrorCount: 0,
+    requestFailureCount: 0,
     dialogCount: 0,
     popupCount: 0,
     crashCount: 0,
+    samples: [],
   }
   const truncated = {
     maxDepth: options.maxDepth,
@@ -183,9 +186,22 @@ export async function exploreDesign(raw) {
       page.on('console', (message) => {
         if (message.type() !== 'error') return
         issues.consoleErrorCount += 1
+        recordIssue('console', message.text())
       })
-      page.on('pageerror', () => {
+      page.on('pageerror', (error) => {
         issues.pageErrorCount += 1
+        recordIssue('pageerror', messageOf(error))
+      })
+      page.on('response', (response) => {
+        if (response.status() < 400) return
+        issues.httpErrorCount += 1
+        recordIssue('http', `${response.status()} ${response.request().method()} ${response.url()}`)
+      })
+      page.on('requestfailed', (request) => {
+        const code = request.failure()?.errorText || ''
+        if (code === 'net::ERR_ABORTED') return
+        issues.requestFailureCount += 1
+        recordIssue('request', `${code} ${request.method()} ${request.url()}`)
       })
       page.on('dialog', (dialog) => {
         issues.dialogCount += 1
@@ -199,6 +215,19 @@ export async function exploreDesign(raw) {
         issues.popupCount += 1
         void other.close().catch(() => {})
       })
+    }
+
+    function recordIssue(type, message) {
+      const value = clip(String(message || '').replace(/https?:\/\/[^\s"'<>]+/giu, (url) => {
+        try {
+          const target = new URL(url)
+          return `${target.origin}${target.pathname}`
+        } catch { return '[URL]' }
+      }).replace(/\s+/gu, ' ').trim(), 400)
+      if (!value) return
+      const existing = issues.samples.find((item) => item.type === type && item.message === value)
+      if (existing) existing.count += 1
+      else if (issues.samples.length < 40) issues.samples.push({ type, message: value, count: 1 })
     }
 
     async function openPage() {
@@ -250,6 +279,10 @@ export async function exploreDesign(raw) {
       return {
         actions: Array.isArray(info.actions) ? info.actions : [],
         totalActions: Number.isInteger(info.totalActions) ? info.totalActions : 0,
+        ...(paired ? { actionScan: {
+          blocked: info.blocked, scannedElements: info.scannedElements, deferredRepeatedActions: info.deferredRepeatedActions,
+          cutoff: info.cutoff,
+        } } : {}),
       }
     }
 
@@ -270,6 +303,7 @@ export async function exploreDesign(raw) {
         ...(paired ? { semantic: capture.semantic, verificationKey: viewKey(capture, true) } : {}),
         actions: actionsInfo?.actions ?? [],
         actionTotal: actionsInfo?.totalActions ?? 0,
+        actionScan: actionsInfo?.actionScan,
         pathVerified: depth === 0,
         screenshot: screenshotFile,
         screenshotPath: screenshotFile ? join(runDir, screenshotFile) : null,
@@ -315,6 +349,7 @@ export async function exploreDesign(raw) {
           const info = await readActions(page)
           state.actions = info.actions
           state.actionTotal = info.totalActions
+          state.actionScan = info.actionScan
         } catch (error) {
           if (signal?.aborted) throw createAbortError()
           if (timedOut) throw error
@@ -360,6 +395,20 @@ export async function exploreDesign(raw) {
       if (budgetStopped || timedOut) return
       if (signal?.aborted) throw createAbortError()
       probeCount += 1
+      const probeStartedAt = Date.now()
+      let stage = 'open-replay-verify'
+      let phaseStartedAt = probeStartedAt
+      const timings = {}
+      const advance = (next) => {
+        const now = Date.now()
+        timings[stage] = now - phaseStartedAt
+        phaseStartedAt = now
+        stage = next
+      }
+      const edge = (effect, extra = {}) => {
+        advance('finish')
+        addEdge(node.id, action, effect, { ...extra, elapsedMs: Date.now() - probeStartedAt, timings })
+      }
       let opened = null
 
       try {
@@ -376,7 +425,7 @@ export async function exploreDesign(raw) {
               if (screenKeyOf(before) !== node.screenKey) throw new Error('状态已变化')
             }
             break
-          } catch {
+        } catch (error) {
             ensureActive(signal)
             if (timedOut) return
             if (paired && attempt === 0) {
@@ -390,6 +439,7 @@ export async function exploreDesign(raw) {
             node.replayable = paired && node.verifiedByReplay === true
             node.pathVerified = node.replayable
             node.stopProbing = true
+            edge('replay-failed', { error: describeError(error) })
             addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
             return
           }
@@ -397,6 +447,7 @@ export async function exploreDesign(raw) {
         node.pathVerified = true
         node.verifiedByReplay = true
 
+        advance('click-settle')
         const popupCountBefore = issues.popupCount
         try {
           if (paired) await clickView(opened.page, action, CLICK_TIMEOUT_MS)
@@ -408,16 +459,17 @@ export async function exploreDesign(raw) {
           if (signal?.aborted) throw createAbortError()
           if (timedOut) return
           clickFailureCount += 1
-          addEdge(node.id, action, 'failed', { error: describeError(error) })
+          edge('failed', { error: describeError(error), failedStage: stage })
           return
         }
 
         if (isExternalDestination(designUrl, opened.page.url())) {
           externalNavigationCount += 1
-          addEdge(node.id, action, 'external', { popup: issues.popupCount > popupCountBefore })
+          edge('external', { popup: issues.popupCount > popupCountBefore })
           return
         }
 
+        advance('capture-state')
         let after
         try {
           after = await capturePage(opened.page)
@@ -425,7 +477,7 @@ export async function exploreDesign(raw) {
           if (signal?.aborted) throw createAbortError()
           if (timedOut) return
           clickFailureCount += 1
-          addEdge(node.id, action, 'failed', { error: describeError(error) })
+          edge('failed', { error: describeError(error), failedStage: stage })
           return
         }
 
@@ -436,20 +488,20 @@ export async function exploreDesign(raw) {
         if (afterScreenKey === node.screenKey) {
           const dataChanged = afterDetailKey !== beforeDetailKey
           const effect = dataChanged ? 'data' : 'noop'
-          addEdge(node.id, action, effect, { dataChanged, popup })
+          edge(effect, { dataChanged, popup })
           return
         }
 
         const existing = stateByKey.get(afterScreenKey)
         if (existing) {
-          addEdge(node.id, action, 'revisit', { to: existing.id, popup })
+          edge('revisit', { to: existing.id, popup })
           return
         }
 
         if (states.length >= options.maxStates) {
           truncated.reachedMaxStates = true
           budgetStopped = true
-          addEdge(node.id, action, 'budget', { popup })
+          edge('budget', { popup })
           return
         }
 
@@ -471,8 +523,7 @@ export async function exploreDesign(raw) {
             : 'state'
         states.push(child)
         stateByKey.set(child.screenKey, child)
-        addEdge(node.id, action, effect, { to: child.id, popup })
-
+        advance('screenshot-scan')
         try {
           await finishStateArtifacts(child, opened.page)
           raw.onState?.(states.length)
@@ -480,8 +531,11 @@ export async function exploreDesign(raw) {
           if (signal?.aborted) throw createAbortError()
           if (timedOut) return
           addWarning(`state-${child.id}-artifacts`, `状态 ${child.id} 的截图或动作采集失败：${describeError(error)}`)
+        } finally {
+          edge(effect, { to: child.id, popup })
         }
       } finally {
+        if (timedOut && stage !== 'finish') edge('time-limit', { stoppedAt: stage })
         if (opened) await opened.context.close().catch(() => {})
       }
     }
@@ -491,6 +545,7 @@ export async function exploreDesign(raw) {
       if (budgetStopped) break
       const node = states[index]
       if (node.depth >= options.maxDepth) continue
+      if (paired) break
       if (states.length >= options.maxStates) {
         truncated.reachedMaxStates = true
         budgetStopped = true
@@ -517,6 +572,35 @@ export async function exploreDesign(raw) {
         if (timedOut) budgetStopped = true
       }
       expandedStateIds.add(node.id)
+    }
+
+    // Sample one action per view before spending the rest of the budget on
+    // siblings in the same layer. Preserve breadth-first discovery and replay.
+    if (paired) {
+      for (let depth = 0; depth < options.maxDepth && !budgetStopped && !timedOut; depth++) {
+        const layer = states.filter((state) => state.depth === depth)
+        for (let actionIndex = 0; actionIndex < options.maxActionsPerState; actionIndex++) {
+          let found = false
+          for (const node of layer) {
+            ensureActive(signal)
+            if (timedOut || budgetStopped) break
+            const action = node.actions[actionIndex]
+            if (!action || node.stopProbing) {
+              if (!node.stopProbing) expandedStateIds.add(node.id)
+              continue
+            }
+            found = true
+            if (states.length >= options.maxStates) {
+              truncated.reachedMaxStates = true
+              budgetStopped = true
+              break
+            }
+            await probeAction(node, action)
+            if (!timedOut && !node.stopProbing && actionIndex + 1 === node.actions.length) expandedStateIds.add(node.id)
+          }
+          if (!found || timedOut || budgetStopped) break
+        }
+      }
     }
 
     if (options.maxDepth > 0 && states.some((state) => state.depth >= options.maxDepth)) {
@@ -593,6 +677,16 @@ export async function exploreDesign(raw) {
       states: publicStates,
       edges,
       stats,
+      issues: {
+        consoleErrorCount: issues.consoleErrorCount,
+        pageErrorCount: issues.pageErrorCount,
+        httpErrorCount: issues.httpErrorCount,
+        requestFailureCount: issues.requestFailureCount,
+        dialogCount: issues.dialogCount,
+        popupCount: issues.popupCount,
+        crashCount: issues.crashCount,
+        samples: issues.samples,
+      },
       truncated,
       warnings,
       outputDir: runDir,
@@ -675,6 +769,7 @@ function publicStateOf(state) {
     pathVerified: state.pathVerified === true,
     actionCount: Array.isArray(state.actions) ? state.actions.length : 0,
     actionTotal: Number.isInteger(state.actionTotal) ? state.actionTotal : 0,
+    ...(state.actionScan ? { actionScan: state.actionScan } : {}),
   }
 }
 

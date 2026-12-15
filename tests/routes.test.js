@@ -11,6 +11,7 @@ const CONFIG_URL = `${ROUTE_PREFIX}/config`
 const ENTRY_CHECK_URL = `${ROUTE_PREFIX}/entry-check`
 const CHECK_URL = `${ROUTE_PREFIX}/check`
 const EXPLORE_URL = `${ROUTE_PREFIX}/explore`
+const MODELS_URL = `${ROUTE_PREFIX}/models`
 const OWNER = { principal: { kind: 'owner' } }
 
 function registerRoutes(options = {}) {
@@ -489,7 +490,7 @@ test('paired routes stream both sides, expose only previews and compare exactly 
     assert.equal(events[0].app, 'running')
     assert.equal(events.at(-2).phase, 'pair')
     assert.equal(events.at(-1).type, 'result')
-    const { analysisId, pairs, sides } = events.at(-1).result
+    const { analysisId, pairs, sides, debugUrl } = events.at(-1).result
     assert.equal(pairs.length, 3)
     assert.doesNotMatch(response.text, /#private-|pathActions|screenshotPath/)
     assert.deepEqual(calls.map((call) => call.designUrl), [options.designUrl, options.appUrl])
@@ -514,6 +515,18 @@ test('paired routes stream both sides, expose only previews and compare exactly 
     assert.equal(comparisons[1].width, options.width)
     assert.equal(comparisons[1].designActions[0].selector, '#private-design-S2')
     assert.equal(comparisons[1].appActions[0].selector, '#private-app-S1')
+    assert.match(debugUrl, new RegExp(`/debug-file/${analysisId}/debug\\.json$`))
+    const debug = await request(route, { url: debugUrl })
+    assert.equal(debug.status, 200)
+    assert.match(debug.headers['content-disposition'], /^attachment/)
+    assert.equal(debug.json.analysisId, analysisId)
+    assert.equal(debug.json.sides.design.states[1].pathActions[0].selector, '#private-design-S1')
+    assert.ok(debug.json.pairing.diagnostics.candidates.some((pair) => pair.score > 0))
+    assert.deepEqual(debug.json.comparisons.map(({ status, code }) => [status, code]), [
+      ['error', 'analysis-state-changed'], ['done', undefined],
+    ])
+    assert.equal((await request(route, { url: debugUrl, peer: { principal: { kind: 'guest' } } })).status, 403)
+    assert.equal((await request(route, { url: debugUrl.replace(analysisId, 'a'.repeat(36)) })).status, 404)
   })
 })
 
@@ -549,6 +562,18 @@ test('GET explore returns owner-only budget metadata without running the browser
   const wrongMethod = await request(route, { method: 'PUT', url: EXPLORE_URL })
   assert.equal(wrongMethod.status, 405)
   assert.equal(wrongMethod.headers.allow, 'GET, POST')
+})
+
+test('the model catalog route is read-only and owner-only', async () => {
+  const catalog = { models: [{ provider: 'a', providerName: 'A', model: 'm', name: 'M', isDefault: true }], failedProviders: 0 }
+  const [route] = registerRoutes({ listModels: async () => catalog })
+  assert.deepEqual((await request(route, { url: MODELS_URL })).json, catalog)
+  assert.equal((await request(route, { url: MODELS_URL, peer: { principal: { kind: 'guest' } } })).status, 403)
+  assert.equal((await request(route, { url: MODELS_URL, method: 'POST' })).status, 405)
+  const [unavailable] = registerRoutes({ listModels: async () => { throw new Error('provider private error') } })
+  const failed = await request(unavailable, { url: MODELS_URL })
+  assert.equal(failed.status, 503)
+  assert.doesNotMatch(failed.text, /provider private error/)
 })
 
 test('POST explore resolves run > project > built-in, validates before launch and never saves overrides', async () => {

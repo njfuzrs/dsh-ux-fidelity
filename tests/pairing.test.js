@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { pairExploredStates } from '../pairing.js'
+import { explainPairCandidates, pairExploredStates } from '../pairing.js'
+import { assistPairing, createModelPairer, listPairModels } from '../model-pairing.js'
 
 function state(id, name, options = {}) {
   const entry = id === 'S0'
@@ -135,6 +136,8 @@ test('does not offer an individual analysis empty state as a profile candidate',
   assert.deepEqual(byPairId(pairs, 'design:S1').candidateAppIds, [])
   assert.equal(byPairId(pairs, 'design:S1').reason, 'not-discovered')
   assert.equal(byPairId(pairs, 'app:S1').name, '个体分析 · 空态')
+  assert.deepEqual(explainPairCandidates(side([entry, profile]), side([entry, empty])).rejectionsByDesignId,
+    { S1: { 'empty-kind-mismatch': 1 } })
 })
 
 test('leaves equally plausible candidates for review in a stable order', () => {
@@ -148,6 +151,69 @@ test('leaves equally plausible candidates for review in a stable order', () => {
   assert.deepEqual(pairs, pairExploredStates(side([...design].reverse()), side([...app].reverse())))
   assert.equal(byPairId(pairs, 'app:S4').status, 'unmatched')
   assert.equal(byPairId(pairs, 'app:S10').status, 'unmatched')
+})
+
+test('model suggestions rank only eligible previews and keep manual review', async () => {
+  const design = side([state('S0', '首页'), state('S3', '工作记录', {
+    pathSummary: ['查看工作记录 测试姓名 13812345678'], semantic: { entityKey: 'private-id' },
+  })])
+  const app = side([state('S0', '首页'), state('S4', '工作记录'), state('S10', '工作记录')])
+  const pairs = pairExploredStates(design, app)
+  const diagnostics = explainPairCandidates(design, app)
+  const llm = { async *stream(request) {
+    assert.equal(request.provider, 'test-provider')
+    const { text } = request.messages[0].content[0]
+    assert.doesNotMatch(text, /测试姓名|13812345678|private-id/)
+    assert.match(text, /work-record/)
+    yield { type: 'text-delta', text: '{"suggestions":[{"row":1,"candidate":0},{"row":0,"candidate":1}]}' }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  } }
+  const rank = createModelPairer({ get: (name) => name === 'llm' ? llm
+    : { currentSelection: () => ({ provider: 'test-provider', model: 'test-model' }) } })
+  const result = await assistPairing({ enabled: true, rank, pairs, diagnostics, design, app })
+  assert.equal(result.status, 'done')
+  const pair = byPairId(pairs, 'design:S3')
+  assert.equal(pair.status, 'review')
+  assert.equal(pair.appId, null)
+  assert.deepEqual(pair.candidateAppIds, ['S10', 'S4'])
+  assert.equal(pair.modelSuggestedAppId, 'S10')
+})
+
+test('model picker exposes catalog metadata and dispatches the selected provider and model', async () => {
+  const calls = []
+  const defaults = { provider: 'first', model: 'shared' }
+  const services = {
+    agentDefaultModel: { currentSelection: () => defaults },
+    modelController: { catalog: async () => ({
+      default: defaults,
+      groups: [
+        { id: 'first', name: 'First', models: [{ id: 'shared', name: 'Shared model' }] },
+        { id: 'second', name: 'Second', models: [{ id: 'shared', name: 'Shared model' }] },
+      ],
+      failures: [{ id: 'failed', message: 'do not expose this provider error' }],
+    }) },
+    llm: { async *stream({ provider, model }) {
+      calls.push({ provider, model })
+      yield { type: 'text-delta', text: '{"suggestions":[]}' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    } },
+  }
+  const ctx = { get: (name) => services[name] }
+  const catalog = await listPairModels(ctx)
+  assert.equal(catalog.failedProviders, 1)
+  assert.deepEqual(catalog.defaultModel, defaults)
+  assert.deepEqual(catalog.models.map(({ provider, model, isDefault }) => [provider, model, isDefault]), [
+    ['first', 'shared', true], ['second', 'shared', false],
+  ])
+  assert.doesNotMatch(JSON.stringify(catalog), /do not expose/)
+
+  const rank = createModelPairer(ctx)
+  const { signal } = new AbortController()
+  const override = { provider: 'second', model: 'shared' }
+  await rank([], signal, override)
+  assert.equal(await rank([], signal, { provider: 'second', model: 'deleted' }), null)
+  await rank([], signal)
+  assert.deepEqual(calls, [override, defaults])
 })
 
 test('does not assign the same implementation screen to competing design states', () => {

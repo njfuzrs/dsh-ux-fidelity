@@ -1026,7 +1026,26 @@ export function collectExplorationActions(params = {}) {
     unique.set(candidate.selector, candidate)
   }
   const sorted = Array.from(unique.values()).sort((a, b) => b.score - a.score || a.order - b.order)
-  const selected = sorted.slice(0, maxActions)
+  const first = []
+  const repeats = []
+  const seenGroups = new Map()
+  for (const candidate of sorted) {
+    const row = params.navigationOnly && candidate.element.closest('tr,[role="row"],[data-stu],[data-student]')
+    const parent = row && row.parentElement
+    if (!parent || !parent.children || parent.children.length < 3) {
+      first.push(candidate)
+      continue
+    }
+    const groups = seenGroups.get(parent) ?? new Set()
+    seenGroups.set(parent, groups)
+    const group = [row.tagName, candidate.tag, candidate.role, row === candidate.element ? '' : candidate.name].join(':')
+    const target = groups.has(group) ? repeats : first
+    target.push(candidate)
+    groups.add(group)
+  }
+  const ranked = [...first, ...repeats]
+  const selected = params.onlySelector === undefined ? ranked.slice(0, maxActions)
+    : ranked.filter((candidate) => candidate.selector === params.onlySelector)
   return {
     actions: selected.map((candidate) => ({
       selector: candidate.selector,
@@ -1034,8 +1053,12 @@ export function collectExplorationActions(params = {}) {
       role: candidate.role,
       tag: candidate.tag,
       name: candidate.name,
+      score: candidate.score,
     })),
     totalActions: sorted.length,
+    deferredRepeatedActions: repeats.length,
+    cutoff: params.navigationOnly && params.onlySelector === undefined
+      ? ranked.slice(maxActions, maxActions + 12).map(({ label, role, score }) => ({ label, role, score })) : [],
     blocked,
     skippedExternal,
     scannedElements,

@@ -61,7 +61,7 @@ export function stateChanged() {
 // must not click a different button after the underlying data changes.
 export async function clickView(page, click, timeout) {
   const candidates = () => page.evaluate(collectExplorationActions, {
-    navigationOnly: true, maxActions: 60, maxElements: MAX_SCAN_ELEMENTS,
+    navigationOnly: true, onlySelector: click.selector, maxElements: MAX_SCAN_ELEMENTS,
   })
   const find = ({ actions }) => actions.find((candidate) => candidate.selector === click.selector && candidate.label === click.label)
   let action = find(await candidates())

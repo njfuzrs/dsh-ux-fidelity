@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
     const ENVIRONMENT_ROUTE = '/dsh-ux-fidelity/api/environment'
     const ENTRY_CHECK_ROUTE = '/dsh-ux-fidelity/api/entry-check'
     const ANALYZE_ROUTE = '/dsh-ux-fidelity/api/analyze'
+    const MODELS_ROUTE = '/dsh-ux-fidelity/api/models'
     const COMPARE_ROUTE = '/dsh-ux-fidelity/api/compare-pair'
     const EXPLORE_ROUTE = '/dsh-ux-fidelity/api/explore'
     const EXPLORE_LIMIT_FIELDS = ['maxDepth', 'maxActionsPerState', 'maxStates', 'maxDurationMs']
@@ -201,6 +202,31 @@ window.__ModuleLoader__.load({
       pagesPartialHint: '部分页面可能未被发现。可以先对比已有配对，或调整范围后重新分析。',
       pagesNone: '没有找到页面。请检查入口或查看分析详情后重试。',
       pagesDetails: '分析详情',
+      pagesDebugDownload: '下载调试 JSON',
+      pagesDebugHelp: '包含探索、配对和最近 100 次对比。可能包含页面文字和本机路径，分享前请脱敏。',
+      pagesDebugExpired: '本次诊断已从页面缓存移除。可查看本地报告目录，或重新分析后下载。',
+      pagesDebugFailed: '下载调试数据失败，请重试。',
+      pagesModelAssist: '用 DSH 模型辅助配对（仅本次）',
+      pagesModelLabel: '本次配对模型',
+      pagesModelDefault: 'DSH 默认',
+      pagesModelChoose: '选择服务商和模型',
+      pagesModelLoading: '正在读取 DSH 模型列表…',
+      pagesModelListError: '无法读取 DSH 模型列表。',
+      pagesModelListPartial: '部分服务商的模型暂未加载。',
+      pagesModelListEmpty: 'DSH 暂无可选模型。',
+      pagesModelDefaultMissing: 'DSH 默认模型 {provider} / {model} 当前不在可选列表中。',
+      pagesModelRetry: '重新读取模型',
+      pagesModelHelp: '发送界面和操作类别、路径深度、弹窗标记及规则评分和证据。请使用脱敏测试数据，配对仍需确认。',
+      pagesModelSuggested: '模型建议',
+      pagesModelDone: '已运行模型辅助配对',
+      pagesModelSkipped: '本次没有需要模型排序的候选',
+      pagesModelFallback: '模型辅助未完成，已保留规则结果',
+      pagesModelTimeout: '模型辅助超时，已保留规则结果',
+      pagesModelUnavailable: '本次配对模型不可用，已保留规则结果',
+      pagesModelAbstained: '模型没有给出有效建议，已保留规则排序',
+      pagesCoverageLimited: '对侧探索未完成',
+      pagesNoRuleCandidate: '没有通过规则筛选的候选',
+      pagesProbeStats: '尝试 {count} 次 · {seconds} 秒',
       pagesExpired: '本次分析已过期，请重新分析并勾选需要对比的页面。',
       pagesNext: '下一步 · 已选 {count} 对',
       pagesHint: '勾选需要对比的页面。点击任一截图，可放大查看两侧画面。',
@@ -427,6 +453,31 @@ window.__ModuleLoader__.load({
       pagesPartialHint: 'Some views may be missing. Compare available pairs or adjust the scope and analyze again.',
       pagesNone: 'No views found. Check the entries or analysis details and try again.',
       pagesDetails: 'Analysis details',
+      pagesDebugDownload: 'Download debug JSON',
+      pagesDebugHelp: 'Includes exploration, pairing and the latest 100 comparisons. Review page text and local paths before sharing.',
+      pagesDebugExpired: 'This analysis is no longer cached. Open the local report folder or run a new analysis to download the data.',
+      pagesDebugFailed: 'Could not download debug data. Please try again.',
+      pagesModelAssist: 'Use a DSH model to suggest pairs (this run only)',
+      pagesModelLabel: 'Pairing model for this run',
+      pagesModelDefault: 'DSH default',
+      pagesModelChoose: 'Select a provider and model',
+      pagesModelLoading: 'Loading DSH models…',
+      pagesModelListError: 'Could not load DSH models.',
+      pagesModelListPartial: 'Some providers’ models could not be loaded.',
+      pagesModelListEmpty: 'No DSH models are available.',
+      pagesModelDefaultMissing: 'The DSH default {provider} / {model} is currently unavailable in this list.',
+      pagesModelRetry: 'Reload models',
+      pagesModelHelp: 'Sends screen and action categories, path depth, dialog flags, and rule scores and evidence. Use sanitized test data and confirm suggested pairs.',
+      pagesModelSuggested: 'Model suggestion',
+      pagesModelDone: 'Model-assisted pairing completed',
+      pagesModelSkipped: 'No candidates needed model ranking',
+      pagesModelFallback: 'Model assistance did not complete. Rule-based results are available.',
+      pagesModelTimeout: 'Model assistance timed out. Rule-based results are available.',
+      pagesModelUnavailable: 'The pairing model is unavailable. Rule-based results are available.',
+      pagesModelAbstained: 'The model returned no valid suggestions. Rule-based ordering is shown.',
+      pagesCoverageLimited: 'Exploration is incomplete on this side',
+      pagesNoRuleCandidate: 'No candidates passed the matching rules',
+      pagesProbeStats: '{count} attempts · {seconds} s',
       pagesExpired: 'This analysis has expired. Analyze again and select the pairs you want to compare.',
       pagesNext: 'Next · {count} selected',
       pagesHint: 'Select the pairs to compare. Click either screenshot to enlarge both.',
@@ -2338,11 +2389,56 @@ button.dsh-df-link {
       const [mode, setMode] = React.useState(previous?.mode || 'common')
       const [draft, setDraft] = React.useState(() => readExploreLimitDraft(spec, previous?.limits || defaults).inputs)
       const [saveDefaults, setSaveDefaults] = React.useState(false)
+      const [modelAssist, setModelAssist] = React.useState(false)
+      const [modelCatalog, setModelCatalog] = React.useState(null)
+      const [modelKey, setModelKey] = React.useState('')
+      const [modelCatalogError, setModelCatalogError] = React.useState(false)
+      const [modelReload, setModelReload] = React.useState(0)
       const [error, setError] = React.useState('')
       const [saving, setSaving] = React.useState(false)
       const budget = readExploreLimitDraft(spec, defaults, mode === 'custom' ? draft : mode === 'entry' ? { maxDepth: '0' } : {})
+      const useModel = modelAssist && budget.values.maxDepth > 0
+      const keyOf = ({ provider, model }) => JSON.stringify([provider, model])
+      const modelGroups = new Map()
+      for (const model of modelCatalog?.models ?? []) {
+        if (!modelGroups.has(model.provider)) modelGroups.set(model.provider, [])
+        modelGroups.get(model.provider).push(model)
+      }
+      const selectedModel = modelCatalog?.models.find((model) => keyOf(model) === modelKey)
+      const defaultMissing = modelCatalog?.defaultModel && !modelCatalog.models.some((model) => model.isDefault)
+      React.useEffect(() => {
+        if (!modelAssist) return
+        const controller = new AbortController()
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)])
+        fetch(MODELS_ROUTE, { credentials: 'same-origin', signal }).then(async (response) => {
+          if (!response.ok) throw new Error('model catalog unavailable')
+          const catalog = await response.json()
+          if (!Array.isArray(catalog.models)) throw new Error('invalid model catalog')
+          if (controller.signal.aborted) return
+          setModelCatalog(catalog)
+          setModelKey((key) => {
+            if (catalog.models.some((model) => keyOf(model) === key)) return key
+            const fallback = catalog.models.find((model) => model.isDefault)
+            return fallback ? keyOf(fallback) : ''
+          })
+        }).catch(() => {
+          if (!controller.signal.aborted) setModelCatalogError(true)
+        })
+        return () => controller.abort()
+      }, [modelAssist, modelReload])
+      const changeModelAssist = (event) => {
+        setModelAssist(event.target.checked)
+        setModelCatalog(null)
+        setModelCatalogError(false)
+      }
+      const reloadModels = () => {
+        if (!modelCatalog && !modelCatalogError) return
+        setModelCatalog(null)
+        setModelCatalogError(false)
+        setModelReload((value) => value + 1)
+      }
       const submit = async () => {
-        if (saving) return
+        if (saving || (useModel && !selectedModel)) return
         if (Object.keys(captureErrors).length) {
           focusFirstError(captureErrors, ENTRY_FIELD_IDS)
           return
@@ -2353,7 +2449,8 @@ button.dsh-df-link {
         }
         setSaving(true)
         try {
-          await onStart(capture, mode, budget.values, saveDefaults)
+          const pairingModel = useModel ? { provider: selectedModel.provider, model: selectedModel.model } : undefined
+          await onStart(capture, mode, budget.values, saveDefaults, pairingModel)
         } catch (failure) {
           setError(messageOf(failure))
           setSaving(false)
@@ -2363,7 +2460,7 @@ button.dsh-df-link {
         title: t('pagesSetupTitle'), onClose: () => { if (!saving) onClose() }, onSubmit: submit,
         actions: h(React.Fragment, null,
           h(Button, { onClick: onClose, disabled: saving }, t('exploreCancel')),
-          h(Button, { type: 'submit', primary: true, disabled: saving }, saving ? t('saving') : t('pagesStart'))),
+          h(Button, { type: 'submit', primary: true, disabled: saving || (useModel && !selectedModel) }, saving ? t('saving') : t('pagesStart'))),
       },
       h('p', { className: 'dsh-df-hint' }, t('pagesCapture')),
       h('details', { className: 'dsh-df-capture dsh-df-capture-line' },
@@ -2395,6 +2492,33 @@ button.dsh-df-link {
         }))
       })) : mode === 'common' ? h('p', { className: 'dsh-df-hint' }, exploreRangeText(budget.values, t)) : null,
       h('p', { className: 'dsh-df-hint' }, t(budget.values.maxDepth === 0 ? 'pagesPassive' : 'pagesActive')),
+      budget.values.maxDepth > 0 ? h(React.Fragment, null,
+        h('label', { className: 'dsh-df-toggle' }, h('input', {
+          type: 'checkbox', checked: modelAssist, disabled: saving,
+           onChange: changeModelAssist,
+        }), t('pagesModelAssist')),
+         h('p', { className: 'dsh-df-hint' }, t('pagesModelHelp'))) : null,
+      useModel && modelCatalog?.models.length ? h(Field, {
+        id: 'dsh-df-pair-model', label: t('pagesModelLabel'),
+      }, h('select', {
+        id: 'dsh-df-pair-model', className: 'dsh-df-select', value: modelKey, disabled: saving,
+        onChange: (event) => setModelKey(event.target.value),
+      }, h('option', { value: '', disabled: true }, t('pagesModelChoose')),
+      Array.from(modelGroups, ([provider, models]) => h('optgroup', { key: provider, label: models[0].providerName },
+        models.map((model) => h('option', { key: model.model, value: keyOf(model) }, [
+          model.name === model.model ? model.name : `${model.name} (${model.model})`,
+          model.isDefault ? t('pagesModelDefault') : '',
+        ].filter(Boolean).join(' · '))))))) : null,
+      useModel && defaultMissing ? h('p', { className: 'dsh-df-hint' },
+        exploreText(t('pagesModelDefaultMissing'), modelCatalog.defaultModel)) : null,
+      useModel ? h('div', null,
+        h('span', { className: 'dsh-df-hint', role: 'status' },
+          modelCatalogError ? t('pagesModelListError') : !modelCatalog ? t('pagesModelLoading')
+            : !modelCatalog.models.length ? t('pagesModelListEmpty') : modelCatalog.failedProviders ? t('pagesModelListPartial') : ''),
+        ' ', h(Button, {
+          onClick: reloadModels, disabled: saving,
+          'aria-disabled': !modelCatalog && !modelCatalogError,
+        }, t('pagesModelRetry'))) : null,
       previous ? h('p', { className: 'dsh-df-hint' }, t('pagesReplace')) : null,
       saveLabel ? h('label', { className: 'dsh-df-toggle' },
         h('input', { type: 'checkbox', checked: saveDefaults, disabled: saving,
@@ -2404,7 +2528,10 @@ button.dsh-df-link {
 
     function missingView(row, side, t) {
       if (side.status === 'error') return t('pagesSideUnavailable')
-      return t(!row.changed && row.reason === 'not-discovered' ? 'pagesMissing' : 'pagesNoPair')
+      if (!row.changed && row.reason === 'not-discovered') {
+        return t(side.status === 'partial' ? 'pagesCoverageLimited' : 'pagesNoRuleCandidate')
+      }
+      return t('pagesNoPair')
     }
 
     function viewPath(state, t) {
@@ -2467,7 +2594,8 @@ button.dsh-df-link {
         h('span', { className: 'dsh-df-toggle' },
           h('input', { type: 'radio', name: 'dsh-df-candidate', checked: app?.id === state.id,
             onChange: () => { setZoom(false); setApp(state) } }),
-          state.name, row.candidateAppIds.includes(state.id) ? h('span', { className: 'dsh-df-badge' }, t('pagesSuggested')) : null),
+          state.name, row.candidateAppIds.includes(state.id) ? h('span', { className: 'dsh-df-badge' },
+            t(row.modelSuggestedAppId === state.id ? 'pagesModelSuggested' : 'pagesSuggested')) : null),
         h('span', { className: 'dsh-df-hint' }, viewPath(state, t)))))) : null)
     }
 
@@ -2490,6 +2618,8 @@ button.dsh-df-link {
           h('h3', null, name),
           !row.ready ? h('span', { className: 'dsh-df-badge is-new' }, t(row.review ? 'pagesReview' : 'pagesNoPair')) : null,
           issue ? h('span', { className: 'dsh-df-hint' }, issue) : null,
+          !row.changed && row.app?.id && row.app.id === row.modelSuggestedAppId
+            ? h('span', { className: 'dsh-df-badge' }, t('pagesModelSuggested')) : null,
           row.ready ? h('label', { className: 'dsh-df-toggle' },
             h('input', { type: 'checkbox', checked, 'aria-label': `${t('pagesPick')} · ${name}`,
               onChange: (event) => onSelect(event.target.checked) }), t('pagesPick')) : null,
@@ -2516,17 +2646,55 @@ button.dsh-df-link {
 
     function AnalysisDetails({ analysis, t }) {
       const partial = Object.values(analysis.sides).some((side) => side.status === 'partial')
-      return h('details', { className: 'dsh-df-pair-details' },
+      const [downloadError, setDownloadError] = React.useState('')
+      const [downloading, setDownloading] = React.useState(false)
+      const download = async () => {
+        setDownloading(true)
+        setDownloadError('')
+        try {
+          const response = await fetch(analysis.debugUrl, { credentials: 'same-origin' })
+          if (response.status === 404) {
+            setDownloadError(t('pagesDebugExpired'))
+            return
+          }
+          if (!response.ok) throw new Error('debug download failed')
+          const url = URL.createObjectURL(await response.blob())
+          const link = document.createElement('a')
+          link.href = url
+          link.download = `ux-fidelity-${analysis.analysisId}.json`
+          document.body.append(link)
+          link.click()
+          link.remove()
+          setTimeout(() => URL.revokeObjectURL(url), 1000)
+        } catch {
+          setDownloadError(t('pagesDebugFailed'))
+        } finally {
+          setDownloading(false)
+        }
+      }
+      const modelMessage = {
+        done: 'pagesModelDone', 'no-candidates': 'pagesModelSkipped', 'no-suggestions': 'pagesModelAbstained',
+        timeout: 'pagesModelTimeout', unavailable: 'pagesModelUnavailable', error: 'pagesModelFallback',
+      }[analysis.modelStatus]
+      return h(React.Fragment, null,
+        analysis.debugUrl ? h(Button, { onClick: download, disabled: downloading, title: t('pagesDebugHelp') }, t('pagesDebugDownload')) : null,
+        downloadError ? h('p', { role: 'alert', className: 'dsh-df-hint' }, downloadError) : null,
+        modelMessage ? h('span', { className: 'dsh-df-hint' }, t(modelMessage), analysis.modelSelection
+          ? ` · ${analysis.modelSelection.provider} / ${analysis.modelSelection.model}` : '') : null,
+        h('details', { className: 'dsh-df-pair-details' },
         h('summary', null, t('pagesDetails'), partial ? ` · ${t('pagesSidePartial')}` : ''),
         h('p', null, captureSummary(analysis.form, t)),
         h('p', null, exploreRangeText(analysis.limits, t)),
+        analysis.debugUrl ? h('p', null, t('pagesDebugHelp')) : null,
         partial ? h('p', null, t('pagesPartialHint')) : null,
         ['design', 'app'].map((key) => {
           const side = analysis.sides[key]
           return h('div', { key },
             h('strong', null, sideProgress(key, side.status, side.states.length, t)),
+            Number.isInteger(side.probeCount) && Number.isFinite(side.elapsedMs)
+              ? h('p', null, exploreText(t('pagesProbeStats'), { count: side.probeCount, seconds: (side.elapsedMs / 1000).toFixed(1) })) : null,
             Array.from(new Set([side.error, ...side.warnings].filter(Boolean))).map((warning) => h('p', { key: warning }, warning)))
-        }))
+        })))
     }
 
     function BatchResults({ rows, reports, running, stopped, onView, t }) {
@@ -3213,7 +3381,7 @@ button.dsh-df-link {
         pushToast(t('pagesCancelled'))
       }
 
-      const startAnalysis = async (capture, mode, limits, saveDefaults) => {
+      const startAnalysis = async (capture, mode, limits, saveDefaults, pairingModel) => {
         if (!canAnalyze || activeAnalysis) return
         const { patch, errors } = validateForm(capture, t)
         if (Object.keys(errors).length) throw new Error(errorMessages(errors).join(' · '))
@@ -3239,7 +3407,7 @@ button.dsh-df-link {
         setAnalysisError('')
         setAnalysisProgress({ phase: 'explore', design: 'running', app: 'running' })
         try {
-          const result = await analyzePages({ ...patch, projectRoot: analysisRoot, ...limits }, controller.signal,
+          const result = await analyzePages({ ...patch, projectRoot: analysisRoot, ...limits, modelAssist: Boolean(pairingModel), pairingModel }, controller.signal,
             (event) => { if (activeAnalysis === controller) setAnalysisProgress(event) }, t)
           if (activeAnalysis !== controller) return
           // Keep the previous batch usable on cancellation or request failure.
@@ -3463,6 +3631,7 @@ button.dsh-df-link {
       const compareView = step === 3 ? h('section', { className: 'dsh-df-card' },
         h('h2', { id: 'dsh-df-step-title-3', className: 'dsh-df-card-title', tabIndex: -1 }, t('compareTitle')),
         environmentMessage,
+        current ? h(AnalysisDetails, { analysis: current, t }) : null,
         h(BatchResults, { rows: selected, reports, running: comparing, stopped: runPhase === 'stopped', onView: setReport, t })) : null
       const modalRow = modal?.id ? rows.find((row) => row.id === modal.id) : null
       const closeModal = () => setModal(null)

@@ -21,7 +21,8 @@ import {
 } from './project-config.js'
 import { assertEnvironmentReady, checkEnvironment } from './environment.js'
 import { summarizeCheckResult } from './summarize-result.js'
-import { analysisOptions, createPageAnalyses } from './analysis.js'
+import { analysisOptions, createPageAnalyses, debugJson } from './analysis.js'
+import { listPairModels } from './model-pairing.js'
 
 export const ROUTE_PREFIX = '/dsh-ux-fidelity/api'
 const CONFIG_ROUTE = `${ROUTE_PREFIX}/config`
@@ -29,9 +30,11 @@ const ENVIRONMENT_ROUTE = `${ROUTE_PREFIX}/environment`
 const ENTRY_CHECK_ROUTE = `${ROUTE_PREFIX}/entry-check`
 const CHECK_ROUTE = `${ROUTE_PREFIX}/check`
 const ANALYZE_ROUTE = `${ROUTE_PREFIX}/analyze`
+const MODELS_ROUTE = `${ROUTE_PREFIX}/models`
 const COMPARE_PAIR_ROUTE = `${ROUTE_PREFIX}/compare-pair`
 const EXPLORE_ROUTE = `${ROUTE_PREFIX}/explore`
 const EXPLORE_FILE_ROUTE_PREFIX = `${ROUTE_PREFIX}/explore-file/`
+const DEBUG_FILE_ROUTE_PREFIX = `${ROUTE_PREFIX}/debug-file/`
 const REPORT_ROUTE_PREFIX = `${ROUTE_PREFIX}/report/`
 const BODY_LIMIT_BYTES = 64 * 1024
 const REPORT_FILES = new Map([
@@ -60,7 +63,7 @@ export function registerProjectRoutes(ctx, options = {}) {
   ctx.inject(['webServer'], (webCtx) => {
     webCtx.effect(() => {
       const controller = new AbortController()
-      const scope = { ...options, analyses: options.analyses ?? createPageAnalyses(options), signal: controller.signal }
+      const scope = { listModels: () => listPairModels(ctx), ...options, analyses: options.analyses ?? createPageAnalyses(options), signal: controller.signal }
       const unregister = webCtx.webServer.register({
         kind: 'prefix', auth: 'required', path: ROUTE_PREFIX,
         handler: (req, res, peer) => handleRequest(req, res, peer, scope),
@@ -77,6 +80,20 @@ async function handleRequest(req, res, peer, options) {
       return
     }
     const pathname = new URL(String(req.url), 'http://localhost').pathname.replace(/\/+$/, '')
+
+    if (pathname === MODELS_ROUTE) {
+      if (req.method !== 'GET') {
+        res.writeHead(405, { allow: 'GET' })
+        res.end()
+        return
+      }
+      try {
+        sendJson(res, 200, await options.listModels())
+      } catch {
+        sendJson(res, 503, { code: 'model-catalog-unavailable', message: 'DSH 模型列表暂不可用。' })
+      }
+      return
+    }
 
     if (pathname === ENVIRONMENT_ROUTE) {
       if (req.method !== 'GET') {
@@ -140,6 +157,11 @@ async function handleRequest(req, res, peer, options) {
 
     if (pathname.startsWith(EXPLORE_FILE_ROUTE_PREFIX)) {
       await handleExploreFile(req, res, pathname)
+      return
+    }
+
+    if (pathname.startsWith(DEBUG_FILE_ROUTE_PREFIX)) {
+      await handleDebugFile(req, res, pathname, options.analyses)
       return
     }
 
@@ -319,7 +341,11 @@ async function handlePages(req, res, pathname, options) {
           return { ...state, screenshotUrl: token ? `${EXPLORE_FILE_ROUTE_PREFIX}${token}/${basename(screenshotPath)}` : '' }
         })
       }
-      write({ type: 'result', result })
+      const { debugPath, ...preview } = result
+      if (debugPath) {
+        preview.debugUrl = `${DEBUG_FILE_ROUTE_PREFIX}${result.analysisId}/debug.json`
+      }
+      write({ type: 'result', result: preview })
     } catch (error) {
       write({ type: 'error', code: error.code || 'analysis-failed', message: errorMessage(error) })
     } finally {
@@ -328,6 +354,29 @@ async function handlePages(req, res, pathname, options) {
   } finally {
     res.off?.('close', closed)
   }
+}
+
+async function handleDebugFile(req, res, pathname, analyses) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { allow: 'GET', 'content-type': 'application/json; charset=utf-8' })
+    res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 GET。' }))
+    return
+  }
+  const id = /^([0-9a-f-]{36})\/debug\.json$/u.exec(pathname.slice(DEBUG_FILE_ROUTE_PREFIX.length))?.[1]
+  const diagnostics = id && analyses.debug(id)
+  if (!diagnostics) {
+    sendJson(res, 404, { code: 'not-found', message: '调试数据不存在。' })
+    return
+  }
+  const data = Buffer.from(debugJson(diagnostics))
+  res.writeHead(200, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-disposition': 'attachment; filename="ux-fidelity-debug.json"',
+    'cache-control': 'no-store',
+    'content-length': data.length,
+    'x-content-type-options': 'nosniff',
+  })
+  res.end(data)
 }
 
 async function handleExplore(req, res, options) {
