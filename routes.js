@@ -10,7 +10,7 @@ import {
   SetupError,
 } from './project-config.js'
 
-export const ROUTE_PREFIX = '/design-fidelity/api'
+export const ROUTE_PREFIX = '/dsh-ux-fidelity/api'
 const CONFIG_ROUTE = `${ROUTE_PREFIX}/config`
 const BODY_LIMIT_BYTES = 64 * 1024
 
@@ -25,7 +25,7 @@ export function registerProjectRoutes(ctx, options = {}) {
       auth: 'required',
       path: ROUTE_PREFIX,
       handler: (req, res, peer) => handleRequest(req, res, peer, options),
-    }), `design-fidelity: config routes under ${ROUTE_PREFIX}`)
+    }), `dsh-ux-fidelity: config routes under ${ROUTE_PREFIX}`)
   })
 }
 
@@ -37,7 +37,7 @@ async function handleRequest(req, res, peer, options) {
     }
     const pathname = new URL(String(req.url), 'http://localhost').pathname.replace(/\/+$/, '')
     if (pathname !== CONFIG_ROUTE) {
-      sendJson(res, 404, { code: 'not-found', message: 'unknown design-fidelity endpoint' })
+      sendJson(res, 404, { code: 'not-found', message: 'unknown dsh-ux-fidelity endpoint' })
       return
     }
 

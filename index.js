@@ -10,7 +10,7 @@ import { comparePages } from './engine.js'
 import { readProjectConfig, saveProjectConfig } from './project-config.js'
 import { registerProjectRoutes } from './routes.js'
 
-export const name = 'design-fidelity'
+export const name = 'dsh-ux-fidelity'
 export const inject = ['tools']
 
 const DEFAULTS = {
@@ -118,7 +118,7 @@ const PARAMETERS = {
     },
     outputDir: {
       type: 'string',
-      description: '报告根目录。相对路径按当前会话工作区解析；省略时写入工作区的 design-fidelity-reports/。',
+      description: '报告根目录。相对路径按当前会话工作区解析；省略时写入工作区的 dsh-ux-fidelity-reports/。',
     },
   },
 }
@@ -279,7 +279,7 @@ const SETUP_PARAMETERS = {
     },
     projectRoot: {
       type: 'string',
-      description: '前端项目的绝对根目录。配置文件固定写在根目录的 design-fidelity.config.json。',
+      description: '前端项目的绝对根目录。配置文件固定写在根目录的 dsh-ux-fidelity.config.json。',
     },
     config: SETUP_CONFIG_INPUT_SCHEMA,
   },
@@ -308,16 +308,16 @@ export function apply(ctx, rawConfig) {
       for (const entry of active) entry.controller.abort()
       return Promise.allSettled(Array.from(active, (entry) => entry.done))
     }
-  }, 'design-fidelity: running comparisons')
+  }, 'dsh-ux-fidelity: running comparisons')
 
   ctx.effect(
     () => ctx.tools.register(createTool(ctx, config, active)),
-    'design-fidelity: design_fidelity_check tool',
+    'dsh-ux-fidelity: design_fidelity_check tool',
   )
 
   ctx.effect(
     () => ctx.tools.register(createSetupTool(config)),
-    'design-fidelity: design_fidelity_setup tool',
+    'dsh-ux-fidelity: design_fidelity_setup tool',
   )
 }
 
@@ -382,7 +382,7 @@ function createSetupTool(config) {
       + 'Use it only when the user asks to inspect or change project setup; do not guess a design source or app URL. '
       + 'save merges the supplied fields with the current config; omitting a field keeps its existing value. '
       + 'A saved config must contain both designUrl and appUrl, as an absolute path, file URL, or http(s) URL. '
-      + 'The config file is design-fidelity.config.json at the project root. This tool does not run a comparison and does not start servers or sign in.',
+      + 'The config file is dsh-ux-fidelity.config.json at the project root. This tool does not run a comparison and does not start servers or sign in.',
     parameters: SETUP_PARAMETERS,
     output: {
       schema: SETUP_RESULT_SCHEMA,
@@ -531,7 +531,7 @@ function formatNumber(value) {
 function resolveReportRoot(input, workspace) {
   const value = typeof input.outputDir === 'string' && input.outputDir.trim() !== ''
     ? input.outputDir.trim()
-    : 'design-fidelity-reports'
+    : 'dsh-ux-fidelity-reports'
   return isAbsolute(value) ? value : resolve(workspace, value)
 }
 
@@ -561,7 +561,7 @@ function resolveConfig(raw) {
     ? DEFAULTS.threshold
     : input.threshold
   if (typeof threshold !== 'number' || !Number.isInteger(threshold) || threshold < 1 || threshold > 255) {
-    throw new Error('design-fidelity: config.threshold 必须是 1–255 之间的整数')
+    throw new Error('dsh-ux-fidelity: config.threshold 必须是 1–255 之间的整数')
   }
   return { browserChannel, threshold }
 }

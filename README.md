@@ -1,4 +1,4 @@
-# 设计还原度检查
+# dsh-ux-fidelity（设计还原度检查）
 
 这是一个 DeepSeek Harness（DSH）Host 插件。它把一个设计 HTML 原型和一个正在运行的实现页面放进同一个无头 Chrome 里截图，生成本地差异报告；在每个差异区域上给出候选 DOM 元素，并对两边具有相同唯一可见文本的元素比较浏览器计算样式。
 
@@ -17,8 +17,8 @@
 
 当前版本先完成第 1 步：**入口配置**。
 
-1. 确定项目根目录。它是 `design-fidelity.config.json` 的读写位置，不会启动服务。页面默认带出上次使用的项目；首次使用时，如果 DSH 里只有一个工作区会自动填入；有多个工作区时从“DSH 工作区”列表选择；也可以点“选择目录”或输入绝对路径。monorepo 里的子项目请选择到具体项目目录。
-2. 点“读取配置”，页面从项目根目录的 `design-fidelity.config.json` 读取已有值；文件不存在时显示默认值。
+1. 确定项目根目录。它是 `dsh-ux-fidelity.config.json` 的读写位置，不会启动服务。页面默认带出上次使用的项目；首次使用时，如果 DSH 里只有一个工作区会自动填入；有多个工作区时从“DSH 工作区”列表选择；也可以点“选择目录”或输入绝对路径。monorepo 里的子项目请选择到具体项目目录。
+2. 点“读取配置”，页面从项目根目录的 `dsh-ux-fidelity.config.json` 读取已有值；文件不存在时显示默认值。
 3. 填写设计稿地址、实现页面地址和截图条件并保存。两个地址都是必填项，必须是绝对路径、`file://` URL 或 `http(s)` URL。
 
 页面顶部会标明后续步骤：**页面与状态 → 就绪检查 → 对比分析**。当前版本只做到第一步，后续步骤会逐步接入；在此之前，`design_fidelity_check` 仍需要显式传入地址和参数。
@@ -28,7 +28,7 @@
 - `action: "read"` 读取项目配置。
 - `action: "save"` 合并保存字段；省略字段保留原值。合并后的配置必须同时包含有效的设计稿地址和实现页面地址。
 
-页面和这个工具使用同一份校验和读写逻辑。配置文件位置固定为项目根目录的 `design-fidelity.config.json`。
+页面和这个工具使用同一份校验和读写逻辑。配置文件位置固定为项目根目录的 `dsh-ux-fidelity.config.json`。
 
 页面读取配置时会记录文件的 revision，保存时把它带回去；如果配置在此期间被另一个页面或 `design_fidelity_setup` 更新，保存会返回冲突并提示重新读取，避免静默覆盖。页面上有未保存修改时，重新读取或切换项目会先要求确认。
 
@@ -82,12 +82,13 @@
 ```bash
 node cli.js --design /absolute/path/design.html \
   --app http://localhost:5173/page \
-  --reports-root ./design-fidelity-reports
+  --reports-root ./dsh-ux-fidelity-reports
 ```
 
 本地开发：
 
 - `pnpm install`：安装 `playwright-core`。
+- 目录与插件名为 `dsh-ux-fidelity`，`package.json`、`cordis.patch.yml`、Client 模块 id 和路由前缀保持一致。
 - `npm run check`：对全部 `.js` 文件做语法检查。
 - `npm test`：运行单元测试和基于 `fixtures/` 的 Chrome 冒烟测试（本机没有 Chrome 时冒烟测试自动跳过）。
 - `npm run smoke`：只运行 Chrome 冒烟测试，用 `fixtures/design.html` 和 `fixtures/app.html` 生成临时报告并校验产物。

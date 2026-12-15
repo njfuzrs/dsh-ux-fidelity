@@ -63,7 +63,7 @@ try {
     locale: values.locale,
     colorScheme: values['color-scheme'],
     browserChannel: values['browser-channel'],
-    reportRoot: resolve(values['reports-root'] || 'design-fidelity-reports'),
+    reportRoot: resolve(values['reports-root'] || 'dsh-ux-fidelity-reports'),
     signal: controller.signal,
   })
   console.log(JSON.stringify({

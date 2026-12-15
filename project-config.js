@@ -7,7 +7,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 
-export const CONFIG_FILE_NAME = 'design-fidelity.config.json'
+export const CONFIG_FILE_NAME = 'dsh-ux-fidelity.config.json'
 
 export const DEFAULT_CONFIG = Object.freeze({
   version: 1,

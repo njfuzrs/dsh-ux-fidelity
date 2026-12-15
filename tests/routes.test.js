@@ -61,7 +61,7 @@ async function request(route, { method = 'GET', url = CONFIG_URL, body, peer = O
 }
 
 async function withTempDir(fn) {
-  const dir = await mkdtemp(join(tmpdir(), 'design-fidelity-routes-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-ux-fidelity-routes-'))
   try {
     await fn(dir)
   } finally {

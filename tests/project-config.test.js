@@ -14,7 +14,7 @@ import {
 } from '../project-config.js'
 
 async function withTempDir(fn) {
-  const dir = await mkdtemp(join(tmpdir(), 'design-fidelity-config-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-ux-fidelity-config-'))
   try {
     await fn(dir)
   } finally {

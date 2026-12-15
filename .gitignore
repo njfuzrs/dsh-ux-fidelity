@@ -1,5 +1,5 @@
 node_modules/
-design-fidelity-reports/
+dsh-ux-fidelity-reports/
 .tmp/
 *.log
 .DS_Store

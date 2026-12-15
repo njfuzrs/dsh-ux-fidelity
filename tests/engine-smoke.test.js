@@ -23,7 +23,7 @@ const chromeCandidates = [
 const hasChrome = chromeCandidates.some((candidate) => existsSync(candidate))
 
 test('comparePages writes a report for the fixture pages', { skip: !hasChrome && 'Google Chrome not found' }, async () => {
-  const reportRoot = await mkdtemp(join(tmpdir(), 'design-fidelity-smoke-'))
+  const reportRoot = await mkdtemp(join(tmpdir(), 'dsh-ux-fidelity-smoke-'))
   try {
     const result = await comparePages({
       designUrl,

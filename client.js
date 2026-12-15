@@ -8,15 +8,15 @@
  */
 
 window.__ModuleLoader__.load({
-  id: '@local/design-fidelity',
+  id: 'dsh-ux-fidelity',
   factory(require) {
     const React = require('react')
     const h = React.createElement
 
-    const NS = 'design-fidelity'
-    const PANEL_ID = 'design-fidelity'
-    const CONFIG_ROUTE = '/design-fidelity/api/config'
-    const LAST_PROJECT_KEY = 'design-fidelity.last-project'
+    const NS = 'dsh-ux-fidelity'
+    const PANEL_ID = 'dsh-ux-fidelity'
+    const CONFIG_ROUTE = '/dsh-ux-fidelity/api/config'
+    const LAST_PROJECT_KEY = 'dsh-ux-fidelity.last-project'
 
     const EMPTY_FORM = Object.freeze({
       designUrl: '',
@@ -46,7 +46,7 @@ window.__ModuleLoader__.load({
       stepCompare: '对比分析',
       stepSoon: '后续',
       projectTitle: '项目与入口',
-      projectIntro: '选择实际的前端项目。配置会保存在项目根目录的 design-fidelity.config.json。',
+      projectIntro: '选择实际的前端项目。配置会保存在项目根目录的 dsh-ux-fidelity.config.json。',
       projectLabel: '项目根目录',
       projectPlaceholder: '选择项目目录，或输入绝对路径',
       workspaceLabel: 'DSH 工作区',
@@ -116,7 +116,7 @@ window.__ModuleLoader__.load({
       stepCompare: 'Comparison',
       stepSoon: 'later',
       projectTitle: 'Project and entry',
-      projectIntro: 'Choose the actual frontend project. Setup is saved in design-fidelity.config.json at the project root.',
+      projectIntro: 'Choose the actual frontend project. Setup is saved in dsh-ux-fidelity.config.json at the project root.',
       projectLabel: 'Project root',
       projectPlaceholder: 'Choose a project directory, or enter an absolute path',
       workspaceLabel: 'DSH workspace',
@@ -1122,7 +1122,7 @@ window.__ModuleLoader__.load({
       const t = ctx.locale.bind(NS)
       ctx.effect(
         () => ctx.locale.register(NS, { zh, en }),
-        'design-fidelity: client dictionaries',
+        'dsh-ux-fidelity: client dictionaries',
       )
       ctx.slots.inject('main', () => ctx.slots.register({
         name: 'main',
