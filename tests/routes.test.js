@@ -9,6 +9,7 @@ import { ROUTE_PREFIX, registerProjectRoutes } from '../routes.js'
 
 const CONFIG_URL = `${ROUTE_PREFIX}/config`
 const CHECK_URL = `${ROUTE_PREFIX}/check`
+const EXPLORE_URL = `${ROUTE_PREFIX}/explore`
 const OWNER = { principal: { kind: 'owner' } }
 
 function registerRoutes(options = {}) {
@@ -387,4 +388,110 @@ test('POST check rejects invalid input and an unavailable environment', async ()
   })
   assert.equal(envBlocked.status, 503)
   assert.equal(envBlocked.json.code, 'environment-not-ready')
+})
+
+test('POST explore runs the injected design explorer and returns a compact map', async () => {
+  await withTempDir(async (root) => {
+    let seen = null
+    let envSeen = null
+    const [route] = registerRoutes({
+      browserChannel: 'chrome-test',
+      defaultReportRoot: join(root, 'fallback'),
+      assertEnvironment: async (options) => {
+        envSeen = options
+      },
+      runExplore: async (input) => {
+        seen = input
+        return {
+          design: { url: 'file:///tmp/design.html', title: 'Design' },
+          entryStateId: 'S0',
+          outputDir: join(root, 'dsh-ux-fidelity-reports', 'explore-1'),
+          resultPath: join(root, 'dsh-ux-fidelity-reports', 'explore-1', 'explore.json'),
+          states: [{
+            id: 'S0',
+            name: '入口',
+            entry: true,
+            url: 'file:///tmp/design.html',
+            title: 'Design',
+            depth: 0,
+            parentStateId: '',
+            headings: [],
+            overlayLabels: [],
+            isOverlay: false,
+            textSample: '',
+            pathSummary: [],
+            pathActions: [],
+            screenshot: 'S0.png',
+            screenshotPath: join(root, 'dsh-ux-fidelity-reports', 'explore-1', 'S0.png'),
+            replayable: true,
+          }],
+          edges: [],
+          stats: {
+            stateCount: 1,
+            edgeCount: 0,
+            transitionCount: 0,
+            probeCount: 0,
+            clickFailureCount: 0,
+            pathReplayFailureCount: 0,
+            externalNavigationCount: 0,
+            blockedCandidateCount: 0,
+            dialogCount: 0,
+            popupCount: 0,
+            elapsedMs: 1000,
+          },
+          truncated: {
+            maxDepth: 2,
+            maxStates: 12,
+            maxActionsPerState: 20,
+            maxDurationMs: 240000,
+            reachedMaxDepth: false,
+            reachedMaxStates: false,
+            reachedActionLimit: false,
+            timedOut: false,
+            unexpandedStateCount: 0,
+          },
+          warnings: [],
+          summary: 'fake explore summary',
+        }
+      },
+    })
+
+    const wrongMethod = await request(route, { url: EXPLORE_URL })
+    assert.equal(wrongMethod.status, 405)
+    assert.equal(wrongMethod.headers.allow, 'POST')
+
+    const invalid = await request(route, {
+      method: 'POST',
+      url: EXPLORE_URL,
+      body: JSON.stringify({ designUrl: 'not a valid source', maxDepth: 99 }),
+    })
+    assert.equal(invalid.status, 400)
+    assert.equal(invalid.json.code, 'explore-invalid')
+
+    const response = await request(route, {
+      method: 'POST',
+      url: EXPLORE_URL,
+      body: JSON.stringify({
+        projectRoot: root,
+        designUrl: 'file:///tmp/design.html',
+        width: 1280,
+        height: 720,
+        maxDepth: 3,
+        maxStates: 8,
+      }),
+    })
+    assert.equal(response.status, 200)
+    assert.equal(response.json.summary, 'fake explore summary')
+    assert.equal(response.json.stateCount, 1)
+    assert.equal(response.json.states[0].id, 'S0')
+    assert.deepEqual(envSeen, { browserChannel: 'chrome-test' })
+    assert.equal(seen.designUrl, 'file:///tmp/design.html')
+    assert.equal(seen.width, 1280)
+    assert.equal(seen.height, 720)
+    assert.equal(seen.maxDepth, 3)
+    assert.equal(seen.maxStates, 8)
+    assert.equal(seen.browserChannel, 'chrome-test')
+    assert.equal(seen.reportRoot, join(root, 'dsh-ux-fidelity-reports'))
+    assert.ok(seen.signal instanceof AbortSignal)
+  })
 })

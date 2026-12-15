@@ -1,0 +1,819 @@
+/**
+ * Design explorer. It treats an HTML prototype as a runnable application:
+ * open the entry page, click the visible interactive elements in an isolated
+ * browser context, and build a graph of stable UI states and replayable paths.
+ *
+ * This module has no DSH dependencies. The host tool and the Web page route
+ * share it, so the mechanics of exploring and applying a path stay identical.
+ */
+
+import { createHash, randomBytes } from 'node:crypto'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+
+import { normalizePageUrl } from './engine.js'
+import { captureExplorationState, collectExplorationActions } from './inpage.js'
+import { isEntryReference } from './project-config.js'
+
+const DEFAULTS = Object.freeze({
+  width: 1440,
+  height: 900,
+  locale: 'zh-CN',
+  colorScheme: 'light',
+  maxDepth: 2,
+  maxStates: 12,
+  maxActionsPerState: 20,
+  maxDurationMs: 240000,
+})
+const WAIT_AFTER_CLICK_MS = 600
+const CLICK_TIMEOUT_MS = 2500
+const REPLAY_CLICK_TIMEOUT_MS = 5000
+const PAGE_LOAD_TIMEOUT_MS = 60000
+const MAX_SCAN_ELEMENTS = 8000
+const MAX_CAPTURE_ELEMENTS = 6000
+
+/**
+ * @param {unknown} raw
+ */
+export function normalizeExploreOptions(raw) {
+  const input = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  const designUrl = readDesignUrl(input.designUrl)
+  const width = boundedInteger(input.width, DEFAULTS.width, 320, 3840, 'width')
+  const height = boundedInteger(input.height, DEFAULTS.height, 240, 3000, 'height')
+  const locale = readNonEmptyString(input.locale, DEFAULTS.locale, 'locale', 40)
+  const colorScheme = input.colorScheme === undefined || input.colorScheme === null
+    ? DEFAULTS.colorScheme
+    : input.colorScheme
+  if (colorScheme !== 'light' && colorScheme !== 'dark') {
+    throw new Error('colorScheme 必须是 light 或 dark')
+  }
+  const maxDepth = boundedInteger(input.maxDepth, DEFAULTS.maxDepth, 0, 5, 'maxDepth')
+  const maxStates = boundedInteger(input.maxStates, DEFAULTS.maxStates, 1, 100, 'maxStates')
+  const maxActionsPerState = boundedInteger(input.maxActionsPerState, DEFAULTS.maxActionsPerState, 1, 60, 'maxActionsPerState')
+  const maxDurationMs = boundedInteger(input.maxDurationMs, DEFAULTS.maxDurationMs, 10000, 900000, 'maxDurationMs')
+  const browserChannel = typeof input.browserChannel === 'string' && input.browserChannel.trim() !== ''
+    ? input.browserChannel.trim()
+    : 'chrome'
+  return {
+    designUrl,
+    width,
+    height,
+    locale,
+    colorScheme,
+    maxDepth,
+    maxStates,
+    maxActionsPerState,
+    maxDurationMs,
+    browserChannel,
+  }
+}
+
+/**
+ * @param {{
+ *   designUrl: string,
+ *   reportRoot: string,
+ *   width?: number,
+ *   height?: number,
+ *   locale?: string,
+ *   colorScheme?: 'light' | 'dark',
+ *   maxDepth?: number,
+ *   maxStates?: number,
+ *   maxActionsPerState?: number,
+ *   maxDurationMs?: number,
+ *   browserChannel?: string,
+ *   signal?: AbortSignal,
+ * }} raw
+ */
+export async function exploreDesign(raw) {
+  const signal = raw?.signal
+  ensureActive(signal)
+  const options = normalizeExploreOptions(raw)
+  const reportRoot = resolve(requiredString(raw?.reportRoot, 'reportRoot'))
+  const designUrl = normalizePageUrl(options.designUrl)
+  const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}`
+  const runDir = join(reportRoot, runId)
+  await mkdir(runDir, { recursive: true })
+  const chromium = await loadChromium()
+  ensureActive(signal)
+
+  const startedAt = Date.now()
+  const states = []
+  const stateByKey = new Map()
+  const edges = []
+  const warnings = []
+  const warningKeys = new Set()
+  const issues = {
+    consoleErrorCount: 0,
+    pageErrorCount: 0,
+    dialogCount: 0,
+    popupCount: 0,
+    crashCount: 0,
+  }
+  const truncated = {
+    maxDepth: options.maxDepth,
+    maxStates: options.maxStates,
+    maxActionsPerState: options.maxActionsPerState,
+    maxDurationMs: options.maxDurationMs,
+    reachedMaxDepth: false,
+    reachedMaxStates: false,
+    reachedActionLimit: false,
+    timedOut: false,
+    unexpandedStateCount: 0,
+  }
+  let probeCount = 0
+  let clickFailureCount = 0
+  let pathReplayFailureCount = 0
+  let externalNavigationCount = 0
+  let blockedCandidateCount = 0
+  let budgetStopped = false
+  let timedOut = false
+  let rootCapture = null
+  let browser = null
+  let timeoutTimer = null
+  let removeAbortListener = () => {}
+
+  try {
+    try {
+      browser = await chromium.launch({ channel: options.browserChannel, headless: true })
+    } catch (error) {
+      throw new Error(
+        `无法通过 playwright-core 启动浏览器 channel "${options.browserChannel}"。`
+        + `请确认本机已安装 Google Chrome，或在插件配置中修改 browserChannel。${messageOf(error)}`,
+      )
+    }
+
+    const closeOnAbort = () => {
+      void browser?.close().catch(() => {})
+    }
+    if (signal) {
+      if (signal.aborted) throw createAbortError()
+      signal.addEventListener('abort', closeOnAbort, { once: true })
+      removeAbortListener = () => signal.removeEventListener('abort', closeOnAbort)
+    }
+
+    timeoutTimer = setTimeout(() => {
+      timedOut = true
+      void browser?.close().catch(() => {})
+    }, options.maxDurationMs)
+
+    const contextOptions = {
+      viewport: { width: options.width, height: options.height },
+      deviceScaleFactor: 1,
+      locale: options.locale,
+      colorScheme: options.colorScheme,
+    }
+
+    function addWarning(key, message) {
+      if (warningKeys.has(key)) return
+      warningKeys.add(key)
+      warnings.push(message)
+    }
+
+    function attachPageEvents(context, page) {
+      page.on('console', (message) => {
+        if (message.type() !== 'error') return
+        issues.consoleErrorCount += 1
+      })
+      page.on('pageerror', () => {
+        issues.pageErrorCount += 1
+      })
+      page.on('dialog', (dialog) => {
+        issues.dialogCount += 1
+        void dialog.dismiss().catch(() => {})
+      })
+      page.on('crash', () => {
+        issues.crashCount += 1
+      })
+      context.on('page', (other) => {
+        if (other === page) return
+        issues.popupCount += 1
+        void other.close().catch(() => {})
+      })
+    }
+
+    async function openPage() {
+      const context = await browser.newContext(contextOptions)
+      const page = await context.newPage()
+      page.setDefaultTimeout(CLICK_TIMEOUT_MS)
+      attachPageEvents(context, page)
+      try {
+        await page.goto(designUrl, { waitUntil: 'load', timeout: PAGE_LOAD_TIMEOUT_MS })
+        await settlePage(page)
+        return { context, page }
+      } catch (error) {
+        await context.close().catch(() => {})
+        throw error
+      }
+    }
+
+    async function capturePage(page) {
+      return await page.evaluate(captureExplorationState, {
+        maxText: 4000,
+        maxElements: MAX_CAPTURE_ELEMENTS,
+      })
+    }
+
+    async function saveScreenshot(page, id) {
+      const file = `${id}.png`
+      const buffer = await page.screenshot({
+        type: 'png',
+        animations: 'disabled',
+        caret: 'hide',
+        timeout: 30000,
+      })
+      await writeFile(join(runDir, file), buffer)
+      return file
+    }
+
+    async function readActions(page) {
+      const info = await page.evaluate(collectExplorationActions, {
+        maxActions: options.maxActionsPerState,
+        maxElements: MAX_SCAN_ELEMENTS,
+      })
+      blockedCandidateCount += Number.isInteger(info.blocked) ? info.blocked : 0
+      if (info.truncated || (Array.isArray(info.actions) && info.totalActions > info.actions.length)) {
+        truncated.reachedActionLimit = true
+      }
+      return {
+        actions: Array.isArray(info.actions) ? info.actions : [],
+        totalActions: Number.isInteger(info.totalActions) ? info.totalActions : 0,
+      }
+    }
+
+    function makeState(id, capture, depth, pathClicks, parentId, actionsInfo = null, screenshotFile = null) {
+      return {
+        id,
+        screenKey: screenKeyOf(capture),
+        dataKey: detailKeyOf(capture),
+        name: stateNameOf(capture, id),
+        url: capture.url,
+        title: capture.title,
+        headings: capture.headings,
+        overlayLabels: capture.overlayLabels,
+        textSample: capture.textSample,
+        depth,
+        parentId,
+        pathClicks,
+        actions: actionsInfo?.actions ?? [],
+        actionTotal: actionsInfo?.totalActions ?? 0,
+        screenshot: screenshotFile,
+        screenshotPath: screenshotFile ? join(runDir, screenshotFile) : null,
+      }
+    }
+
+    function actionMeta(action) {
+      return {
+        type: 'click',
+        selector: action.selector,
+        label: action.label,
+        role: action.role,
+        tag: action.tag,
+        name: action.name,
+      }
+    }
+
+    function addEdge(from, action, effect, extra = {}) {
+      edges.push({
+        from,
+        action: actionMeta(action),
+        effect,
+        ...extra,
+      })
+    }
+
+    function describeError(error) {
+      return clip(messageOf(error), 300)
+    }
+
+    async function finishStateArtifacts(state, page) {
+      try {
+        const screenshotFile = await saveScreenshot(page, state.id)
+        state.screenshot = screenshotFile
+        state.screenshotPath = join(runDir, screenshotFile)
+      } catch (error) {
+        if (signal?.aborted) throw createAbortError()
+        if (timedOut) throw error
+        addWarning(`state-${state.id}-screenshot`, `状态 ${state.id} 截图失败：${describeError(error)}`)
+      }
+      if (state.depth < options.maxDepth) {
+        try {
+          const info = await readActions(page)
+          state.actions = info.actions
+          state.actionTotal = info.totalActions
+        } catch (error) {
+          if (signal?.aborted) throw createAbortError()
+          if (timedOut) throw error
+          addWarning(`state-${state.id}-actions`, `状态 ${state.id} 可点击元素采集失败：${describeError(error)}`)
+        }
+      }
+    }
+
+    let rootOpen = null
+    try {
+      rootOpen = await openPage()
+      rootCapture = await capturePage(rootOpen.page)
+      const rootScreenshot = await saveScreenshot(rootOpen.page, 'S0').catch((error) => {
+        if (signal?.aborted) throw createAbortError()
+        if (timedOut) throw error
+        addWarning('state-S0-screenshot', `状态 S0 截图失败：${describeError(error)}`)
+        return null
+      })
+      const rootActions = options.maxDepth > 0
+        ? await readActions(rootOpen.page).catch((error) => {
+          if (signal?.aborted) throw createAbortError()
+          if (timedOut) throw error
+          addWarning('state-S0-actions', `状态 S0 可点击元素采集失败：${describeError(error)}`)
+          return null
+        })
+        : null
+      const root = makeState('S0', rootCapture, 0, [], null, rootActions, rootScreenshot)
+      states.push(root)
+      stateByKey.set(root.screenKey, root)
+    } catch (error) {
+      if (signal?.aborted) throw createAbortError()
+      if (timedOut) throw new Error('探索设计稿入口超时，尚未发现任何界面状态。')
+      throw new Error(`设计稿入口处理失败（${designUrl}）：${describeError(error)}`)
+    } finally {
+      if (rootOpen) await rootOpen.context.close().catch(() => {})
+    }
+
+    const entryState = states[0]
+    const expandedStateIds = new Set()
+
+    async function probeAction(node, action) {
+      if (budgetStopped || timedOut) return
+      if (signal?.aborted) throw createAbortError()
+      probeCount += 1
+      let opened = null
+
+      try {
+        try {
+          opened = await openPage()
+        } catch (error) {
+          if (signal?.aborted) throw createAbortError()
+          if (timedOut) return
+          pathReplayFailureCount += 1
+          node.replayable = false
+          addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
+          return
+        }
+
+        let before
+        try {
+          await replayPath(opened.page, node.pathClicks)
+          before = await capturePage(opened.page)
+        } catch (error) {
+          if (signal?.aborted) throw createAbortError()
+          if (timedOut) return
+          pathReplayFailureCount += 1
+          node.replayable = false
+          addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
+          return
+        }
+
+        if (screenKeyOf(before) !== node.screenKey) {
+          pathReplayFailureCount += 1
+          node.replayable = false
+          addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
+          return
+        }
+
+        const popupCountBefore = issues.popupCount
+        try {
+          await clickAction(opened.page, action, CLICK_TIMEOUT_MS)
+          await settlePage(opened.page)
+        } catch (error) {
+          if (signal?.aborted) throw createAbortError()
+          if (timedOut) return
+          clickFailureCount += 1
+          addEdge(node.id, action, 'failed', { error: describeError(error) })
+          return
+        }
+
+        if (isExternalDestination(designUrl, opened.page.url())) {
+          externalNavigationCount += 1
+          addEdge(node.id, action, 'external', { popup: issues.popupCount > popupCountBefore })
+          return
+        }
+
+        let after
+        try {
+          after = await capturePage(opened.page)
+        } catch (error) {
+          if (signal?.aborted) throw createAbortError()
+          if (timedOut) return
+          clickFailureCount += 1
+          addEdge(node.id, action, 'failed', { error: describeError(error) })
+          return
+        }
+
+        const afterScreenKey = screenKeyOf(after)
+        const beforeDetailKey = detailKeyOf(before)
+        const afterDetailKey = detailKeyOf(after)
+        const popup = issues.popupCount > popupCountBefore
+        if (afterScreenKey === node.screenKey) {
+          const dataChanged = afterDetailKey !== beforeDetailKey
+          const effect = dataChanged ? 'data' : 'noop'
+          addEdge(node.id, action, effect, { dataChanged, popup })
+          return
+        }
+
+        const existing = stateByKey.get(afterScreenKey)
+        if (existing) {
+          addEdge(node.id, action, 'revisit', { to: existing.id, popup })
+          return
+        }
+
+        if (states.length >= options.maxStates) {
+          truncated.reachedMaxStates = true
+          budgetStopped = true
+          addEdge(node.id, action, 'budget', { popup })
+          return
+        }
+
+        const nextDepth = node.depth + 1
+        const childId = `S${states.length}`
+        const child = makeState(
+          childId,
+          after,
+          nextDepth,
+          [...node.pathClicks, actionMeta(action)],
+          node.id,
+          null,
+          null,
+        )
+        const effect = after.url !== before.url
+          ? 'navigate'
+          : after.overlayLabels.length > 0 && after.overlayLabels.join('|') !== before.overlayLabels.join('|')
+            ? 'overlay'
+            : 'state'
+        states.push(child)
+        stateByKey.set(child.screenKey, child)
+        addEdge(node.id, action, effect, { to: child.id, popup })
+
+        try {
+          await finishStateArtifacts(child, opened.page)
+        } catch (error) {
+          if (signal?.aborted) throw createAbortError()
+          if (timedOut) return
+          addWarning(`state-${child.id}-artifacts`, `状态 ${child.id} 的截图或动作采集失败：${describeError(error)}`)
+        }
+      } finally {
+        if (opened) await opened.context.close().catch(() => {})
+      }
+    }
+
+    for (let index = 0; index < states.length; index += 1) {
+      if (budgetStopped) break
+      const node = states[index]
+      if (node.depth >= options.maxDepth) {
+        truncated.reachedMaxDepth = true
+        continue
+      }
+      if (states.length >= options.maxStates) {
+        truncated.reachedMaxStates = true
+        budgetStopped = true
+        break
+      }
+      if (!Array.isArray(node.actions) || node.actions.length === 0) {
+        expandedStateIds.add(node.id)
+        continue
+      }
+      for (const action of node.actions) {
+        if (budgetStopped) break
+        if (states.length >= options.maxStates) {
+          truncated.reachedMaxStates = true
+          budgetStopped = true
+          break
+        }
+        if (timedOut) {
+          budgetStopped = true
+          break
+        }
+        await probeAction(node, action)
+        if (signal?.aborted) throw createAbortError()
+        if (timedOut) budgetStopped = true
+      }
+      expandedStateIds.add(node.id)
+    }
+
+    if (options.maxDepth > 0 && states.some((state) => state.depth >= options.maxDepth)) {
+      truncated.reachedMaxDepth = true
+    }
+    truncated.timedOut = timedOut
+    truncated.unexpandedStateCount = states.filter(
+      (state) => state.depth < options.maxDepth && !expandedStateIds.has(state.id),
+    ).length
+
+    if (truncated.reachedMaxStates) {
+      addWarning('limit-states', `状态数量达到上限 ${options.maxStates}，已停止继续探索。`)
+    }
+    if (truncated.reachedMaxDepth) {
+      addWarning('limit-depth', `探索达到深度上限 ${options.maxDepth}，更深的界面状态没有继续展开。`)
+    }
+    if (truncated.reachedActionLimit) {
+      addWarning('limit-actions', `部分状态的可点击元素超过上限 ${options.maxActionsPerState}，只探索了优先级最高的动作。`)
+    }
+    if (timedOut) {
+      addWarning('limit-time', `探索达到时间上限 ${Math.round(options.maxDurationMs / 1000)} 秒，结果是部分结果。`)
+    }
+    if (clickFailureCount > 0) {
+      addWarning('click-failures', `${clickFailureCount} 个动作未能在当前截图中点击成功，已记录但未继续执行。`)
+    }
+    if (pathReplayFailureCount > 0) {
+      addWarning('path-replay', `${pathReplayFailureCount} 次路径重放失败，相关分支已停止继续探索。`)
+    }
+    if (issues.consoleErrorCount > 0 || issues.pageErrorCount > 0) {
+      addWarning(
+        'page-errors',
+        `探索期间页面出现 ${issues.consoleErrorCount} 条 console error、${issues.pageErrorCount} 个未捕获异常。`,
+      )
+    }
+    if (issues.dialogCount > 0) {
+      addWarning('dialogs', `探索期间处理了 ${issues.dialogCount} 个浏览器原生对话框（已自动取消）。`)
+    }
+    if (issues.popupCount > 0) {
+      addWarning('popups', `探索期间拦截并关闭了 ${issues.popupCount} 个新窗口。`)
+    }
+    if (issues.crashCount > 0) {
+      addWarning('crashes', `探索期间页面发生 ${issues.crashCount} 次崩溃。`)
+    }
+
+    const elapsedMs = Date.now() - startedAt
+    const publicStates = states.map((state) => publicStateOf(state))
+    const stats = buildStats({
+      states: publicStates,
+      edges,
+      probeCount,
+      clickFailureCount,
+      pathReplayFailureCount,
+      externalNavigationCount,
+      blockedCandidateCount,
+      dialogCount: issues.dialogCount,
+      popupCount: issues.popupCount,
+      elapsedMs,
+    })
+    const summary = buildSummary(stats, truncated)
+    const resultPath = join(runDir, 'explore.json')
+    const result = {
+      version: 1,
+      generatedAt: new Date().toISOString(),
+      design: {
+        url: designUrl,
+        title: rootCapture?.title || '',
+      },
+      input: {
+        designUrl: options.designUrl,
+        width: options.width,
+        height: options.height,
+        locale: options.locale,
+        colorScheme: options.colorScheme,
+        browserChannel: options.browserChannel,
+        maxDepth: options.maxDepth,
+        maxStates: options.maxStates,
+        maxActionsPerState: options.maxActionsPerState,
+        maxDurationMs: options.maxDurationMs,
+      },
+      entryStateId: entryState.id,
+      states: publicStates,
+      edges,
+      stats,
+      truncated,
+      warnings,
+      outputDir: runDir,
+      resultPath,
+      summary,
+    }
+    await writeFile(resultPath, JSON.stringify(result, null, 2))
+    return result
+  } finally {
+    if (timeoutTimer) clearTimeout(timeoutTimer)
+    removeAbortListener()
+    await browser?.close().catch(() => {})
+  }
+}
+
+/**
+ * Compact result shared by the tool and the Web page. State paths are included;
+ * raw edges and screenshots stay in explore.json and the run directory.
+ *
+ * @param {any} result
+ */
+export function summarizeExploreResult(result) {
+  return {
+    designUrl: result.design.url,
+    title: result.design.title,
+    entryStateId: result.entryStateId,
+    outputDir: result.outputDir,
+    resultPath: result.resultPath,
+    stateCount: result.states.length,
+    edgeCount: result.edges.length,
+    states: result.states,
+    warnings: result.warnings,
+    truncated: result.truncated,
+    stats: {
+      stateCount: result.stats.stateCount,
+      edgeCount: result.stats.edgeCount,
+      transitionCount: result.stats.transitionCount,
+      probeCount: result.stats.probeCount,
+      clickFailureCount: result.stats.clickFailureCount,
+      pathReplayFailureCount: result.stats.pathReplayFailureCount,
+      externalNavigationCount: result.stats.externalNavigationCount,
+      blockedCandidateCount: result.stats.blockedCandidateCount,
+      dialogCount: result.stats.dialogCount,
+      popupCount: result.stats.popupCount,
+      elapsedMs: result.stats.elapsedMs,
+    },
+    summary: result.summary,
+  }
+}
+
+function publicStateOf(state) {
+  return {
+    id: state.id,
+    name: state.name,
+    entry: state.id === 'S0',
+    url: state.url,
+    title: state.title,
+    depth: state.depth,
+    parentStateId: state.parentId || '',
+    headings: state.headings,
+    overlayLabels: state.overlayLabels,
+    isOverlay: state.overlayLabels.length > 0,
+    textSample: state.textSample,
+    pathSummary: state.pathClicks.map((click) => click.label || shortSelector(click.selector)),
+    pathActions: buildPathActions(state.pathClicks),
+    screenshot: state.screenshot || '',
+    screenshotPath: state.screenshotPath || '',
+    replayable: state.replayable !== false,
+  }
+}
+
+function buildPathActions(clicks) {
+  const actions = []
+  for (const click of clicks) {
+    actions.push({ type: 'click', selector: click.selector })
+    actions.push({ type: 'wait', ms: WAIT_AFTER_CLICK_MS })
+  }
+  return actions
+}
+
+function buildStats(values) {
+  const edgeEffects = values.edges.reduce((counts, edge) => {
+    counts[edge.effect] = (counts[edge.effect] || 0) + 1
+    return counts
+  }, {})
+  return {
+    stateCount: values.states.length,
+    edgeCount: values.edges.length,
+    transitionCount: values.edges.filter((edge) => typeof edge.to === 'string').length,
+    probeCount: values.probeCount,
+    clickFailureCount: values.clickFailureCount,
+    pathReplayFailureCount: values.pathReplayFailureCount,
+    externalNavigationCount: values.externalNavigationCount,
+    blockedCandidateCount: values.blockedCandidateCount,
+    dialogCount: values.dialogCount,
+    popupCount: values.popupCount,
+    edgeEffects,
+    elapsedMs: values.elapsedMs,
+  }
+}
+
+function buildSummary(stats, truncated) {
+  const duration = formatDuration(stats.elapsedMs)
+  let summary = `从设计稿入口自动发现 ${stats.stateCount} 个界面状态、${stats.transitionCount} 个状态跳转，尝试 ${stats.probeCount} 次点击，耗时 ${duration}。`
+  if (truncated.timedOut) summary += '探索达到时间上限，当前是部分结果。'
+  else if (truncated.reachedMaxStates) summary += '探索达到状态数量上限，当前是部分结果。'
+  else if (truncated.reachedMaxDepth) summary += '探索达到深度上限，更深层的状态没有继续展开。'
+  return summary
+}
+
+async function settlePage(page) {
+  await page.waitForTimeout(250)
+  await page.waitForLoadState('networkidle', { timeout: 800 }).catch(() => {})
+  await page.waitForTimeout(250)
+}
+
+async function clickAction(page, action, timeout) {
+  await page.locator(action.selector).first().click({ timeout })
+}
+
+async function replayPath(page, clicks) {
+  for (const click of clicks) {
+    await clickAction(page, click, REPLAY_CLICK_TIMEOUT_MS)
+    await settlePage(page)
+  }
+}
+
+function screenKeyOf(capture) {
+  return hashText(`${capture.url}\n${capture.pageSignature}\n${(capture.overlayLabels || []).join('|')}`)
+}
+
+function detailKeyOf(capture) {
+  return hashText(`${capture.structureHash}\n${capture.dataHash}`)
+}
+
+function stateNameOf(capture, id) {
+  const candidates = [
+    capture.overlayLabels?.[0],
+    capture.headings?.[0],
+    capture.title,
+    capture.textSample?.split(' ').slice(0, 10).join(' '),
+  ]
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim() !== '') return clip(candidate.trim(), 80)
+  }
+  return `状态 ${id}`
+}
+
+function shortSelector(selector) {
+  const value = String(selector || '')
+  return value.length > 48 ? `${value.slice(0, 45)}…` : value
+}
+
+function formatDuration(milliseconds) {
+  if (milliseconds < 60000) return `${(milliseconds / 1000).toFixed(1)} 秒`
+  const minutes = Math.floor(milliseconds / 60000)
+  const seconds = Math.round((milliseconds % 60000) / 1000)
+  return `${minutes} 分 ${seconds} 秒`
+}
+
+function isExternalDestination(baseUrl, targetUrl) {
+  try {
+    const base = new URL(baseUrl)
+    const target = new URL(targetUrl)
+    if (base.protocol === 'file:') return target.protocol !== 'file:'
+    if (base.protocol === 'http:' || base.protocol === 'https:') {
+      return target.origin !== base.origin
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+function hashText(value) {
+  return createHash('sha256').update(String(value)).digest('hex')
+}
+
+function readDesignUrl(value) {
+  const url = requiredString(value, 'designUrl')
+  if (url.length > 4096) throw new Error('designUrl 不能超过 4096 个字符')
+  if (!isEntryReference(url)) {
+    throw new Error('designUrl 必须是 http(s)、file:// URL 或本地 HTML 绝对路径')
+  }
+  return url
+}
+
+function requiredString(value, name) {
+  if (typeof value !== 'string' || value.trim() === '') throw new Error(`${name} 必须是非空字符串`)
+  return value.trim()
+}
+
+function readNonEmptyString(value, fallback, name, maxLength) {
+  if (value === undefined || value === null) return fallback
+  if (typeof value !== 'string') throw new Error(`${name} 必须是字符串`)
+  const trimmed = value.trim()
+  if (trimmed === '') throw new Error(`${name} 不能为空`)
+  if (trimmed.length > maxLength) throw new Error(`${name} 不能超过 ${maxLength} 个字符`)
+  return trimmed
+}
+
+function boundedInteger(value, fallback, min, max, name) {
+  if (value === undefined || value === null) return fallback
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${name} 必须是 ${min}–${max} 之间的整数`)
+  }
+  return value
+}
+
+async function loadChromium() {
+  try {
+    const playwright = await import('playwright-core')
+    return playwright.chromium
+  } catch (error) {
+    throw new Error(`缺少 playwright-core 依赖，请在插件目录安装依赖后再试。${messageOf(error)}`)
+  }
+}
+
+function clip(value, length) {
+  return value.length > length ? `${value.slice(0, length - 3)}...` : value
+}
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function messageOf(error) {
+  return errorMessage(error)
+}
+
+function createAbortError() {
+  const error = new Error('design_fidelity_explore 已取消')
+  error.name = 'AbortError'
+  return error
+}
+
+function ensureActive(signal) {
+  if (signal?.aborted) throw createAbortError()
+}

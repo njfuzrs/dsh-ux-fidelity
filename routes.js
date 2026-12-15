@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
 import { comparePages, normalizeActions } from './engine.js'
+import { exploreDesign, normalizeExploreOptions, summarizeExploreResult } from './explore.js'
 import {
   assertEntryAddresses,
   normalizeConfig,
@@ -23,6 +24,7 @@ export const ROUTE_PREFIX = '/dsh-ux-fidelity/api'
 const CONFIG_ROUTE = `${ROUTE_PREFIX}/config`
 const ENVIRONMENT_ROUTE = `${ROUTE_PREFIX}/environment`
 const CHECK_ROUTE = `${ROUTE_PREFIX}/check`
+const EXPLORE_ROUTE = `${ROUTE_PREFIX}/explore`
 const REPORT_ROUTE_PREFIX = `${ROUTE_PREFIX}/report/`
 const BODY_LIMIT_BYTES = 64 * 1024
 const REPORT_FILES = new Map([
@@ -41,6 +43,7 @@ const REPORT_FILES = new Map([
  *   checkEnvironment?: typeof checkEnvironment,
  *   assertEnvironment?: (options: { browserChannel: string }) => Promise<void>,
  *   runCheck?: typeof comparePages,
+ *   runExplore?: typeof exploreDesign,
  *   defaultReportRoot?: string | (() => string | Promise<string>),
  * }} options
  */
@@ -86,6 +89,16 @@ async function handleRequest(req, res, peer, options) {
         return
       }
       await handleCheck(req, res, options)
+      return
+    }
+
+    if (pathname === EXPLORE_ROUTE) {
+      if (req.method !== 'POST') {
+        res.writeHead(405, { allow: 'POST', 'content-type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 POST。' }))
+        return
+      }
+      await handleExplore(req, res, options)
       return
     }
 
@@ -209,6 +222,46 @@ async function handleCheck(req, res, options) {
   const reportDir = dirname(String(result.reportPath))
   const reportUrl = `${REPORT_ROUTE_PREFIX}${Buffer.from(reportDir).toString('base64url')}/report.html`
   sendJson(res, 200, { ...summarizeCheckResult(result), reportUrl })
+}
+
+async function handleExplore(req, res, options) {
+  const body = await readJsonBody(req)
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new SetupError('invalid-body', '请求体必须是一个对象。')
+  }
+  let normalized
+  try {
+    normalized = normalizeExploreOptions(body)
+  } catch (error) {
+    throw new SetupError('explore-invalid', errorMessage(error), 400)
+  }
+  const reportRoot = await resolveReportRoot(body.projectRoot, options)
+  const browserChannel = channelOf(options)
+  const assertEnvironment = typeof options.assertEnvironment === 'function'
+    ? options.assertEnvironment
+    : assertEnvironmentReady
+  const runExplore = typeof options.runExplore === 'function' ? options.runExplore : exploreDesign
+
+  await assertEnvironment({ browserChannel })
+
+  const controller = new AbortController()
+  const canAbort = typeof res.on === 'function' && typeof res.off === 'function'
+  const onClose = () => {
+    if (!res.writableEnded) controller.abort()
+  }
+  if (canAbort) res.on('close', onClose)
+  let result
+  try {
+    result = await runExplore({
+      ...normalized,
+      browserChannel,
+      reportRoot,
+      signal: controller.signal,
+    })
+  } finally {
+    if (canAbort) res.off('close', onClose)
+  }
+  sendJson(res, 200, summarizeExploreResult(result))
 }
 
 async function handleReport(req, res, pathname) {

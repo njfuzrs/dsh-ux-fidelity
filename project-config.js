@@ -173,7 +173,7 @@ export function assertEntryAddresses(config) {
   }
 }
 
-function isEntryReference(value) {
+export function isEntryReference(value) {
   if (isAbsolute(value)) return true
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) {
     try {

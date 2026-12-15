@@ -18,6 +18,7 @@ window.__ModuleLoader__.load({
     const CONFIG_ROUTE = '/dsh-ux-fidelity/api/config'
     const ENVIRONMENT_ROUTE = '/dsh-ux-fidelity/api/environment'
     const CHECK_ROUTE = '/dsh-ux-fidelity/api/check'
+    const EXPLORE_ROUTE = '/dsh-ux-fidelity/api/explore'
     const LAST_PROJECT_KEY = 'dsh-ux-fidelity.last-project'
     const USE_CONFIG_KEY = 'dsh-ux-fidelity.use-project-config'
     const PANEL_SESSION_KEY = 'dsh-ux-fidelity.panel-state.v1'
@@ -161,6 +162,28 @@ window.__ModuleLoader__.load({
       previousStep: '上一步',
       pagesTitle: '页面与状态',
       pagesIntro: '可选：限定要比较的页面区域，或在截图前执行动作，让两边进入同一个状态。留空时比较整个视口，不执行动作。',
+      exploreTitle: '自动分析设计稿',
+      exploreIntro: '在无头 Chrome 中真实打开设计稿并自动点击可见控件，发现可达的页面状态和可重放路径。',
+      exploreStart: '自动分析设计稿',
+      exploreRerun: '重新分析',
+      exploreRetry: '重新分析',
+      exploreRunning: '正在分析…',
+      exploreRunningHint: '正在自动点击设计稿并记录页面状态，复杂页面可能需要几十秒到几分钟。',
+      exploreEnvNotReady: '运行环境未就绪，暂时不能分析设计稿。',
+      exploreDesignRequired: '请先填写有效的设计稿地址。',
+      exploreFailed: '分析失败',
+      exploreInvalidResponse: '分析服务返回了无效的结果。',
+      exploreSummary: '分析结果',
+      exploreEntryBadge: '入口',
+      exploreOverlayBadge: '弹层',
+      exploreDepthBadge: '深度 {n}',
+      exploreEntryPath: '从入口直接开始，无需动作',
+      exploreApply: '采用此路径',
+      exploreApplyEntry: '使用入口状态',
+      exploreAppliedNote: '已把这条路径填入设计稿动作。',
+      exploreWarnings: '注意',
+      exploreNote: '分析只针对设计稿一侧，并且只探索点击动作；数据变体合并为同一页面状态。填入后仍需为“实现页面动作”准备对应路径。',
+      exploreEmpty: '没有发现可重放的新页面状态。',
       designSelectorLabel: '设计稿选择器（可选）',
       appSelectorLabel: '实现页面选择器（可选）',
       selectorHelp: '只比较该选择器匹配的元素；建议设计稿和实现两侧同时填写或同时留空。',
@@ -306,6 +329,28 @@ window.__ModuleLoader__.load({
       previousStep: 'Previous',
       pagesTitle: 'Pages & states',
       pagesIntro: 'Optional: limit the compared region, or run actions before capture so both sides reach the same state. Leave empty to compare the whole viewport with no actions.',
+      exploreTitle: 'Analyze the design source',
+      exploreIntro: 'Open the design source in headless Chrome and click its visible controls to discover reachable page states and replayable paths.',
+      exploreStart: 'Analyze design source',
+      exploreRerun: 'Analyze again',
+      exploreRetry: 'Analyze again',
+      exploreRunning: 'Analyzing…',
+      exploreRunningHint: 'Clicking through the design source and recording page states. Complex prototypes can take tens of seconds to a few minutes.',
+      exploreEnvNotReady: 'The runtime environment is not ready, so the design source cannot be analyzed yet.',
+      exploreDesignRequired: 'Fill in a valid design source first.',
+      exploreFailed: 'Analysis failed',
+      exploreInvalidResponse: 'The analysis service returned an invalid result.',
+      exploreSummary: 'Analysis result',
+      exploreEntryBadge: 'Entry',
+      exploreOverlayBadge: 'Overlay',
+      exploreDepthBadge: 'Depth {n}',
+      exploreEntryPath: 'Starts at the entry with no actions',
+      exploreApply: 'Use this path',
+      exploreApplyEntry: 'Use entry state',
+      exploreAppliedNote: 'This path has been filled into the design actions.',
+      exploreWarnings: 'Notes',
+      exploreNote: 'This analyzes only the design side and only explores click actions; data variants are merged into one page state. The app actions still need a matching path.',
+      exploreEmpty: 'No replayable new page state was discovered.',
       designSelectorLabel: 'Design selector (optional)',
       appSelectorLabel: 'App selector (optional)',
       selectorHelp: 'Compare only the element this selector matches; fill both sides or leave both empty.',
@@ -1011,6 +1056,77 @@ window.__ModuleLoader__.load({
   font-size: 12px;
   line-height: 1.55;
 }
+.dsh-df-explore-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.dsh-df-explore-toolbar .dsh-df-hint { flex: 1 1 240px; }
+.dsh-df-explore-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+.dsh-df-explore-summary {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dsh-df-explore-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-explore-item-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.dsh-df-explore-id {
+  color: var(--dsw-alias-label-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+}
+.dsh-df-explore-name {
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-path {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .dsh-df-summary {
   display: flex;
   flex-direction: column;
@@ -1222,6 +1338,16 @@ button.dsh-df-link {
         && a.colorScheme === b.colorScheme
     }
 
+    function designCaptureKey(form) {
+      return [
+        String(form.designUrl ?? '').trim(),
+        String(form.width ?? ''),
+        String(form.height ?? ''),
+        String(form.locale ?? '').trim(),
+        String(form.colorScheme ?? ''),
+      ].join('\u0001')
+    }
+
     function isEntryReference(value) {
       if (value.startsWith('/') || /^[A-Za-z]:[\\/]/.test(value) || value.startsWith('\\\\')) {
         return true
@@ -1318,8 +1444,50 @@ button.dsh-df-link {
         && Array.isArray(payload.warnings)
     }
 
+    function exploreResultIsValid(payload) {
+      return payload !== null
+        && typeof payload === 'object'
+        && typeof payload.designUrl === 'string'
+        && typeof payload.entryStateId === 'string'
+        && typeof payload.outputDir === 'string'
+        && typeof payload.resultPath === 'string'
+        && typeof payload.summary === 'string'
+        && Array.isArray(payload.states)
+        && payload.states.every((state) => state !== null
+          && typeof state === 'object'
+          && typeof state.id === 'string'
+          && typeof state.name === 'string'
+          && Array.isArray(state.pathSummary)
+          && Array.isArray(state.pathActions))
+        && Array.isArray(payload.warnings)
+        && payload.truncated !== null
+        && typeof payload.truncated === 'object'
+    }
+
     async function requestCheck(payload) {
       const response = await fetch(CHECK_ROUTE, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const text = await response.text()
+      let parsed
+      try {
+        parsed = text === '' ? undefined : JSON.parse(text)
+      } catch {
+        parsed = undefined
+      }
+      if (!response.ok) {
+        const error = new Error(parsed?.message || `${response.status} ${response.statusText}`)
+        if (typeof parsed?.code === 'string') error.code = parsed.code
+        throw error
+      }
+      return parsed
+    }
+
+    async function requestExplore(payload) {
+      const response = await fetch(EXPLORE_ROUTE, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { accept: 'application/json', 'content-type': 'application/json' },
@@ -1760,6 +1928,9 @@ button.dsh-df-link {
         runResult: null,
         runError: '',
         reportOpen: false,
+        explorePhase: 'idle',
+        exploreResult: null,
+        exploreError: '',
       }
     }
 
@@ -1792,6 +1963,13 @@ button.dsh-df-link {
         next.runPhase = 'done'
         next.runResult = saved.runResult
         next.reportOpen = saved.reportOpen === true
+      }
+      if (saved.explorePhase === 'error') {
+        next.explorePhase = 'error'
+        next.exploreError = typeof saved.exploreError === 'string' ? saved.exploreError : ''
+      } else if (saved.explorePhase === 'done' && exploreResultIsValid(saved.exploreResult)) {
+        next.explorePhase = 'done'
+        next.exploreResult = saved.exploreResult
       }
       return next
     }
@@ -1893,6 +2071,11 @@ button.dsh-df-link {
       const [runResult, setRunResult] = usePanelState('runResult')
       const [runError, setRunError] = usePanelState('runError')
       const [reportOpen, setReportOpen] = usePanelState('reportOpen')
+      const [explorePhase, setExplorePhase] = usePanelState('explorePhase')
+      const [exploreResult, setExploreResult] = usePanelState('exploreResult')
+      const [exploreError, setExploreError] = usePanelState('exploreError')
+      const [exploreNotice, setExploreNotice] = React.useState('')
+      const exploreSequence = React.useRef(0)
       const pageRef = React.useRef(null)
       const previousStep = React.useRef(1)
 
@@ -1901,6 +2084,14 @@ button.dsh-df-link {
         setRunResult(null)
         setRunError('')
         setReportOpen(false)
+      }
+
+      const resetExplore = () => {
+        exploreSequence.current += 1
+        setExplorePhase('idle')
+        setExploreResult(null)
+        setExploreError('')
+        setExploreNotice('')
       }
 
       const checkEnvironment = async (options = {}) => {
@@ -1950,6 +2141,7 @@ button.dsh-df-link {
           const payload = await requestConfig('GET', root)
           if (requestSequence.current !== sequence) return
           const nextForm = formFromConfig(payload.config)
+          const previousDesignKey = designCaptureKey(form)
           setProjectRoot(payload.projectRoot)
           setLoadedRoot(payload.projectRoot)
           setConfigPath(payload.configPath)
@@ -1957,6 +2149,7 @@ button.dsh-df-link {
           setRevision(payload.revision ?? null)
           setForm(nextForm)
           setSavedForm(nextForm)
+          if (designCaptureKey(nextForm) !== previousDesignKey) resetExplore()
           safeStorageSet(LAST_PROJECT_KEY, payload.projectRoot)
           setLoadNotice({
             kind: 'info',
@@ -1970,6 +2163,7 @@ button.dsh-df-link {
           setRevision(null)
           setForm(EMPTY_FORM)
           setSavedForm(EMPTY_FORM)
+          resetExplore()
           setFieldErrors({})
           setLoadNotice({ kind: 'error', text: `${t('readFailed')}: ${messageOf(error)}` })
         } finally {
@@ -2121,6 +2315,7 @@ button.dsh-df-link {
         setSaveNotice(null)
         setPendingDiscard(null)
         resetRun()
+        if (key !== 'appUrl') resetExplore()
       }
 
       const toggleConfig = (next) => {
@@ -2143,6 +2338,7 @@ button.dsh-df-link {
           delete next[key]
           return next
         })
+        setExploreNotice('')
         resetRun()
       }
 
@@ -2248,6 +2444,66 @@ button.dsh-df-link {
         }
       }
 
+      const runExplore = async () => {
+        if (explorePhase === 'running' || runPhase === 'running' || busy !== '') return
+        if (envPhase !== 'ready') {
+          setExploreResult(null)
+          setExplorePhase('error')
+          setExploreError(t('exploreEnvNotReady'))
+          return
+        }
+        const validation = validateForm(form, t)
+        setFieldErrors(validation.errors)
+        if (Object.keys(validation.errors).length > 0) {
+          setExploreResult(null)
+          setExplorePhase('error')
+          setExploreError(t('fixFields'))
+          return
+        }
+        const sequence = exploreSequence.current + 1
+        exploreSequence.current = sequence
+        setExplorePhase('running')
+        setExploreError('')
+        setExploreResult(null)
+        setExploreNotice('')
+        try {
+          const payload = await requestExplore({
+            projectRoot: configActive ? projectRoot.trim() : '',
+            designUrl: validation.patch.designUrl,
+            width: validation.patch.width,
+            height: validation.patch.height,
+            locale: validation.patch.locale,
+            colorScheme: validation.patch.colorScheme,
+          })
+          if (exploreSequence.current !== sequence) return
+          if (!exploreResultIsValid(payload)) throw new Error(t('exploreInvalidResponse'))
+          setExploreResult(payload)
+          setExplorePhase('done')
+        } catch (error) {
+          if (exploreSequence.current !== sequence) return
+          setExploreResult(null)
+          setExploreError(`${t('exploreFailed')}: ${messageOf(error)}`)
+          setExplorePhase('error')
+        }
+      }
+
+      const applyExplorePath = (state) => {
+        if (runPhase === 'running' || explorePhase === 'running') return
+        const actions = state && Array.isArray(state.pathActions) ? state.pathActions : []
+        setMapping((previous) => ({
+          ...previous,
+          designActions: actions.length > 0 ? JSON.stringify(actions, null, 2) : '',
+        }))
+        setMappingErrors((previous) => {
+          if (!('designActions' in previous)) return previous
+          const next = { ...previous }
+          delete next.designActions
+          return next
+        })
+        setExploreNotice(t('exploreAppliedNote'))
+        resetRun()
+      }
+
       const loadNoticeView = loadNotice
         ? h('p', {
           className: `dsh-df-notice${loadNotice.kind === 'error' ? ' is-error' : ''}`,
@@ -2334,6 +2590,57 @@ button.dsh-df-link {
       const summaryRow = (label, value) => h('div', { className: 'dsh-df-summary-row', key: label },
         h('span', { className: 'dsh-df-summary-label' }, label),
         h('span', { className: 'dsh-df-summary-value' }, value))
+      const exploreRunning = explorePhase === 'running'
+      const exploreStates = exploreResult && Array.isArray(exploreResult.states) ? exploreResult.states : []
+      const exploreWarnings = exploreResult && Array.isArray(exploreResult.warnings)
+        ? exploreResult.warnings
+        : []
+      const exploreButtonLabel = exploreRunning
+        ? t('exploreRunning')
+        : explorePhase === 'done'
+          ? t('exploreRerun')
+          : explorePhase === 'error'
+            ? t('exploreRetry')
+            : t('exploreStart')
+      const exploreStatus = exploreRunning
+        ? t('exploreRunningHint')
+        : explorePhase === 'error'
+          ? exploreError
+          : exploreNotice
+      const exploreResultView = exploreResult === null
+        ? null
+        : h('div', { className: 'dsh-df-explore-result' },
+          h('p', { className: 'dsh-df-explore-summary' }, exploreResult.summary),
+          exploreWarnings.length > 0
+            ? h('div', { className: 'dsh-df-result-group' },
+              h('h4', { className: 'dsh-df-result-subtitle' }, t('exploreWarnings')),
+              h('ul', { className: 'dsh-df-result-list' },
+                exploreWarnings.map((warning, index) => h('li', { key: `explore-warning-${index}` }, warning))))
+            : null,
+          exploreStates.length === 0
+            ? h('p', { className: 'dsh-df-hint' }, t('exploreEmpty'))
+            : h('ul', { className: 'dsh-df-explore-list' },
+              exploreStates.map((state) => h('li', { key: state.id, className: 'dsh-df-explore-item' },
+                h('div', { className: 'dsh-df-explore-item-head' },
+                  h('code', { className: 'dsh-df-explore-id' }, state.id),
+                  h('strong', { className: 'dsh-df-explore-name' }, state.name || state.title || state.id),
+                  state.entry
+                    ? h('span', { className: 'dsh-df-badge' }, t('exploreEntryBadge'))
+                    : h('span', { className: 'dsh-df-badge' }, t('exploreDepthBadge').replace('{n}', String(state.depth))),
+                  state.isOverlay
+                    ? h('span', { className: 'dsh-df-badge' }, t('exploreOverlayBadge'))
+                    : null),
+                h('p', { className: 'dsh-df-explore-path' },
+                  state.entry
+                    ? t('exploreEntryPath')
+                    : (Array.isArray(state.pathSummary) && state.pathSummary.length > 0
+                      ? state.pathSummary.join(' → ')
+                      : '—')),
+                h('div', { className: 'dsh-df-explore-item-foot' },
+                  h(Button, {
+                    onClick: () => applyExplorePath(state),
+                    disabled: exploreRunning || runPhase === 'running',
+                  }, state.entry ? t('exploreApplyEntry') : t('exploreApply')))))))
       const flowActions = step === 1
         ? [
           h(Button, {
@@ -2668,7 +2975,7 @@ button.dsh-df-link {
 
           ) : null,
 
-          step === 2 ? h('section', { className: 'dsh-df-card', 'aria-busy': runPhase === 'running' },
+          step === 2 ? h('section', { className: 'dsh-df-card', 'aria-busy': runPhase === 'running' || explorePhase === 'running' },
             h('div', { className: 'dsh-df-card-head' },
               h('h2', {
                 id: 'dsh-df-step-title-2',
@@ -2676,6 +2983,26 @@ button.dsh-df-link {
                 tabIndex: -1,
               }, t('pagesTitle'))),
             h('p', { className: 'dsh-df-copy' }, t('pagesIntro')),
+            h('div', { className: 'dsh-df-group' },
+              h('h3', { className: 'dsh-df-group-title' }, t('exploreTitle')),
+              h('p', { className: 'dsh-df-copy' }, t('exploreIntro')),
+              envPhase !== 'ready'
+                ? h('p', { className: 'dsh-df-notice is-error' }, t('exploreEnvNotReady'))
+                : null,
+              h('div', { className: 'dsh-df-explore-toolbar' },
+                h(Button, {
+                  onClick: () => { void runExplore() },
+                  primary: true,
+                  disabled: exploreRunning || runPhase === 'running' || busy !== ''
+                    || envPhase !== 'ready' || (configActive && !isLoaded),
+                }, exploreButtonLabel),
+                h('p', { className: 'dsh-df-hint' }, t('exploreNote'))),
+              h('p', {
+                className: `dsh-df-run-status${explorePhase === 'error' ? ' is-error' : ''}`,
+                role: explorePhase === 'error' ? 'alert' : 'status',
+                'aria-live': 'polite',
+              }, exploreStatus),
+              exploreResultView),
             h('div', { className: 'dsh-df-group' },
               h('div', { className: 'dsh-df-grid' },
                 h(Field, {

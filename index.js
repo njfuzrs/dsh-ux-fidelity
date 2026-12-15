@@ -8,6 +8,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 
 import { comparePages } from './engine.js'
 import { assertEnvironmentReady, checkEnvironment, renderEnvironmentResult } from './environment.js'
+import { exploreDesign, summarizeExploreResult } from './explore.js'
 import { readProjectConfig, saveProjectConfig } from './project-config.js'
 import { registerProjectRoutes } from './routes.js'
 import { summarizeCheckResult } from './summarize-result.js'
@@ -332,6 +333,210 @@ const ENVIRONMENT_RESULT_SCHEMA = {
   },
 }
 
+const EXPLORE_PARAMETERS = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['designUrl'],
+  properties: {
+    designUrl: {
+      type: 'string',
+      description: '设计稿 URL、file:// URL 或本地 HTML 绝对路径。',
+    },
+    maxDepth: {
+      type: 'integer',
+      minimum: 0,
+      maximum: 5,
+      description: '从入口最多点击多少步，默认 2。',
+    },
+    maxStates: {
+      type: 'integer',
+      minimum: 1,
+      maximum: 100,
+      description: '最多保留多少个界面状态，默认 12。',
+    },
+    maxActionsPerState: {
+      type: 'integer',
+      minimum: 1,
+      maximum: 60,
+      description: '每个状态最多尝试多少个可点击元素，默认 20。',
+    },
+    maxDurationMs: {
+      type: 'integer',
+      minimum: 10000,
+      maximum: 900000,
+      description: '本次探索的时间上限，默认 240000ms。',
+    },
+    width: {
+      type: 'integer',
+      minimum: 320,
+      maximum: 3840,
+      description: '浏览器视口宽度，默认 1440。',
+    },
+    height: {
+      type: 'integer',
+      minimum: 240,
+      maximum: 3000,
+      description: '浏览器视口高度，默认 900。',
+    },
+    locale: {
+      type: 'string',
+      description: '浏览器 locale，默认 zh-CN。',
+    },
+    colorScheme: {
+      type: 'string',
+      enum: ['light', 'dark'],
+      description: '浏览器 prefers-color-scheme，默认 light。',
+    },
+    outputDir: {
+      type: 'string',
+      description: '探索结果根目录。相对路径按当前会话工作区解析；省略时写入工作区的 dsh-ux-fidelity-reports/。',
+    },
+  },
+}
+
+const EXPLORE_ACTION_SCHEMA = {
+  type: 'array',
+  description: '从入口到达该状态的动作序列；可直接作为 designActions 使用。',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['type'],
+    properties: {
+      type: { type: 'string', enum: ['click', 'fill', 'press', 'waitFor', 'wait'] },
+      selector: { type: 'string' },
+      ms: { type: 'integer' },
+    },
+  },
+}
+
+const EXPLORE_STATE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'id',
+    'name',
+    'entry',
+    'url',
+    'title',
+    'depth',
+    'parentStateId',
+    'headings',
+    'overlayLabels',
+    'isOverlay',
+    'textSample',
+    'pathSummary',
+    'pathActions',
+    'screenshot',
+    'screenshotPath',
+    'replayable',
+  ],
+  properties: {
+    id: { type: 'string' },
+    name: { type: 'string' },
+    entry: { type: 'boolean' },
+    url: { type: 'string' },
+    title: { type: 'string' },
+    depth: { type: 'integer' },
+    parentStateId: { type: 'string' },
+    headings: { type: 'array', items: { type: 'string' } },
+    overlayLabels: { type: 'array', items: { type: 'string' } },
+    isOverlay: { type: 'boolean' },
+    textSample: { type: 'string' },
+    pathSummary: { type: 'array', items: { type: 'string' } },
+    pathActions: EXPLORE_ACTION_SCHEMA,
+    screenshot: { type: 'string' },
+    screenshotPath: { type: 'string' },
+    replayable: { type: 'boolean' },
+  },
+}
+
+const EXPLORE_RESULT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'designUrl',
+    'title',
+    'entryStateId',
+    'outputDir',
+    'resultPath',
+    'stateCount',
+    'edgeCount',
+    'states',
+    'warnings',
+    'truncated',
+    'stats',
+    'summary',
+  ],
+  properties: {
+    designUrl: { type: 'string' },
+    title: { type: 'string' },
+    entryStateId: { type: 'string' },
+    outputDir: { type: 'string' },
+    resultPath: { type: 'string' },
+    stateCount: { type: 'integer' },
+    edgeCount: { type: 'integer' },
+    states: { type: 'array', items: EXPLORE_STATE_SCHEMA },
+    warnings: { type: 'array', items: { type: 'string' } },
+    truncated: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'maxDepth',
+        'maxStates',
+        'maxActionsPerState',
+        'maxDurationMs',
+        'reachedMaxDepth',
+        'reachedMaxStates',
+        'reachedActionLimit',
+        'timedOut',
+        'unexpandedStateCount',
+      ],
+      properties: {
+        maxDepth: { type: 'integer' },
+        maxStates: { type: 'integer' },
+        maxActionsPerState: { type: 'integer' },
+        maxDurationMs: { type: 'integer' },
+        reachedMaxDepth: { type: 'boolean' },
+        reachedMaxStates: { type: 'boolean' },
+        reachedActionLimit: { type: 'boolean' },
+        timedOut: { type: 'boolean' },
+        unexpandedStateCount: { type: 'integer' },
+      },
+    },
+    stats: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'stateCount',
+        'edgeCount',
+        'transitionCount',
+        'probeCount',
+        'clickFailureCount',
+        'pathReplayFailureCount',
+        'externalNavigationCount',
+        'blockedCandidateCount',
+        'dialogCount',
+        'popupCount',
+        'elapsedMs',
+      ],
+      properties: {
+        stateCount: { type: 'integer' },
+        edgeCount: { type: 'integer' },
+        transitionCount: { type: 'integer' },
+        probeCount: { type: 'integer' },
+        clickFailureCount: { type: 'integer' },
+        pathReplayFailureCount: { type: 'integer' },
+        externalNavigationCount: { type: 'integer' },
+        blockedCandidateCount: { type: 'integer' },
+        dialogCount: { type: 'integer' },
+        popupCount: { type: 'integer' },
+        elapsedMs: { type: 'integer' },
+      },
+    },
+    summary: { type: 'string' },
+  },
+}
+
 export function apply(ctx, rawConfig) {
   const config = resolveConfig(rawConfig)
   const active = new Set()
@@ -361,6 +566,11 @@ export function apply(ctx, rawConfig) {
   ctx.effect(
     () => ctx.tools.register(createEnvironmentTool(config)),
     'dsh-ux-fidelity: design_fidelity_environment tool',
+  )
+
+  ctx.effect(
+    () => ctx.tools.register(createExploreTool(ctx, config, active)),
+    'dsh-ux-fidelity: design_fidelity_explore tool',
   )
 }
 
@@ -482,6 +692,50 @@ function createEnvironmentTool(config) {
   }
 }
 
+function createExploreTool(ctx, config, active) {
+  return {
+    name: 'design_fidelity_explore',
+    description:
+      'Explore a design HTML prototype by actually opening and clicking it in headless Chrome. '
+      + 'It returns a graph-derived list of reachable UI states and shortest replayable click paths, '
+      + 'with each state screenshot path and an action sequence that can be used as designActions. '
+      + 'Use this before manually writing designActions: pick a discovered state, apply its path, then compare. '
+      + 'The explorer merges data variants into one page-level state and records data-only changes as edges. '
+      + 'It only clicks visible controls; forms, login, file uploads, and data setup are not explored. '
+      + 'It stores screenshots and explore.json locally, does not start servers or sign in, and requires Google Chrome. '
+      + 'Bound exploration with maxDepth, maxStates, maxActionsPerState, and maxDurationMs; larger limits take longer. '
+      + 'Only the design side is explored by this tool; implementation-side action mapping is a separate step.',
+    parameters: EXPLORE_PARAMETERS,
+    output: {
+      schema: EXPLORE_RESULT_SCHEMA,
+      render: renderExploreResult,
+    },
+    async execute(args, exec) {
+      const input = args && typeof args === 'object' ? args : {}
+      await assertEnvironmentReady({ browserChannel: config.browserChannel })
+      const workspace = workspaceFor(ctx, exec)
+      const reportRoot = resolveReportRoot(input, workspace)
+      const controller = new AbortController()
+      const signal = exec?.signal
+        ? AbortSignal.any([exec.signal, controller.signal])
+        : controller.signal
+      const done = exploreDesign({
+        ...input,
+        browserChannel: config.browserChannel,
+        reportRoot,
+        signal,
+      })
+      const entry = { controller, done }
+      active.add(entry)
+      try {
+        return summarizeExploreResult(await done)
+      } finally {
+        active.delete(entry)
+      }
+    },
+  }
+}
+
 function renderResult(_args, value) {
   const lines = [
     '**UX还原度检查完成**',
@@ -525,6 +779,46 @@ function renderResult(_args, value) {
   }
 
   lines.push('', `报告：${value.reportPath}`, '', '候选元素是按差异区域选取的 DOM 线索，未必是两边同一语义组件；请结合报告中的截图确认。')
+  return [{ type: 'text', text: lines.join('\n') }]
+}
+
+function renderExploreResult(_args, value) {
+  const lines = [
+    '**设计稿页面地图已生成**',
+    '',
+    value.summary,
+    '',
+    `- 界面状态：${value.stateCount} 个`,
+    `- 动作边：${value.edgeCount} 条`,
+    `- 输出目录：${value.outputDir}`,
+    `- 完整图：${value.resultPath}`,
+  ]
+  const statesToShow = value.states.slice(0, 40)
+  if (statesToShow.length > 0) {
+    lines.push('', '**可重放路径**')
+    for (const state of statesToShow) {
+      if (state.entry) {
+        lines.push(`- ${state.id} · ${state.name} · 入口状态，无需动作`)
+        continue
+      }
+      lines.push(`- ${state.id} · ${state.name} · 深度 ${state.depth} · ${state.pathSummary.join(' → ') || '—'}`)
+      const clicks = state.pathActions
+        .filter((action) => action.type === 'click')
+        .map((action) => `click \`${inlineCode(action.selector)}\``)
+      if (clicks.length > 0) lines.push(`  动作：${clicks.join(' → ')}`)
+    }
+    if (value.states.length > statesToShow.length) {
+      lines.push(`- 还有 ${value.states.length - statesToShow.length} 个状态未在消息中展开，请查看完整图。`)
+    }
+  }
+  if (value.warnings.length > 0) {
+    lines.push('', '**注意**')
+    for (const warning of value.warnings) lines.push(`- ${warning}`)
+  }
+  lines.push(
+    '',
+    '这些路径只驱动设计稿一侧。自动探索只执行点击动作；表单填写、登录态和数据准备仍需另行处理。',
+  )
   return [{ type: 'text', text: lines.join('\n') }]
 }
 

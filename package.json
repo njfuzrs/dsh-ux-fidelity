@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Compare a design HTML prototype with a running page using pixel diff and computed-style evidence, then write a local report.",
+  "description": "Compare a design HTML prototype with a running page using pixel diff and computed-style evidence, and explore the design source into a replayable state map.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -13,6 +13,7 @@
   "files": [
     "index.js",
     "engine.js",
+    "explore.js",
     "inpage.js",
     "report.js",
     "project-config.js",
@@ -27,7 +28,7 @@
     "README.md"
   ],
   "scripts": {
-    "check": "node --check index.js && node --check engine.js && node --check inpage.js && node --check report.js && node --check project-config.js && node --check environment.js && node --check summarize-result.js && node --check routes.js && node --check client.js && node --check cli.js",
+    "check": "node --check index.js && node --check engine.js && node --check explore.js && node --check inpage.js && node --check report.js && node --check project-config.js && node --check environment.js && node --check summarize-result.js && node --check routes.js && node --check client.js && node --check cli.js",
     "test": "node --test tests/*.test.js",
     "smoke": "node --test tests/engine-smoke.test.js"
   },

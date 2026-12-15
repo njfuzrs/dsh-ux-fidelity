@@ -1,4 +1,4 @@
-# One row: the design_fidelity_check tool and its browser settings.
+# One row: the UX fidelity tools (check, setup, environment, explore) and their browser settings.
 #
 # Config keys:
 #   browserChannel  Chrome channel launched by playwright-core; "chrome" uses

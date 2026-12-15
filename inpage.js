@@ -669,3 +669,621 @@ export function collectTextElements(params) {
     return parts.join(' > ')
   }
 }
+
+/**
+ * Find visible clickable elements and return stable, replayable click targets.
+ * The selector is only used to drive the design prototype during exploration;
+ * the semantic role/name is kept separately so a later implementation-side
+ * mapper does not have to understand the prototype's private attributes.
+ *
+ * @param {{ maxActions?: number, maxElements?: number }} [params]
+ */
+export function collectExplorationActions(params = {}) {
+  const maxActions = Number.isInteger(params.maxActions) && params.maxActions > 0 ? params.maxActions : 20
+  const maxElements = Number.isInteger(params.maxElements) && params.maxElements > 0 ? params.maxElements : 8000
+  const INTERACTIVE_ROLES = new Set([
+    'button',
+    'link',
+    'tab',
+    'menuitem',
+    'menuitemcheckbox',
+    'menuitemradio',
+    'option',
+    'checkbox',
+    'radio',
+    'switch',
+    'summary',
+  ])
+  const SKIP_TAGS = new Set([
+    'script',
+    'style',
+    'noscript',
+    'template',
+    'svg',
+    'path',
+    'circle',
+    'rect',
+    'line',
+    'polyline',
+    'polygon',
+    'defs',
+    'use',
+    'img',
+    'input',
+    'select',
+    'textarea',
+    'option',
+  ])
+  const EXPLICIT_ATTRIBUTES = ['onclick', 'onmousedown', 'data-act', 'data-action', 'aria-haspopup']
+
+  const normalize = (value) => String(value ?? '').replace(/\s+/g, ' ').trim()
+  const clip = (value, length) => (value.length > length ? `${value.slice(0, length - 1)}…` : value)
+
+  function isVisible(element) {
+    if (!(element instanceof Element)) return false
+    const rect = element.getBoundingClientRect()
+    if (rect.width <= 1 || rect.height <= 1) return false
+    const style = getComputedStyle(element)
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false
+    if (Number(style.opacity) === 0) return false
+    return true
+  }
+
+  function accessibleName(element) {
+    const labelledBy = normalize(element.getAttribute('aria-labelledby'))
+    if (labelledBy !== '') {
+      const labelled = labelledBy
+        .split(/\s+/)
+        .map((id) => document.getElementById(id))
+        .filter(Boolean)
+        .map((node) => normalize(node.textContent))
+        .join(' ')
+      if (labelled !== '') return labelled
+    }
+    const ariaLabel = normalize(element.getAttribute('aria-label'))
+    if (ariaLabel !== '') return ariaLabel
+    const title = normalize(element.getAttribute('title'))
+    if (title !== '') return title
+    const text = normalize(element.innerText || element.textContent || '')
+    if (text !== '') return text
+    return normalize(element.getAttribute('value') || element.getAttribute('alt') || '')
+  }
+
+  function implicitRole(element) {
+    const tag = element.tagName.toLowerCase()
+    if (tag === 'a' && element.hasAttribute('href')) return 'link'
+    if (tag === 'button' || tag === 'summary') return 'button'
+    return ''
+  }
+
+  function linkIsNotAFlight(element) {
+    if (element.tagName !== 'A' || !element.hasAttribute('href')) return true
+    if (element.hasAttribute('download')) return false
+    if (element.getAttribute('target') === '_blank') return false
+    const href = element.getAttribute('href') || ''
+    if (href.trim() === '' || href.trim() === '#') return true
+    if (/^\s*javascript:/i.test(href)) return false
+    let resolved
+    try {
+      resolved = new URL(href, location.href)
+    } catch {
+      return false
+    }
+    if (!['http:', 'https:', 'file:'].includes(resolved.protocol)) return false
+    if (location.protocol === 'file:') return resolved.protocol === 'file:'
+    if (location.protocol === 'http:' || location.protocol === 'https:') {
+      return resolved.origin === location.origin
+    }
+    return true
+  }
+
+  function hitTestBlocked(element, rect) {
+    const left = Math.max(0, rect.left)
+    const top = Math.max(0, rect.top)
+    const right = Math.min(window.innerWidth, rect.right)
+    const bottom = Math.min(window.innerHeight, rect.bottom)
+    if (right - left < 1 || bottom - top < 1) return false
+    const x = Math.min(window.innerWidth - 1, Math.max(1, rect.left + rect.width / 2))
+    const y = Math.min(window.innerHeight - 1, Math.max(1, rect.top + rect.height / 2))
+    if (x < left || x > right || y < top || y > bottom) return false
+    const topmost = document.elementFromPoint(x, y)
+    if (!topmost) return false
+    return topmost !== element && !element.contains(topmost)
+  }
+
+  function selectorFor(element) {
+    const root = element.getRootNode()
+    const queryRoot = root && typeof root.querySelectorAll === 'function' ? root : document
+    const isUnique = (selector) => {
+      try {
+        return queryRoot.querySelectorAll(selector).length === 1
+      } catch {
+        return false
+      }
+    }
+    const tag = element.tagName.toLowerCase()
+    const ownSelector = () => {
+      if (element.id) {
+        const selector = `#${CSS.escape(element.id)}`
+        if (isUnique(selector)) return selector
+      }
+      const classes = Array.from(element.classList).filter((name) => name.length <= 60).slice(0, 4)
+      if (classes.length > 0) {
+        const selector = `${tag}.${classes.map((name) => CSS.escape(name)).join('.')}`
+        if (isUnique(selector)) return selector
+      }
+      const attributeNames = Array.from(element.attributes)
+        .map((attribute) => attribute.name)
+        .filter((name) => name.startsWith('data-') || ['aria-label', 'role', 'title', 'name', 'href'].includes(name))
+      for (const name of attributeNames) {
+        const value = element.getAttribute(name)
+        if (value === null || value === '') continue
+        const escaped = String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+        const selector = `${tag}[${name}="${escaped}"]`
+        if (isUnique(selector)) return selector
+      }
+      return null
+    }
+    const direct = ownSelector()
+    if (direct) return direct
+
+    const relativePath = (ancestor, target) => {
+      const parts = []
+      let current = target
+      while (current && current !== ancestor) {
+        let index = 1
+        let previous = current.previousElementSibling
+        while (previous) {
+          if (previous.tagName === current.tagName) index += 1
+          previous = previous.previousElementSibling
+        }
+        parts.unshift(`${current.tagName.toLowerCase()}:nth-of-type(${index})`)
+        current = current.parentElement
+      }
+      return parts.join(' > ')
+    }
+
+    let ancestor = element.parentElement
+    let depth = 0
+    while (ancestor && depth < 4) {
+      const ancestorTag = ancestor.tagName.toLowerCase()
+      let ancestorSelector = null
+      if (ancestor.id) {
+        const candidate = `#${CSS.escape(ancestor.id)}`
+        if (isUnique(candidate)) ancestorSelector = candidate
+      }
+      if (!ancestorSelector) {
+        const classes = Array.from(ancestor.classList).filter((name) => name.length <= 60).slice(0, 3)
+        if (classes.length > 0) {
+          const candidate = `${ancestorTag}.${classes.map((name) => CSS.escape(name)).join('.')}`
+          if (isUnique(candidate)) ancestorSelector = candidate
+        }
+      }
+      if (ancestorSelector) {
+        const candidate = `${ancestorSelector} > ${relativePath(ancestor, element)}`
+        if (isUnique(candidate)) return candidate
+      }
+      ancestor = ancestor.parentElement
+      depth += 1
+    }
+
+    const parts = []
+    let current = element
+    while (current && current.nodeType === 1 && parts.length < 7) {
+      let index = 1
+      let previous = current.previousElementSibling
+      while (previous) {
+        if (previous.tagName === current.tagName) index += 1
+        previous = previous.previousElementSibling
+      }
+      parts.unshift(`${current.tagName.toLowerCase()}:nth-of-type(${index})`)
+      current = current.parentElement
+    }
+    return parts.join(' > ')
+  }
+
+  const candidates = []
+  let scannedElements = 0
+  let blocked = 0
+  let skippedExternal = 0
+  let scanTruncated = false
+  let order = 0
+
+  function visit(node) {
+    if (scanTruncated || !node) return
+    if (node.nodeType !== 1) {
+      const children = node.childNodes
+      if (children) for (const child of children) visit(child)
+      return
+    }
+    const element = node
+    const tag = element.tagName.toLowerCase()
+    if (SKIP_TAGS.has(tag)) return
+    scannedElements += 1
+    if (scannedElements > maxElements) {
+      scanTruncated = true
+      return
+    }
+    if (element.closest('[inert], [aria-hidden="true"]')) return
+
+    if (isVisible(element)) {
+      const style = getComputedStyle(element)
+      const native = (tag === 'a' && element.hasAttribute('href')) || tag === 'button' || tag === 'summary'
+      const explicitRole = (element.getAttribute('role') || '').trim().toLowerCase()
+      const role = explicitRole || implicitRole(element)
+      const hasExplicitAttribute = EXPLICIT_ATTRIBUTES.some((name) => element.hasAttribute(name))
+      const pointer = style.cursor === 'pointer'
+      const isCandidate = native || INTERACTIVE_ROLES.has(role) || hasExplicitAttribute || pointer
+      if (isCandidate
+        && !element.hasAttribute('disabled')
+        && element.getAttribute('aria-disabled') !== 'true'
+        && !element.closest('[contenteditable="true"]')
+        && linkIsNotAFlight(element)) {
+        const name = accessibleName(element)
+        const explicit = native || INTERACTIVE_ROLES.has(role) || hasExplicitAttribute
+        if (name !== '' || explicit) {
+          const rect = element.getBoundingClientRect()
+          if (hitTestBlocked(element, rect)) {
+            blocked += 1
+          } else {
+            const roleScore = {
+              link: 100,
+              tab: 110,
+              menuitem: 105,
+              menuitemcheckbox: 105,
+              menuitemradio: 105,
+              button: 90,
+              summary: 80,
+              option: 70,
+              checkbox: 60,
+              radio: 60,
+              switch: 60,
+            }
+            let score = roleScore[role] || (native ? 90 : 50)
+            if (native) score += 5
+            if (element.closest('nav, [role="navigation"], [role="tablist"], [role="menubar"], [role="menu"], header, [role="banner"]')) {
+              score += 25
+            }
+            if (element.closest('[role="dialog"], [aria-modal="true"], dialog')) score += 20
+            if (name !== '' && name.length <= 60) score += 5
+            const selector = selectorFor(element)
+            candidates.push({
+              selector,
+              label: clip(name, 80),
+              name: clip(name, 160),
+              role,
+              tag,
+              explicit,
+              pointer,
+              score,
+              order: order++,
+              element,
+            })
+          }
+        }
+      } else if (tag === 'a' && element.hasAttribute('href') && !linkIsNotAFlight(element)) {
+        skippedExternal += 1
+      }
+    }
+
+    if (element.shadowRoot) {
+      for (const child of element.shadowRoot.children) visit(child)
+    }
+    for (const child of element.children) visit(child)
+  }
+
+  if (document.body) visit(document.body)
+
+  const candidateByElement = new Map(candidates.map((candidate) => [candidate.element, candidate]))
+  const nestedFiltered = candidates.filter((candidate) => {
+    let parent = candidate.element.parentElement
+    while (parent) {
+      const ancestor = candidateByElement.get(parent)
+      if (ancestor) {
+        if (!candidate.explicit) return false
+        if (ancestor.tag === 'button' || ancestor.tag === 'a' || ancestor.tag === 'summary' || INTERACTIVE_ROLES.has(ancestor.role)) {
+          return false
+        }
+      }
+      parent = parent.parentElement
+    }
+    return true
+  })
+
+  const unique = new Map()
+  for (const candidate of nestedFiltered) {
+    if (candidate.selector === '' || unique.has(candidate.selector)) continue
+    unique.set(candidate.selector, candidate)
+  }
+  const sorted = Array.from(unique.values()).sort((a, b) => b.score - a.score || a.order - b.order)
+  const selected = sorted.slice(0, maxActions)
+  return {
+    actions: selected.map((candidate) => ({
+      selector: candidate.selector,
+      label: candidate.label,
+      role: candidate.role,
+      tag: candidate.tag,
+      name: candidate.name,
+    })),
+    totalActions: sorted.length,
+    blocked,
+    skippedExternal,
+    scannedElements,
+    truncated: sorted.length > selected.length || scanTruncated,
+  }
+}
+
+/**
+ * Capture a compact, comparable description of the currently rendered UI.
+ * The structural hash is based on the visible element skeleton, roles,
+ * headings, interactive labels and ARIA selected state. It intentionally does
+ * not include arbitrary body text, so selecting a different data row does not
+ * turn every data permutation into a new page.
+ *
+ * @param {{ maxText?: number, maxElements?: number }} [params]
+ */
+export function captureExplorationState(params = {}) {
+  const maxText = Number.isInteger(params.maxText) && params.maxText > 0 ? params.maxText : 4000
+  const maxElements = Number.isInteger(params.maxElements) && params.maxElements > 0 ? params.maxElements : 6000
+  const INTERACTIVE_ROLES = new Set([
+    'button',
+    'link',
+    'tab',
+    'menuitem',
+    'menuitemcheckbox',
+    'menuitemradio',
+    'option',
+    'checkbox',
+    'radio',
+    'switch',
+    'summary',
+  ])
+  const SKIP_TAGS = new Set([
+    'script',
+    'style',
+    'noscript',
+    'template',
+    'svg',
+    'img',
+    'canvas',
+    'input',
+    'select',
+    'textarea',
+    'option',
+  ])
+  const STATE_ATTRIBUTES = [
+    'aria-selected',
+    'aria-current',
+    'aria-expanded',
+    'aria-pressed',
+    'aria-checked',
+    'aria-modal',
+    'aria-haspopup',
+    'open',
+  ]
+  const STATE_CLASS_NAMES = new Set([
+    'on',
+    'off',
+    'active',
+    'inactive',
+    'selected',
+    'unselected',
+    'current',
+    'open',
+    'opened',
+    'closed',
+    'show',
+    'shown',
+    'hide',
+    'hidden',
+    'visible',
+    'invisible',
+    'expanded',
+    'collapsed',
+    'disabled',
+    'enabled',
+  ])
+
+  const normalize = (value) => String(value ?? '').replace(/\s+/g, ' ').trim()
+  const clip = (value, length) => (value.length > length ? `${value.slice(0, length - 1)}…` : value)
+
+  function createHasher() {
+    let a = 0x811c9dc5
+    let b = 0x9e3779b9
+    return {
+      feed(value) {
+        const text = String(value)
+        for (let index = 0; index < text.length; index += 1) {
+          const code = text.charCodeAt(index)
+          a = Math.imul(a ^ code, 0x01000193)
+          b = Math.imul(b ^ code, 0x85ebca6b)
+          b = Math.imul(b ^ (b >>> 13), 0xc2b2ae35)
+        }
+        a = Math.imul(a ^ 0x1f, 0x01000193)
+        b = Math.imul(b ^ 0x1f, 0x85ebca6b)
+      },
+      hex() {
+        return `${(a >>> 0).toString(16).padStart(8, '0')}${(b >>> 0).toString(16).padStart(8, '0')}`
+      },
+    }
+  }
+
+  function isVisible(element) {
+    const rect = element.getBoundingClientRect()
+    if (rect.width <= 1 || rect.height <= 1) return false
+    const style = getComputedStyle(element)
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false
+    if (Number(style.opacity) === 0) return false
+    return true
+  }
+
+  function accessibleName(element) {
+    const labelledBy = normalize(element.getAttribute('aria-labelledby'))
+    if (labelledBy !== '') {
+      const labelled = labelledBy
+        .split(/\s+/)
+        .map((id) => document.getElementById(id))
+        .filter(Boolean)
+        .map((node) => normalize(node.textContent))
+        .join(' ')
+      if (labelled !== '') return labelled
+    }
+    const ariaLabel = normalize(element.getAttribute('aria-label'))
+    if (ariaLabel !== '') return ariaLabel
+    const tag = element.tagName.toLowerCase()
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') {
+      return normalize(element.getAttribute('placeholder') || element.getAttribute('value') || '')
+    }
+    return normalize(element.innerText || element.textContent || '')
+  }
+
+  const structure = createHasher()
+  const layout = createHasher()
+  const tokens = {
+    headings: [],
+    overlayLabels: [],
+  }
+  let visibleElements = 0
+  let truncated = false
+
+  function visit(node) {
+    if (truncated || !node) return
+    if (node.nodeType !== 1) {
+      if (node.childNodes) for (const child of node.childNodes) visit(child)
+      return
+    }
+    const element = node
+    const tag = element.tagName.toLowerCase()
+    if (SKIP_TAGS.has(tag)) return
+    if (element.closest('[inert]')) return
+    if (!isVisible(element)) return
+
+    visibleElements += 1
+    if (visibleElements > maxElements) {
+      truncated = true
+      return
+    }
+
+    const explicitRole = (element.getAttribute('role') || '').trim().toLowerCase()
+    const implicit = tag === 'a' && element.hasAttribute('href')
+      ? 'link'
+      : tag === 'button' || tag === 'summary' ? 'button' : ''
+    const role = explicitRole || implicit
+    const nativeInteractive = (tag === 'a' && element.hasAttribute('href')) || tag === 'button' || tag === 'summary'
+    const interactive = nativeInteractive || INTERACTIVE_ROLES.has(role)
+    const heading = /^h[1-6]$/.test(tag) || role === 'heading'
+    const dialog = tag === 'dialog' || role === 'dialog' || role === 'alertdialog' || element.getAttribute('aria-modal') === 'true'
+
+    structure.feed(`<${tag}`)
+    if (role) structure.feed(` role=${role}`)
+    if (element.id && (dialog || heading)) structure.feed(` id=${element.id}`)
+    const stateTokens = []
+    for (const name of STATE_ATTRIBUTES) {
+      const value = element.getAttribute(name)
+      if (value !== null && value !== '' && value !== 'false') {
+        structure.feed(` ${name}=${value}`)
+        stateTokens.push(`${name}=${value}`)
+      }
+    }
+
+    if (heading) {
+      const headingText = clip(accessibleName(element), 100)
+      structure.feed(` heading=${headingText}`)
+      if (headingText !== '' && tokens.headings.length < 12 && !tokens.headings.includes(headingText)) {
+        tokens.headings.push(headingText)
+      }
+    } else if (interactive) {
+      const nameText = clip(accessibleName(element), 100)
+      structure.feed(` name=${nameText}`)
+    }
+
+    if (dialog) {
+      const dialogLabel = clip(accessibleName(element), 100)
+      structure.feed(` dialog=${dialogLabel}`)
+      if (dialogLabel !== '' && tokens.overlayLabels.length < 8 && !tokens.overlayLabels.includes(dialogLabel)) {
+        tokens.overlayLabels.push(dialogLabel)
+      }
+    }
+
+    layout.feed(`<${tag}`)
+    if (role) layout.feed(` role=${role}`)
+    if (element.id && (dialog || heading)) layout.feed(` id=${element.id}`)
+    for (const token of stateTokens) layout.feed(` ${token}`)
+    if (dialog) layout.feed(` dialog=${clip(accessibleName(element), 100)}`)
+
+    if (element.shadowRoot) {
+      for (const child of element.shadowRoot.children) visit(child)
+    }
+    for (const child of element.children) visit(child)
+  }
+
+  if (document.body) visit(document.body)
+
+  const visibleText = normalize(document.body?.innerText || '')
+  const dataHasher = createHasher()
+  dataHasher.feed(visibleText.slice(0, maxText))
+
+  const panelSignatures = collectPanelSignatures()
+  const layoutHash = layout.hex()
+  const pageSignature = panelSignatures.length > 0
+    ? `panels:${panelSignatures.join(' | ')}`
+    : `layout:${layoutHash}`
+
+  return {
+    url: location.href,
+    title: document.title,
+    headings: tokens.headings,
+    overlayLabels: tokens.overlayLabels,
+    textSample: clip(visibleText, 240),
+    structureHash: structure.hex(),
+    layoutHash,
+    panelSignatures,
+    pageSignature,
+    dataHash: dataHasher.hex(),
+    visibleElements,
+    truncated,
+    scroll: { x: window.scrollX, y: window.scrollY },
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+  }
+
+  function collectPanelSignatures() {
+    const descriptors = new Set()
+    const viewportArea = Math.max(1, window.innerWidth * window.innerHeight)
+    const elements = document.querySelectorAll('body *')
+    for (const element of elements) {
+      if (!isVisible(element)) continue
+      const rect = element.getBoundingClientRect()
+      const areaRatio = (rect.width * rect.height) / viewportArea
+      const style = getComputedStyle(element)
+      const floating = (style.position === 'fixed' || style.position === 'absolute')
+        && Number.parseInt(style.zIndex || '0', 10) > 0
+        && areaRatio >= 0.15
+      let toggledSibling = false
+      if (areaRatio >= 0.2 && element.parentElement) {
+        const ownTokens = stableClassTokens(element)
+        if (ownTokens.length > 0) {
+          for (const sibling of element.parentElement.children) {
+            if (sibling === element || isVisible(sibling) || sibling.tagName !== element.tagName) continue
+            const siblingTokens = stableClassTokens(sibling)
+            if (ownTokens.some((token) => siblingTokens.includes(token))) {
+              toggledSibling = true
+              break
+            }
+          }
+        }
+      }
+      if (!floating && !toggledSibling) continue
+      const tag = element.tagName.toLowerCase()
+      const role = (element.getAttribute('role') || '').trim().toLowerCase()
+      const classTokens = stableClassTokens(element).slice(0, 4)
+      descriptors.add(`${tag}#${element.id}${role ? `[role=${role}]` : ''}${classTokens.length > 0 ? `.${classTokens.join('.')}` : ''}`)
+    }
+    return Array.from(descriptors).sort()
+  }
+
+  function stableClassTokens(element) {
+    return Array.from(element.classList).filter(
+      (name) => name.length <= 40 && !STATE_CLASS_NAMES.has(name.toLowerCase()),
+    )
+  }
+}
