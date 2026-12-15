@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -13,6 +13,8 @@ const CHECK_URL = `${ROUTE_PREFIX}/check`
 const EXPLORE_URL = `${ROUTE_PREFIX}/explore`
 const MODELS_URL = `${ROUTE_PREFIX}/models`
 const OWNER = { principal: { kind: 'owner' } }
+const testProfile = await mkdtemp(join(tmpdir(), 'dsh-ux-fidelity-profile-'))
+test.after(() => rm(testProfile, { recursive: true, force: true }))
 
 function registerRoutes(options = {}) {
   const routes = []
@@ -32,7 +34,7 @@ function registerRoutes(options = {}) {
       })
     },
   }
-  registerProjectRoutes(ctx, options)
+  registerProjectRoutes(ctx, { reportRoot: join(testProfile, 'dsh-ux-fidelity-reports'), ...options })
   return routes
 }
 
@@ -316,7 +318,8 @@ function fakeCheckResult(reportPath) {
 
 test('POST check runs the injected comparison and serves the generated report', async () => {
   await withTempDir(async (root) => {
-    const runDir = join(root, 'dsh-ux-fidelity-reports', 'run-1')
+    const reportRoot = join(root, 'profile', 'dsh-ux-fidelity-reports')
+    const runDir = join(reportRoot, 'run-1')
     await mkdir(runDir, { recursive: true })
     const reportPath = join(runDir, 'report.html')
     await writeFile(reportPath, '<!doctype html><title>report</title>')
@@ -327,7 +330,7 @@ test('POST check runs the injected comparison and serves the generated report', 
     const [route] = registerRoutes({
       threshold: 9,
       browserChannel: 'chrome-test',
-      defaultReportRoot: join(root, 'fallback'),
+      reportRoot,
       assertEnvironment: async (options) => {
         envSeen = options
       },
@@ -372,7 +375,7 @@ test('POST check runs the injected comparison and serves the generated report', 
     assert.equal(seen.colorScheme, 'dark')
     assert.equal(seen.threshold, 9)
     assert.equal(seen.browserChannel, 'chrome-test')
-    assert.equal(seen.reportRoot, join(root, 'dsh-ux-fidelity-reports'))
+    assert.equal(seen.reportRoot, reportRoot)
     assert.equal(seen.designSelector, 'main')
     assert.equal(seen.appSelector, '#app')
     assert.equal(seen.designActions[0].type, 'wait')
@@ -396,11 +399,16 @@ test('POST check runs the injected comparison and serves the generated report', 
     })
     assert.equal(notAllowed.status, 404)
 
-    const badDirToken = Buffer.from(join(root, 'elsewhere')).toString('base64url')
+    const elsewhere = join(root, 'dsh-ux-fidelity-reports', 'run-1')
+    await mkdir(elsewhere, { recursive: true })
+    await writeFile(join(elsewhere, 'report.html'), 'outside')
+    const badDirToken = Buffer.from(elsewhere).toString('base64url')
     const badDir = await request(route, {
       url: `${ROUTE_PREFIX}/report/${badDirToken}/report.html`,
     })
     assert.equal(badDir.status, 404)
+    await symlink(join(elsewhere, 'report.html'), join(runDir, 'app.png'))
+    assert.equal((await request(route, { url: response.json.reportUrl.replace('report.html', 'app.png') })).status, 404)
   })
 })
 
@@ -464,7 +472,7 @@ test('paired routes stream both sides, expose only previews and compare exactly 
     const comparisons = []
     const [route] = registerRoutes({
       assertEnvironment: async () => {},
-      defaultReportRoot: root,
+      reportRoot: join(root, 'profile', 'dsh-ux-fidelity-reports'),
       runExplore: async (input) => {
         calls.push(input)
         const side = input.designUrl === 'http://design.test' ? 'design' : 'app'
@@ -516,7 +524,7 @@ test('paired routes stream both sides, expose only previews and compare exactly 
     assert.equal((await post('analyze', { ...options, appUrl: '' })).status, 400)
     assert.equal((await post('analyze', { ...options, maxDepth: 6 })).status, 400)
     assert.equal(calls.length, 0)
-    const response = await post('analyze', options)
+    const response = await post('analyze', { ...options, projectRoot: root, outputDir: root })
     assert.match(response.headers['content-type'], /ndjson/)
     const events = response.text.trim().split('\n').map((line) => JSON.parse(line))
     assert.equal(events[0].design, 'running')
@@ -538,6 +546,7 @@ test('paired routes stream both sides, expose only previews and compare exactly 
     assert.equal(sides.design.loadErrorCount, 0)
     assert.equal(sides.design.states[1].depth, 1)
     assert.equal(basename(calls[0].runDir), 'design')
+    assert.equal(dirname(dirname(calls[0].runDir)), join(root, 'profile', 'dsh-ux-fidelity-reports'))
     assert.equal(basename(calls[1].runDir), 'app')
     assert.equal(dirname(calls[0].runDir), dirname(calls[1].runDir))
     assert.doesNotMatch(response.text, /#private-|pathActions|screenshotPath/)
@@ -591,7 +600,7 @@ test('a preview is readable while exploration is running and a timeout only ends
     const events = []
     let liveFile
     const [route] = registerRoutes({
-      defaultReportRoot: root, assertEnvironment: async () => {},
+      reportRoot: join(root, 'dsh-ux-fidelity-reports'), assertEnvironment: async () => {},
       runExplore: async (input) => {
         const timedOut = basename(input.runDir) === 'design'
         input.onActivity({ stage: 'open', deadline: Date.now() + (timedOut ? -1 : 20000) })
@@ -619,7 +628,9 @@ test('a preview is readable while exploration is running and a timeout only ends
 })
 
 test('paired analysis keeps the successful side and identifies a failed side', async () => {
+  const reportRoot = join(testProfile, 'no-artifacts')
   const [route] = registerRoutes({
+    reportRoot,
     assertEnvironment: async () => {},
     runExplore: async (input) => {
       if (input.designUrl === 'http://app.test') throw new Error('HTTP 503')
@@ -635,6 +646,7 @@ test('paired analysis keeps the successful side and identifies a failed side', a
   assert.equal(result.sides.app.status, 'error')
   assert.match(result.sides.app.error, /503/)
   assert.equal(result.pairs[0].reason, 'side-unavailable')
+  await assert.rejects(readdir(reportRoot), { code: 'ENOENT' })
 })
 
 test('GET explore returns owner-only budget metadata without running the browser', async () => {
@@ -720,11 +732,13 @@ test('POST explore resolves run > project > built-in, validates before launch an
 
 test('POST explore runs the injected design explorer and returns a compact map', async () => {
   await withTempDir(async (root) => {
+    const reportRoot = join(root, 'profile', 'dsh-ux-fidelity-reports')
+    const runDir = join(reportRoot, 'explore-1')
     let seen = null
     let envSeen = null
     const [route] = registerRoutes({
       browserChannel: 'chrome-test',
-      defaultReportRoot: join(root, 'fallback'),
+      reportRoot,
       assertEnvironment: async (options) => {
         envSeen = options
       },
@@ -733,8 +747,8 @@ test('POST explore runs the injected design explorer and returns a compact map',
         return {
           design: { url: 'file:///tmp/design.html', title: 'Design' },
           entryStateId: 'S0',
-          outputDir: join(root, 'dsh-ux-fidelity-reports', 'explore-1'),
-          resultPath: join(root, 'dsh-ux-fidelity-reports', 'explore-1', 'explore.json'),
+          outputDir: runDir,
+          resultPath: join(runDir, 'explore.json'),
           states: [{
             id: 'S0',
             name: '入口',
@@ -750,7 +764,7 @@ test('POST explore runs the injected design explorer and returns a compact map',
             pathSummary: [],
             pathActions: [],
             screenshot: 'S0.png',
-            screenshotPath: join(root, 'dsh-ux-fidelity-reports', 'explore-1', 'S0.png'),
+            screenshotPath: join(runDir, 'S0.png'),
             replayable: true,
             pathVerified: false,
             actionCount: 0,
@@ -834,10 +848,9 @@ test('POST explore runs the injected design explorer and returns a compact map',
     assert.equal(seen.maxDepth, 3)
     assert.equal(seen.maxStates, 8)
     assert.equal(seen.browserChannel, 'chrome-test')
-    assert.equal(seen.reportRoot, join(root, 'dsh-ux-fidelity-reports'))
+    assert.equal(seen.reportRoot, reportRoot)
     assert.ok(seen.signal instanceof AbortSignal)
 
-    const runDir = join(root, 'dsh-ux-fidelity-reports', 'explore-1')
     await mkdir(runDir, { recursive: true })
     await writeFile(join(runDir, 'S0.png'), Buffer.from('png'))
 

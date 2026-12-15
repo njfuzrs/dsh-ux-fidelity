@@ -102,7 +102,6 @@ export async function exploreDesign(raw) {
   const runDir = typeof raw.runDir === 'string' && raw.runDir.trim() !== ''
     ? resolve(raw.runDir)
     : join(reportRoot, createRunId())
-  await mkdir(runDir, { recursive: true })
   const chromium = await loadChromium()
   ensureActive(signal)
 
@@ -267,6 +266,11 @@ export async function exploreDesign(raw) {
       })
     }
 
+    async function writeArtifact(file, data) {
+      await mkdir(runDir, { recursive: true, mode: 0o700 })
+      await writeFile(join(runDir, file), data)
+    }
+
     async function saveScreenshot(page, id) {
       const file = `${id}.png`
       const buffer = await page.screenshot({
@@ -275,7 +279,7 @@ export async function exploreDesign(raw) {
         caret: 'hide',
         timeout: 30000,
       })
-      await writeFile(join(runDir, file), buffer)
+      await writeArtifact(file, buffer)
       return file
     }
 
@@ -715,7 +719,7 @@ export async function exploreDesign(raw) {
       resultPath,
       summary,
     }
-    await writeFile(resultPath, JSON.stringify(result, null, 2))
+    await writeArtifact('explore.json', JSON.stringify(result, null, 2))
     return result
   } finally {
     if (timeoutTimer) clearTimeout(timeoutTimer)

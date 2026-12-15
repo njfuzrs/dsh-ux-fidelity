@@ -20,6 +20,7 @@
     "model-pairing.js",
     "inpage.js",
     "report.js",
+    "report-root.js",
     "project-config.js",
     "environment.js",
     "entry-check.js",
@@ -33,7 +34,7 @@
     "README.md"
   ],
   "scripts": {
-    "check": "node --check index.js && node --check engine.js && node --check explore.js && node --check page-state.js && node --check analysis.js && node --check pairing.js && node --check model-pairing.js && node --check inpage.js && node --check report.js && node --check project-config.js && node --check environment.js && node --check entry-check.js && node --check summarize-result.js && node --check routes.js && node --check client.js && node --check cli.js",
+    "check": "node --check index.js && node --check engine.js && node --check explore.js && node --check page-state.js && node --check analysis.js && node --check pairing.js && node --check model-pairing.js && node --check inpage.js && node --check report.js && node --check report-root.js && node --check project-config.js && node --check environment.js && node --check entry-check.js && node --check summarize-result.js && node --check routes.js && node --check client.js && node --check cli.js",
     "test": "node --test tests/*.test.js",
     "smoke": "node --test tests/engine-smoke.test.js"
   },

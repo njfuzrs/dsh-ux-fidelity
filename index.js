@@ -4,14 +4,13 @@
  * the DSH process model.
  */
 
-import { isAbsolute, join, resolve } from 'node:path'
-
 import { comparePages } from './engine.js'
 import { analysisOptions, createPageAnalyses } from './analysis.js'
 import { assertEnvironmentReady, checkEnvironment, renderEnvironmentResult } from './environment.js'
 import { exploreDesign, resolveExploreOptions, summarizeExploreResult } from './explore.js'
 import { createModelPairer, listPairModels } from './model-pairing.js'
 import { EXPLORE_LIMITS, readProjectConfig, saveProjectConfig } from './project-config.js'
+import { resolveReportRoot } from './report-root.js'
 import { registerProjectRoutes } from './routes.js'
 import { summarizeCheckResult } from './summarize-result.js'
 
@@ -120,10 +119,6 @@ const PARAMETERS = {
       minimum: 1,
       maximum: 255,
       description: '单像素 RGB 最大通道差超过此值才算差异，默认 16。',
-    },
-    outputDir: {
-      type: 'string',
-      description: '报告根目录。相对路径按当前会话工作区解析；省略时写入工作区的 dsh-ux-fidelity-reports/。',
     },
   },
 }
@@ -400,10 +395,6 @@ const EXPLORE_PARAMETERS = {
       enum: ['light', 'dark'],
       description: '浏览器 prefers-color-scheme，默认 light。',
     },
-    outputDir: {
-      type: 'string',
-      description: '探索结果根目录。相对路径按当前会话工作区解析；省略时写入工作区的 dsh-ux-fidelity-reports/。',
-    },
   },
 }
 
@@ -552,15 +543,10 @@ const EXPLORE_RESULT_SCHEMA = {
 }
 
 export function apply(ctx, rawConfig) {
-  const config = resolveConfig(rawConfig)
+  const config = { ...resolveConfig(rawConfig), reportRoot: resolveReportRoot(ctx.get('profileContext')?.dir) }
   const active = new Set()
   const analyses = createPageAnalyses({ rank: createModelPairer(ctx) })
-  registerProjectRoutes(ctx, {
-    analyses,
-    threshold: config.threshold,
-    browserChannel: config.browserChannel,
-    defaultReportRoot: () => workspaceFor(ctx),
-  })
+  registerProjectRoutes(ctx, { ...config, analyses })
 
   ctx.effect(() => {
     return () => {
@@ -570,7 +556,7 @@ export function apply(ctx, rawConfig) {
   }, 'dsh-ux-fidelity: running comparisons')
 
   ctx.effect(
-    () => ctx.tools.register(createTool(ctx, config, active)),
+    () => ctx.tools.register(createTool(config, active)),
     'dsh-ux-fidelity: design_fidelity_check tool',
   )
 
@@ -585,7 +571,7 @@ export function apply(ctx, rawConfig) {
   )
 
   ctx.effect(
-    () => ctx.tools.register(createExploreTool(ctx, config, active)),
+    () => ctx.tools.register(createExploreTool(config, active)),
     'dsh-ux-fidelity: design_fidelity_explore tool',
   )
 
@@ -649,8 +635,7 @@ function createPagesTool(ctx, config, active, analyses) {
         if (args.action === 'models') return listPairModels(ctx)
         if (args.action === 'compare') return summarizeCheckResult(await analyses.compare(args, signal))
         if (args.action !== 'analyze') throw new Error('action 必须是 analyze、compare 或 models')
-        const reportRoot = resolveReportRoot(args, workspaceFor(ctx, exec))
-        const options = await analysisOptions(args, { ...config, reportRoot })
+        const options = await analysisOptions(args, config)
         await assertEnvironmentReady({ browserChannel: config.browserChannel })
         return analyses.analyze(options, { signal })
       })()
@@ -661,7 +646,7 @@ function createPagesTool(ctx, config, active, analyses) {
   }
 }
 
-function createTool(ctx, config, active) {
+function createTool(config, active) {
   return {
     name: 'design_fidelity_check',
     description:
@@ -683,8 +668,6 @@ function createTool(ctx, config, active) {
     async execute(args, exec) {
       const input = args && typeof args === 'object' ? args : {}
       await assertEnvironmentReady({ browserChannel: config.browserChannel })
-      const workspace = workspaceFor(ctx, exec)
-      const reportRoot = resolveReportRoot(input, workspace)
       const controller = new AbortController()
       const signal = exec?.signal
         ? AbortSignal.any([exec.signal, controller.signal])
@@ -703,7 +686,7 @@ function createTool(ctx, config, active) {
         locale: input.locale,
         colorScheme: input.colorScheme,
         browserChannel: config.browserChannel,
-        reportRoot,
+        reportRoot: config.reportRoot,
         signal,
       })
       const entry = { controller, done }
@@ -779,7 +762,7 @@ function createEnvironmentTool(config) {
   }
 }
 
-function createExploreTool(ctx, config, active) {
+function createExploreTool(config, active) {
   return {
     name: 'design_fidelity_explore',
     description:
@@ -801,8 +784,6 @@ function createExploreTool(ctx, config, active) {
       const input = args && typeof args === 'object' ? args : {}
       const normalized = await resolveExploreOptions(input)
       await assertEnvironmentReady({ browserChannel: config.browserChannel })
-      const workspace = workspaceFor(ctx, exec)
-      const reportRoot = resolveReportRoot(input, workspace)
       const controller = new AbortController()
       const signal = exec?.signal
         ? AbortSignal.any([exec.signal, controller.signal])
@@ -810,7 +791,7 @@ function createExploreTool(ctx, config, active) {
       const done = exploreDesign({
         ...normalized,
         browserChannel: config.browserChannel,
-        reportRoot,
+        reportRoot: config.reportRoot,
         signal,
       })
       const entry = { controller, done }
@@ -941,30 +922,6 @@ function inlineCode(value) {
 
 function formatNumber(value) {
   return Number(value || 0).toLocaleString('en-US')
-}
-
-function resolveReportRoot(input, workspace) {
-  const value = typeof input.outputDir === 'string' && input.outputDir.trim() !== ''
-    ? input.outputDir.trim()
-    : 'dsh-ux-fidelity-reports'
-  return isAbsolute(value) ? value : resolve(workspace, value)
-}
-
-function workspaceFor(ctx, exec) {
-  const service = ctx.get('workingDirectory')
-  const session = exec?.agent?.session
-  if (service && session && typeof service.get === 'function') {
-    try {
-      const directory = service.get(session)
-      if (typeof directory === 'string' && directory !== '') return directory
-    } catch {
-      // Fall through to the profile's default workspace.
-    }
-  }
-  if (typeof service?.defaultDirectory === 'string' && service.defaultDirectory !== '') {
-    return service.defaultDirectory
-  }
-  return process.cwd()
 }
 
 function resolveConfig(raw) {

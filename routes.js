@@ -4,8 +4,8 @@
  * second copy of the config rules.
  */
 
-import { readFile } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { readFile, realpath } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
 import { comparePages, normalizeActions } from './engine.js'
 import { checkEntryAddresses } from './entry-check.js'
@@ -15,7 +15,6 @@ import {
   EXPLORE_LIMITS,
   normalizeConfig,
   readProjectConfig,
-  resolveProjectRoot,
   saveProjectConfig,
   SetupError,
 } from './project-config.js'
@@ -57,10 +56,11 @@ const REPORT_FILES = new Map([
  *   runCheck?: typeof comparePages,
  *   runExplore?: typeof exploreDesign,
  *   analyses?: ReturnType<typeof createPageAnalyses>,
- *   defaultReportRoot?: string | (() => string | Promise<string>),
+ *   reportRoot: string,
  * }} options
  */
-export function registerProjectRoutes(ctx, options = {}) {
+export function registerProjectRoutes(ctx, options) {
+  if (!isAbsolute(options.reportRoot)) throw new Error('报告根目录必须是绝对路径。')
   ctx.inject(['webServer'], (webCtx) => {
     webCtx.effect(() => {
       const controller = new AbortController()
@@ -157,12 +157,12 @@ async function handleRequest(req, res, peer, options) {
     }
 
     if (pathname.startsWith(EXPLORE_FILE_ROUTE_PREFIX)) {
-      await handleExploreFile(req, res, pathname)
+      await handleExploreFile(req, res, pathname, options.reportRoot)
       return
     }
 
     if (pathname.startsWith(REPORT_ROUTE_PREFIX)) {
-      await handleReport(req, res, pathname)
+      await handleReport(req, res, pathname, options.reportRoot)
       return
     }
 
@@ -260,7 +260,6 @@ async function handleCheck(req, res, options) {
   }
   const designSelector = readSelector(body.designSelector, 'designSelector')
   const appSelector = readSelector(body.appSelector, 'appSelector')
-  const reportRoot = await resolveReportRoot(body.projectRoot, options)
   const browserChannel = channelOf(options)
   const assertEnvironment = typeof options.assertEnvironment === 'function'
     ? options.assertEnvironment
@@ -290,7 +289,7 @@ async function handleCheck(req, res, options) {
       locale: config.locale,
       colorScheme: config.colorScheme,
       browserChannel,
-      reportRoot,
+      reportRoot: options.reportRoot,
       signal: controller.signal,
     })
   } finally {
@@ -326,7 +325,7 @@ async function handlePages(req, res, pathname, options) {
     }
     const browserChannel = channelOf(options)
     const input = await analysisOptions(body, {
-      browserChannel, threshold: options.threshold, reportRoot: await resolveReportRoot(body.projectRoot, options),
+      browserChannel, threshold: options.threshold, reportRoot: options.reportRoot,
     })
     await (options.assertEnvironment ?? assertEnvironmentReady)({ browserChannel })
     if (res.destroyed || signal.aborted) return
@@ -358,7 +357,6 @@ async function handleExplore(req, res, options) {
     throw new SetupError('invalid-body', '请求体必须是一个对象。')
   }
   const normalized = await resolveExploreOptions(body)
-  const reportRoot = await resolveReportRoot(body.projectRoot, options)
   const browserChannel = channelOf(options)
   const assertEnvironment = typeof options.assertEnvironment === 'function'
     ? options.assertEnvironment
@@ -378,7 +376,7 @@ async function handleExplore(req, res, options) {
     result = await runExplore({
       ...normalized,
       browserChannel,
-      reportRoot,
+      reportRoot: options.reportRoot,
       signal: controller.signal,
     })
   } finally {
@@ -398,7 +396,7 @@ async function handleExplore(req, res, options) {
   sendJson(res, 200, summary)
 }
 
-async function handleExploreFile(req, res, pathname) {
+async function handleExploreFile(req, res, pathname, reportRoot) {
   if (req.method !== 'GET') {
     res.writeHead(405, { allow: 'GET', 'content-type': 'application/json; charset=utf-8' })
     res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 GET。' }))
@@ -422,15 +420,16 @@ async function handleExploreFile(req, res, pathname) {
     return
   }
   const resolvedRunDir = resolve(runDir)
-  if (!isTaskArtifactDir(resolvedRunDir, 'explore')) {
+  if (!isTaskArtifactDir(resolvedRunDir, 'explore', reportRoot)) {
     sendJson(res, 404, { code: 'not-found', message: '探索截图不存在。' })
     return
   }
 
   let data
   try {
-    data = await readFile(join(resolvedRunDir, file))
+    data = await readArtifact(reportRoot, join(resolvedRunDir, file))
   } catch (error) {
+    if (error instanceof SetupError) throw error
     if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
       sendJson(res, 404, { code: 'not-found', message: '探索截图不存在。' })
       return
@@ -446,7 +445,7 @@ async function handleExploreFile(req, res, pathname) {
   res.end(data)
 }
 
-async function handleReport(req, res, pathname) {
+async function handleReport(req, res, pathname, reportRoot) {
   if (req.method !== 'GET') {
     res.writeHead(405, { allow: 'GET', 'content-type': 'application/json; charset=utf-8' })
     res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 GET。' }))
@@ -471,15 +470,16 @@ async function handleReport(req, res, pathname) {
     return
   }
   const reportDir = resolve(runDir)
-  if (!isTaskArtifactDir(reportDir, 'report')) {
+  if (!isTaskArtifactDir(reportDir, 'report', reportRoot)) {
     sendJson(res, 404, { code: 'not-found', message: '报告文件不存在。' })
     return
   }
 
   let data
   try {
-    data = await readFile(join(reportDir, file))
+    data = await readArtifact(reportRoot, join(reportDir, file))
   } catch (error) {
+    if (error instanceof SetupError) throw error
     if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
       sendJson(res, 404, { code: 'not-found', message: '报告文件不存在。' })
       return
@@ -506,10 +506,18 @@ function decodeReportToken(token) {
   return value
 }
 
-function isTaskArtifactDir(dir, kind) {
+async function readArtifact(root, path) {
+  const [actualRoot, actualFile] = await Promise.all([realpath(root), realpath(path)])
+  if (actualFile !== join(actualRoot, relative(root, path))) {
+    throw new SetupError('not-found', '报告文件不存在。', 404)
+  }
+  return readFile(actualFile)
+}
+
+function isTaskArtifactDir(dir, kind, root) {
   const parent = dirname(dir)
-  if (basename(parent) === 'dsh-ux-fidelity-reports') return true
-  if (basename(dirname(parent)) !== 'dsh-ux-fidelity-reports') return false
+  if (parent === root) return true
+  if (dirname(parent) !== root) return false
   if (!TASK_RUN_ID.test(basename(parent))) return false
   const leaf = basename(dir)
   return kind === 'explore' ? leaf === 'design' || leaf === 'app' : REPORT_RUN_DIR.test(leaf)
@@ -521,25 +529,6 @@ function readSelector(value, field) {
     throw new SetupError('check-invalid', `${field} 必须是字符串。`)
   }
   return value.trim()
-}
-
-async function resolveReportRoot(projectRootValue, options) {
-  let fallbackInput = options.defaultReportRoot
-  if (typeof fallbackInput === 'function') {
-    try {
-      fallbackInput = await fallbackInput()
-    } catch {
-      fallbackInput = ''
-    }
-  }
-  const fallback = typeof fallbackInput === 'string' && fallbackInput.trim() !== ''
-    ? resolve(fallbackInput)
-    : process.cwd()
-  if (typeof projectRootValue !== 'string' || projectRootValue.trim() === '') {
-    return join(fallback, 'dsh-ux-fidelity-reports')
-  }
-  const root = await resolveProjectRoot(projectRootValue)
-  return join(root, 'dsh-ux-fidelity-reports')
 }
 
 function channelOf(options) {

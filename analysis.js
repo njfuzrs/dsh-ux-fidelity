@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, rename, writeFile } from 'node:fs/promises'
+import { rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { comparePages, createRunId } from './engine.js'
 import { exploreDesign, resolveExploreOptions } from './explore.js'
@@ -123,7 +123,6 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
     signal?.throwIfAborted()
     notify()
     const taskDir = join(options.reportRoot, createRunId())
-    await mkdir(taskDir, { recursive: true })
     async function discover(side, url) {
       let output
       try {
@@ -219,7 +218,6 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
       }
       session.debugWrite = session.debugWrite.then(async () => {
         if (!session.reportDebugPath) return
-        await mkdir(dirname(session.reportDebugPath), { recursive: true })
         const temp = `${session.reportDebugPath}.tmp`
         await writeFile(temp, debugJson(session.diagnostics), { mode: 0o600 })
         await rename(temp, session.reportDebugPath)

@@ -48,7 +48,7 @@
 2. **看左右截图**。第一行固定对照两侧首次打开的画面；如果一侧首次打开有弹窗，关闭后的底页可与另一侧入口另成一组。业务配对优先参考活动标签、主标题、弹窗/空态、样本和路径语义，不要求 URL、控件选择器、发现次序或点击步数相同。点任一图放大查看两图；点“查看路径”才展示操作名称。
 3. **确认并勾选**。有多个候选或样本可能不同的行需要先确认，可看缩略图更换右侧画面。每个实现状态最多占用一个业务配对，初始页对照独立保留。确认不会替用户勾选。只有两侧都有可用截图、可重放且已配对的行可以加入对比。默认不选，可全选可对比项；至少勾选一对才可进入第三步。
 
-**调试数据。** 页面不提供下载按钮，也不会单独生成分析目录。每次对比完成后，完整调试数据会写入该次报告目录下的 `debug.json`，与 `report.html`、`result.json` 同级；后续的对比尝试（包括失败）会继续更新最近一次成功报告旁的 `debug.json`。其中 `sides` 包含状态图、点击耗时、动作截断和 console／HTTP 错误样本，`pairing` 包含候选分数、规则证据和模型运行状态，`comparisons` 记录第三步最近 100 次尝试及阶段耗时。日志可能含业务页面文字和本机路径，请脱敏后再分享。
+**调试数据。** 双侧分析会保存状态截图和探索结果，不再单独创建调试目录。每次对比完成后，完整调试数据会写入该次报告目录下的 `debug.json`，与 `report.html`、`result.json` 同级；后续的对比尝试（包括失败）会继续更新最近一次成功报告旁的 `debug.json`。其中 `sides` 包含状态图、点击耗时、动作截断和 console／HTTP 错误样本，`pairing` 包含候选分数、规则证据和模型运行状态，`comparisons` 记录第三步最近 100 次尝试及阶段耗时。日志可能含业务页面文字和本机路径，请脱敏后再分享。
 
 **模型辅助配对。** 在 **配置中心** 的“模型辅助配对”分区开启后，从 DSH 模型列表选择本次使用的模型。列表按服务商分组，默认模型会标记并预选。只发送固定的界面类别、候选序号和规则证据。模型可调整待确认候选的顺序，用户仍负责确认。调用失败或达到时限时显示规则结果。Agent 可用 `design_fidelity_pages` 的 `models` 操作读取同一列表，再用 `analyze` 传 `modelAssist: true` 和 `pairingModel: { provider, model }`。省略 `pairingModel` 时使用 DSH 默认模型。
 
@@ -145,8 +145,7 @@ Agent 可使用 `design_fidelity_pages`：`action: "analyze"` 传入 `designUrl`
 
 ```bash
 node cli.js --design /absolute/path/design.html \
-  --app http://localhost:5173/page \
-  --reports-root ./dsh-ux-fidelity-reports
+  --app http://localhost:5173/page
 ```
 
 本地开发：
@@ -158,6 +157,10 @@ node cli.js --design /absolute/path/design.html \
 - `npm run smoke`：只运行 Chrome 冒烟测试，用 `fixtures/design.html` 和 `fixtures/app.html` 生成临时报告并校验产物。
 
 ## 输出
+
+网页、Agent 工具和命令行把所有运行产物放在当前 DSH 配置目录的 `dsh-ux-fidelity-reports/` 下。Desktop 默认位置是 `~/.dsh/profiles/desktop/dsh-ux-fidelity-reports/`。插件读取 Host 的 `profileContext.dir`；独立命令行优先使用 `DSH_PROFILE_DIR`，没有时使用 `${DSH_HOME:-~/.dsh}/profiles/${DSH_PROFILE:-desktop}`。项目、会话工作区和命令启动位置不再决定报告目录。旧调用请移除工具的 `outputDir` 或命令行的 `--reports-root` 参数。
+
+只有主动保存项目配置才会在项目根目录写入 `dsh-ux-fidelity.config.json`。自动化测试使用独立临时目录。切换页面、关闭窗口、重新分析和内存缓存淘汰都不会删除磁盘上的历史文件；即使没有进行对比，分析截图也会保留。中止时可能保留已写出的部分截图。清理时请先确认不再需要对应的预览和报告，再按整个任务目录归档或移除。
 
 每次检查会生成一个目录，主要包含：
 

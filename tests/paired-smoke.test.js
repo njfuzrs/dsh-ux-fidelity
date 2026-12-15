@@ -19,18 +19,20 @@ async function tempRoot(t) {
 test('agent pages tool uses the paired service for entry-only analysis and chosen comparison', {
   skip: !chrome && 'Google Chrome not found', timeout: 45000,
 }, async (t) => {
-  const outputDir = await tempRoot(t)
+  const profileDir = await tempRoot(t)
   const tools = new Map()
-  apply({ effect: (fn) => fn(), inject() {}, get() {}, tools: { register: (tool) => tools.set(tool.name, tool) } })
+  apply({ effect: (fn) => fn(), inject() {}, get: (name) => name === 'profileContext' ? { dir: profileDir } : undefined,
+    tools: { register: (tool) => tools.set(tool.name, tool) } })
   const pages = tools.get('design_fidelity_pages')
   const url = new URL('../fixtures/explore.html', import.meta.url).href
   await assert.rejects(pages.execute({ action: 'analyze', designUrl: url }), { code: 'entry-required' })
-  const result = await pages.execute({ action: 'analyze', designUrl: url, appUrl: url, outputDir, maxDepth: 0 })
+  const result = await pages.execute({ action: 'analyze', designUrl: url, appUrl: url, maxDepth: 0 })
   assert.equal(result.pairs.length, 1)
   assert.equal(result.pairs[0].status, 'ready')
   assert.ok(pages.output.render({ action: 'analyze' }, result)[0].text.includes(result.analysisId))
   const report = await pages.execute({ action: 'compare', analysisId: result.analysisId, designId: 'S0', appId: 'S0' })
   assert.equal(report.changedPixels, 0)
+  assert.equal(dirname(dirname(dirname(report.reportPath))), join(profileDir, 'dsh-ux-fidelity-reports'))
   assert.ok(existsSync(report.reportPath))
 })
 
@@ -95,6 +97,7 @@ test('paired exploration uses different real paths, avoids mutations, replays a 
   assert.equal(data.input.appActions.length, 2)
   await writeFile(appUrl, app.replace('个体分析', '其他页面'))
   await assert.rejects(service.compare(input), { code: 'analysis-state-changed' })
+  assert.equal(existsSync(join(dirname(designDir), 'report-2')), false)
   const debug = JSON.parse(await readFile(join(dirname(report.reportPath), 'debug.json'), 'utf8'))
   assert.ok(debug.sides.design.edges.some((edge) => Number.isFinite(edge.timings['open-replay-verify'])))
   assert.deepEqual(debug.comparisons.map((attempt) => attempt.status), ['done', 'error'])

@@ -68,7 +68,7 @@ export async function comparePages(raw) {
   const browserChannel = typeof raw.browserChannel === 'string' && raw.browserChannel.trim() !== ''
     ? raw.browserChannel.trim()
     : 'chrome'
-  const reportRoot = resolve(String(raw.reportRoot))
+  const reportRoot = resolve(requiredString(raw.reportRoot, 'reportRoot'))
 
   const design = {
     label: '设计稿',
@@ -88,7 +88,6 @@ export async function comparePages(raw) {
   const runDir = typeof raw.runDir === 'string' && raw.runDir.trim() !== ''
     ? resolve(raw.runDir)
     : join(reportRoot, createRunId())
-  await mkdir(runDir, { recursive: true })
 
   const chromium = await loadChromium()
   ensureActive(signal)
@@ -264,6 +263,7 @@ export async function comparePages(raw) {
       warnings,
     }
 
+    await mkdir(runDir, { recursive: true, mode: 0o700 })
     await writeFile(join(runDir, 'design.png'), designCapture.screenshot)
     await writeFile(join(runDir, 'app.png'), appCapture.screenshot)
     await writeFile(join(runDir, 'diff.png'), decodeDataUrl(diff.diffDataUrl))

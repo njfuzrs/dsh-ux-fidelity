@@ -53,12 +53,12 @@ test('normalizeExploreOptions applies defaults and validates bounds', () => {
   )
 })
 
-function registerTools() {
+function registerTools(profileDir) {
   const tools = {}
   apply({
     effect: (fn) => fn(),
     inject() {},
-    get() {},
+    get: (name) => name === 'profileContext' ? { dir: profileDir } : undefined,
     tools: { register(tool) { tools[tool.name] = tool } },
   })
   return tools
@@ -90,13 +90,16 @@ test('agent tools share the budget schema and setup only saves specified default
 })
 
 test('agent explorer uses project defaults, saves the actual budget and treats depth zero as entry-only', { skip: !hasChrome && 'Google Chrome not found' }, async () => {
-  const { design_fidelity_setup: setup, design_fidelity_explore: explore } = registerTools()
   const projectRoot = await mkdtemp(join(tmpdir(), 'dsh-ux-fidelity-agent-'))
+  const profileDir = join(projectRoot, 'profile')
+  const { design_fidelity_setup: setup, design_fidelity_explore: explore } = registerTools(profileDir)
   try {
     const saved = await setup.execute({ action: 'save', projectRoot, config: {
       designUrl, appUrl: 'http://app.test', explore: { maxDepth: 0, maxStates: 9, maxActionsPerState: 3 },
     } })
-    const result = await explore.execute({ designUrl, projectRoot, outputDir: projectRoot, maxStates: 1 })
+    const result = await explore.execute({ designUrl, projectRoot, maxStates: 1 })
+    assert.equal(dirname(result.outputDir), join(profileDir, 'dsh-ux-fidelity-reports'))
+    assert.equal(existsSync(join(projectRoot, 'dsh-ux-fidelity-reports')), false)
     assert.equal(result.stateCount, 1)
     assert.equal(result.stats.probeCount, 0)
     assert.equal(result.truncated.reachedMaxDepth, false)

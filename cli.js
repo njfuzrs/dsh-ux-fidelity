@@ -5,11 +5,11 @@
  *   node cli.js --design <path-or-url> --app <url>
  */
 
-import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { comparePages } from './engine.js'
 import { assertEnvironmentReady } from './environment.js'
+import { resolveReportRoot } from './report-root.js'
 
 const { values } = parseArgs({
   options: {
@@ -25,14 +25,13 @@ const { values } = parseArgs({
     locale: { type: 'string' },
     'color-scheme': { type: 'string' },
     'browser-channel': { type: 'string' },
-    'reports-root': { type: 'string' },
   },
   strict: true,
   allowPositionals: false,
 })
 
 if (!values.design || !values.app) {
-  console.error('Usage: node cli.js --design <file-or-url> --app <url> [--reports-root <dir>]')
+  console.error('Usage: node cli.js --design <file-or-url> --app <url>')
   process.exit(2)
 }
 
@@ -67,7 +66,7 @@ try {
     locale: values.locale,
     colorScheme: values['color-scheme'],
     browserChannel: values['browser-channel'],
-    reportRoot: resolve(values['reports-root'] || 'dsh-ux-fidelity-reports'),
+    reportRoot: resolveReportRoot(),
     signal: controller.signal,
   })
   console.log(JSON.stringify({
