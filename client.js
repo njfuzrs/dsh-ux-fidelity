@@ -66,6 +66,7 @@ window.__ModuleLoader__.load({
       title: '设计还原度',
       subtitle: '打开页面会先自动检查运行环境；准备好项目、入口和截图条件后再运行对比分析。',
       flowLabel: '准备流程',
+      flowActionsLabel: '流程操作',
       stepEntry: '入口配置',
       stepPages: '页面与状态',
       stepCompare: '对比分析',
@@ -156,8 +157,7 @@ window.__ModuleLoader__.load({
       envInstallCommand: '安装命令',
       envDownload: '官方下载',
       envDetail: '详情',
-      nextPages: '下一步：页面与状态',
-      nextCompare: '下一步：对比分析',
+      nextStep: '下一步',
       previousStep: '上一步',
       pagesTitle: '页面与状态',
       pagesIntro: '可选：限定要比较的页面区域，或在截图前执行动作，让两边进入同一个状态。留空时比较整个视口，不执行动作。',
@@ -211,6 +211,7 @@ window.__ModuleLoader__.load({
       title: 'Design fidelity',
       subtitle: 'The runtime environment is checked automatically on open. Prepare the project, entry points and capture settings before running a comparison.',
       flowLabel: 'Preparation flow',
+      flowActionsLabel: 'Flow actions',
       stepEntry: 'Entry setup',
       stepPages: 'Pages & states',
       stepCompare: 'Comparison',
@@ -301,9 +302,8 @@ window.__ModuleLoader__.load({
       envInstallCommand: 'Install command',
       envDownload: 'Official download',
       envDetail: 'Details',
-      nextPages: 'Next: Pages & states',
-      nextCompare: 'Next: Comparison',
-      previousStep: 'Back',
+      nextStep: 'Next',
+      previousStep: 'Previous',
       pagesTitle: 'Pages & states',
       pagesIntro: 'Optional: limit the compared region, or run actions before capture so both sides reach the same state. Leave empty to compare the whole viewport with no actions.',
       designSelectorLabel: 'Design selector (optional)',
@@ -360,15 +360,23 @@ window.__ModuleLoader__.load({
 }
 .dsh-df-inner {
   width: 100%;
-  max-width: 1040px;
+  max-width: 1000px;
   margin: 0 auto;
-  padding: 30px 24px 56px;
+  padding: 28px 24px 48px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   box-sizing: border-box;
 }
 .dsh-df-header { display: flex; flex-direction: column; gap: 6px; }
+.dsh-df-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+.dsh-df-header-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .dsh-df-eyebrow {
   margin: 0;
   color: var(--dsw-alias-brand-primary);
@@ -377,37 +385,76 @@ window.__ModuleLoader__.load({
   letter-spacing: .14em;
 }
 .dsh-df-title { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; }
-.dsh-df-subtitle { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.6; }
+.dsh-df-subtitle {
+  max-width: 760px;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.dsh-df-flow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px;
+  border-radius: var(--dsw-radius-lg, 12px);
+  background: var(--dsw-alias-bg-module-platform);
+}
 .dsh-df-steps {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 2px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .dsh-df-step {
+  display: flex;
+  flex: none;
+}
+.dsh-df-step-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
-  padding: 5px 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-1);
+  height: 34px;
+  padding: 0 12px;
+  border: .5px solid transparent;
+  border-radius: var(--dsw-radius-md, 10px);
+  background: transparent;
   color: var(--dsw-alias-label-secondary);
+  font: inherit;
   font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
   box-sizing: border-box;
+  cursor: pointer;
 }
-.dsh-df-step.is-current {
-  border-color: var(--dsw-alias-brand-primary);
+.dsh-df-step-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 1px;
+}
+.dsh-df-step-button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.dsh-df-step:not(.is-current) .dsh-df-step-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
   color: var(--dsw-alias-label-primary);
 }
-.dsh-df-step.is-done {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-border-l1));
+.dsh-df-step.is-current .dsh-df-step-button {
+  border-color: var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-layer-3);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+  cursor: default;
 }
 .dsh-df-step.is-done .dsh-df-step-no {
   color: var(--dsw-alias-state-success-primary);
+}
+.dsh-df-step.is-current .dsh-df-step-no {
+  color: var(--dsw-alias-brand-primary);
 }
 .dsh-df-step-done {
   color: var(--dsw-alias-state-success-primary);
@@ -425,10 +472,18 @@ window.__ModuleLoader__.load({
   font-size: 11px;
   line-height: 1;
 }
+.dsh-df-flow-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dsh-df-flow-actions .dsh-df-button { min-width: 92px; }
 .dsh-df-card {
-  padding: 20px;
+  padding: 22px;
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--dsw-alias-bg-layer-1);
 }
 .dsh-df-card-head {
@@ -436,18 +491,12 @@ window.__ModuleLoader__.load({
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
-.dsh-df-card-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
-.dsh-df-card-index {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  letter-spacing: .08em;
-  white-space: nowrap;
-}
+.dsh-df-card-title { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 600; }
 .dsh-df-copy { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12.5px; line-height: 1.65; }
-.dsh-df-group { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--dsw-alias-border-l1); }
-.dsh-df-group:first-of-type { margin-top: 14px; padding-top: 0; border-top: 0; }
+.dsh-df-group { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.dsh-df-group:first-of-type { margin-top: 16px; padding-top: 0; border-top: 0; }
 .dsh-df-group-title { margin: 0 0 3px; font-size: 13px; font-weight: 600; }
 .dsh-df-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
 .dsh-df-project-row { margin-top: 14px; }
@@ -573,9 +622,15 @@ window.__ModuleLoader__.load({
 }
 .dsh-df-button:disabled { opacity: .45; cursor: not-allowed; }
 .dsh-df-button-primary {
-  border-color: var(--dsw-alias-brand-primary);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1));
-  color: var(--dsw-alias-brand-primary);
+  border-color: transparent;
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+  font-weight: 500;
+}
+.dsh-df-button-primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--dsw-alias-button-primary-hover);
+  color: var(--dsw-alias-label-primary-foreground);
 }
 .dsh-df-button-danger {
   border-color: var(--dsw-alias-state-error-primary);
@@ -618,6 +673,14 @@ window.__ModuleLoader__.load({
   border-color: var(--dsw-alias-state-warn-primary);
   color: var(--dsw-alias-state-warn-primary);
 }
+.dsh-df-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
 .dsh-df-gate {
   margin: 10px 0 0;
   color: var(--dsw-alias-label-secondary);
@@ -643,25 +706,42 @@ window.__ModuleLoader__.load({
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 10px;
-  padding: 10px 12px;
+  gap: 6px 8px;
+  padding: 5px 7px 5px 10px;
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-env-summary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-secondary);
 }
 .dsh-df-env-summary.is-success {
   border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, transparent);
 }
+.dsh-df-env-summary.is-success::before { background: var(--dsw-alias-state-success-primary); }
 .dsh-df-env-summary.is-error {
   border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
 }
+.dsh-df-env-summary.is-error::before { background: var(--dsw-alias-state-error-primary); }
 .dsh-df-env-summary-text {
-  flex: 1 1 240px;
+  flex: 0 1 auto;
   min-width: 0;
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
-  line-height: 1.55;
+  line-height: 1.45;
   overflow-wrap: anywhere;
+}
+.dsh-df-env-summary .dsh-df-button {
+  min-height: 26px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  line-height: 16px;
 }
 .dsh-df-env-summary.is-success .dsh-df-env-summary-text { color: var(--dsw-alias-state-success-primary); }
 .dsh-df-env-summary.is-error .dsh-df-env-summary-text { color: var(--dsw-alias-state-error-primary); }
@@ -892,17 +972,8 @@ window.__ModuleLoader__.load({
   gap: 8px;
   margin-top: 10px;
 }
-.dsh-df-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-}
 .dsh-df-status {
-  flex: 1 1 260px;
+  flex: 1 1 200px;
   min-width: 0;
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
@@ -912,6 +983,28 @@ window.__ModuleLoader__.load({
 .dsh-df-status.is-error { color: var(--dsw-alias-state-error-primary); }
 .dsh-df-status.is-success { color: var(--dsw-alias-state-success-primary); }
 .dsh-df-status.is-warn { color: var(--dsw-alias-state-warn-primary); }
+.dsh-df-run-status {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 28%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 7%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-run-status:empty { display: none; }
+.dsh-df-run-status.is-success {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 32%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsh-df-run-status.is-error {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-state-error-primary);
+}
 .dsh-df-hint {
   margin: 0;
   color: var(--dsw-alias-label-secondary);
@@ -948,12 +1041,12 @@ window.__ModuleLoader__.load({
 .dsh-df-result {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 18px;
-  padding-top: 18px;
+  gap: 14px;
+  margin-top: 20px;
+  padding-top: 20px;
   border-top: 1px solid var(--dsw-alias-border-l1);
 }
-.dsh-df-result-title { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; }
+.dsh-df-result-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
 .dsh-df-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -975,7 +1068,7 @@ window.__ModuleLoader__.load({
   line-height: 1.5;
 }
 .dsh-df-metric-value {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -1054,6 +1147,11 @@ button.dsh-df-link {
   .dsh-df-inner { padding: 22px 14px 40px; }
   .dsh-df-title { font-size: 21px; }
   .dsh-df-card { padding: 16px; }
+  .dsh-df-card-title { font-size: 17px; }
+  .dsh-df-flow { flex-wrap: wrap; gap: 6px; }
+  .dsh-df-flow-actions { width: 100%; padding: 0 2px 2px; }
+  .dsh-df-form-actions { justify-content: flex-end; }
+  .dsh-df-form-actions .dsh-df-button { flex: 1 1 120px; }
   .dsh-df-grid { grid-template-columns: 1fr; }
   .dsh-df-wide { grid-column: auto; }
   .dsh-df-project-actions { width: 100%; }
@@ -2048,17 +2146,34 @@ button.dsh-df-link {
         resetRun()
       }
 
-      const goToPages = () => {
-        if (busy !== '' || (configActive && !isLoaded)) return
+      const validateEntryForm = () => {
         const validation = validateForm(form, t)
         setFieldErrors(validation.errors)
         setPendingDiscard(null)
         if (Object.keys(validation.errors).length > 0) {
           setSaveNotice({ kind: 'error', text: t('fixFields') })
           focusFirstError(validation.errors, ENTRY_FIELD_IDS)
-          return
+          return false
         }
         setSaveNotice(null)
+        return true
+      }
+
+      const validateMappingForm = (options = {}) => {
+        const parsed = parseMappingInput(mapping, t)
+        setMappingErrors(parsed.errors)
+        if (Object.keys(parsed.errors).length > 0) {
+          if (options.focus !== false) focusFirstError(parsed.errors, MAPPING_FIELD_IDS)
+          return false
+        }
+        return true
+      }
+
+      const goToPages = () => {
+        if (runPhase === 'running') return
+        if (busy !== '' || (configActive && !isLoaded)) return
+        if (step === 1 && !validateEntryForm()) return
+        setPendingDiscard(null)
         setStep(2)
       }
 
@@ -2069,13 +2184,32 @@ button.dsh-df-link {
 
       const goToCompare = () => {
         if (runPhase === 'running') return
-        const parsed = parseMappingInput(mapping, t)
-        setMappingErrors(parsed.errors)
-        if (Object.keys(parsed.errors).length > 0) {
-          focusFirstError(parsed.errors, MAPPING_FIELD_IDS)
+        if (busy !== '' || (configActive && !isLoaded)) return
+        if (!validateMappingForm()) return
+        setStep(3)
+      }
+
+      const goToStep = (target) => {
+        if (runPhase === 'running' || target === step) return
+        if (target === 1) {
+          goToEntry()
           return
         }
-        setStep(3)
+        if (busy !== '' || (configActive && !isLoaded)) return
+        if (target === 2) {
+          goToPages()
+          return
+        }
+        if (step === 1) {
+          if (!validateEntryForm()) return
+          if (!validateMappingForm({ focus: false })) {
+            setStep(2)
+            return
+          }
+          setStep(3)
+          return
+        }
+        goToCompare()
       }
 
       const runCheck = async () => {
@@ -2200,6 +2334,43 @@ button.dsh-df-link {
       const summaryRow = (label, value) => h('div', { className: 'dsh-df-summary-row', key: label },
         h('span', { className: 'dsh-df-summary-label' }, label),
         h('span', { className: 'dsh-df-summary-value' }, value))
+      const flowActions = step === 1
+        ? [
+          h(Button, {
+            key: 'next',
+            onClick: goToPages,
+            disabled: busy !== '' || (configActive && !isLoaded),
+            primary: true,
+            'aria-describedby': gateView ? 'dsh-df-entry-gate' : undefined,
+          }, t('nextStep')),
+        ]
+        : step === 2
+          ? [
+            h(Button, {
+              key: 'previous',
+              onClick: goToEntry,
+              disabled: runPhase === 'running',
+            }, t('previousStep')),
+            h(Button, {
+              key: 'next',
+              onClick: goToCompare,
+              disabled: runPhase === 'running',
+              primary: true,
+            }, t('nextStep')),
+          ]
+          : [
+            h(Button, {
+              key: 'previous',
+              onClick: goToPages,
+              disabled: runPhase === 'running',
+            }, t('previousStep')),
+            h(Button, {
+              key: 'run',
+              onClick: runCheck,
+              disabled: runPhase === 'running' || envPhase !== 'ready' || busy !== '',
+              primary: true,
+            }, runPhase === 'running' ? t('runningButton') : runPhase === 'done' ? t('rerunButton') : t('runButton')),
+          ]
 
       return h('div', { className: 'dsh-df-page', ref: pageRef },
         h('style', null, CSS),
@@ -2221,29 +2392,46 @@ button.dsh-df-link {
         }),
         h('div', { className: 'dsh-df-inner' },
           h('header', { className: 'dsh-df-header' },
-            h('p', { className: 'dsh-df-eyebrow' }, t('eyebrow')),
-            h('h1', { className: 'dsh-df-title' }, t('title')),
+            h('div', { className: 'dsh-df-header-row' },
+              h('div', { className: 'dsh-df-header-main' },
+                h('p', { className: 'dsh-df-eyebrow' }, t('eyebrow')),
+                h('h1', { className: 'dsh-df-title' }, t('title'))),
+              envSummary),
             h('p', { className: 'dsh-df-subtitle' }, t('subtitle'))),
-          envSummary,
 
-          h('ol', { className: 'dsh-df-steps', 'aria-label': t('flowLabel') },
-            STEPS.map((stepDef, index) => {
-              const current = step === index + 1
-              const done = step > index + 1
-              return h('li', {
-                key: stepDef.key,
-                className: `dsh-df-step${current ? ' is-current' : ''}${done ? ' is-done' : ''}`,
-                'aria-current': current ? 'step' : undefined,
-              },
-              h('span', { className: 'dsh-df-step-no' }, String(index + 1)),
-              h('span', null, t(stepDef.key)),
-              done
-                ? h('span', {
-                  className: 'dsh-df-step-done',
-                  'aria-label': t('stepDone'),
-                }, '✓')
-                : null)
-            })),
+          h('div', { className: 'dsh-df-flow' },
+            h('ol', { className: 'dsh-df-steps', 'aria-label': t('flowLabel') },
+              STEPS.map((stepDef, index) => {
+                const target = index + 1
+                const current = step === target
+                const done = step > target
+                const locked = runPhase === 'running'
+                  || (target > 1 && (busy !== '' || (configActive && !isLoaded)))
+                return h('li', {
+                  key: stepDef.key,
+                  className: `dsh-df-step${current ? ' is-current' : ''}${done ? ' is-done' : ''}`,
+                },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-df-step-button',
+                  'aria-current': current ? 'step' : undefined,
+                  disabled: !current && locked,
+                  onClick: () => goToStep(target),
+                },
+                h('span', { className: 'dsh-df-step-no' }, String(target)),
+                h('span', null, t(stepDef.key)),
+                done
+                  ? h('span', {
+                    className: 'dsh-df-step-done',
+                    'aria-label': t('stepDone'),
+                  }, '✓')
+                  : null))
+              })),
+            h('div', {
+              className: 'dsh-df-flow-actions',
+              role: 'group',
+              'aria-label': t('flowActionsLabel'),
+            }, flowActions)),
 
           step === 1 ? h('section', { className: 'dsh-df-card', 'aria-busy': busy !== '' },
             h('div', { className: 'dsh-df-card-head' },
@@ -2251,8 +2439,7 @@ button.dsh-df-link {
                 id: 'dsh-df-step-title-1',
                 className: 'dsh-df-card-title',
                 tabIndex: -1,
-              }, t('projectTitle')),
-              h('span', { className: 'dsh-df-card-index' }, '01 / 03')),
+              }, t('projectTitle'))),
             h('p', { className: 'dsh-df-copy' }, t('projectIntro')),
 
             h('div', { className: 'dsh-df-group' },
@@ -2349,7 +2536,21 @@ button.dsh-df-link {
                   loadNoticeView,
                   gateView,
                   discardView)
-                : null),
+                : null,
+            useConfig || saveStatus.text !== ''
+              ? h('div', { className: 'dsh-df-form-actions' },
+                h('span', {
+                  className: `dsh-df-status${saveStatus.className}`,
+                  role: saveStatus.role,
+                  'aria-live': 'polite',
+                }, saveStatus.text),
+                useConfig
+                  ? h(Button, {
+                    onClick: save,
+                    disabled: busy !== '' || !isLoaded,
+                  }, busy === 'saving' ? t('saving') : t('saveButton'))
+                  : null)
+              : null),
 
             h('div', { className: 'dsh-df-group' },
               h('h3', { className: 'dsh-df-group-title' }, t('entryTitle')),
@@ -2465,25 +2666,7 @@ button.dsh-df-link {
                 h('option', { value: 'light' }, t('lightLabel')),
                 h('option', { value: 'dark' }, t('darkLabel')))))),
 
-            h('div', { className: 'dsh-df-actions' },
-              h('span', {
-                className: `dsh-df-status${saveStatus.className}`,
-                role: saveStatus.role,
-                'aria-live': 'polite',
-              }, saveStatus.text),
-              useConfig
-                ? h(Button, {
-                  onClick: save,
-                  disabled: busy !== '' || !isLoaded,
-                }, busy === 'saving' ? t('saving') : t('saveButton'))
-                : null,
-              h(Button, {
-                onClick: goToPages,
-                disabled: busy !== '' || (configActive && !isLoaded),
-                primary: true,
-                'aria-describedby': gateView ? 'dsh-df-entry-gate' : undefined,
-              }, t('nextPages'))))
-          : null,
+          ) : null,
 
           step === 2 ? h('section', { className: 'dsh-df-card', 'aria-busy': runPhase === 'running' },
             h('div', { className: 'dsh-df-card-head' },
@@ -2491,8 +2674,7 @@ button.dsh-df-link {
                 id: 'dsh-df-step-title-2',
                 className: 'dsh-df-card-title',
                 tabIndex: -1,
-              }, t('pagesTitle')),
-              h('span', { className: 'dsh-df-card-index' }, '02 / 03')),
+              }, t('pagesTitle'))),
             h('p', { className: 'dsh-df-copy' }, t('pagesIntro')),
             h('div', { className: 'dsh-df-group' },
               h('div', { className: 'dsh-df-grid' },
@@ -2564,17 +2746,8 @@ button.dsh-df-link {
                   autoComplete: 'off',
                   onChange: setMappingField('appActions'),
                 })))),
-            h('div', { className: 'dsh-df-actions' },
-              h(Button, {
-                onClick: goToEntry,
-                disabled: runPhase === 'running',
-              }, t('previousStep')),
-              h(Button, {
-                onClick: goToCompare,
-                disabled: runPhase === 'running',
-                primary: true,
-              }, t('nextCompare'))))
-          : null,
+
+          ) : null,
 
           step === 3 ? h('section', { className: 'dsh-df-card', 'aria-busy': runPhase === 'running' },
             h('div', { className: 'dsh-df-card-head' },
@@ -2582,9 +2755,19 @@ button.dsh-df-link {
                 id: 'dsh-df-step-title-3',
                 className: 'dsh-df-card-title',
                 tabIndex: -1,
-              }, t('compareTitle')),
-              h('span', { className: 'dsh-df-card-index' }, '03 / 03')),
+              }, t('compareTitle'))),
             h('p', { className: 'dsh-df-copy' }, t('compareIntro')),
+            h('p', {
+              className: `dsh-df-run-status${runPhase === 'error' ? ' is-error' : runPhase === 'done' ? ' is-success' : ''}`,
+              role: runPhase === 'error' ? 'alert' : 'status',
+              'aria-live': 'polite',
+            }, runPhase === 'running'
+              ? t('runStarting')
+              : runPhase === 'error'
+                ? runError
+                : runPhase === 'done'
+                  ? t('runDone')
+                  : ''),
             h('div', { className: 'dsh-df-summary' },
               summaryRow(t('compareDesign'), form.designUrl.trim()),
               summaryRow(t('compareApp'), form.appUrl.trim()),
@@ -2599,27 +2782,6 @@ button.dsh-df-link {
             envPhase !== 'ready'
               ? h('p', { className: 'dsh-df-notice is-error' }, envPhase === 'checking' ? t('runEnvChecking') : t('runEnvNotReady'))
               : null,
-            h('div', { className: 'dsh-df-actions' },
-              h('span', {
-                className: `dsh-df-status${runPhase === 'error' ? ' is-error' : runPhase === 'done' ? ' is-success' : ''}`,
-                role: runPhase === 'error' ? 'alert' : 'status',
-                'aria-live': 'polite',
-              }, runPhase === 'running'
-                ? t('runStarting')
-                : runPhase === 'error'
-                  ? runError
-                  : runPhase === 'done'
-                    ? t('runDone')
-                    : ''),
-              h(Button, {
-                onClick: goToPages,
-                disabled: runPhase === 'running',
-              }, t('previousStep')),
-              h(Button, {
-                onClick: runCheck,
-                disabled: runPhase === 'running' || envPhase !== 'ready' || busy !== '',
-                primary: true,
-              }, runPhase === 'running' ? t('runningButton') : runPhase === 'done' ? t('rerunButton') : t('runButton'))),
             runPhase === 'done' && runResult !== null
               ? h('div', { className: 'dsh-df-result' },
                 h('h3', {
