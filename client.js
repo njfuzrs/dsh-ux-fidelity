@@ -130,7 +130,7 @@ window.__ModuleLoader__.load({
       configClose: '关闭配置中心',
       configIntro: '统一设置插件的行为和参数。截图条件、分析范围与模型辅助配对都在这里配置，也可以读取或保存项目默认值。',
       configSummaryTitle: '当前配置',
-      configEdit: '修改',
+      configEdit: '修改设置',
       configSectionCapture: '截图条件',
       configSectionCaptureDesc: '设计稿和页面共用同一组视口、语言和外观设置。',
       configSectionScope: '分析范围',
@@ -145,7 +145,7 @@ window.__ModuleLoader__.load({
       configSummaryProject: '项目配置',
       configModelOff: '未启用',
       configModelInactive: '当前范围不生效',
-      configProjectStatusOff: '仅当前页面',
+      configProjectStatusOff: '设置仅在当前标签页生效',
       configProjectStatusNoRoot: '未设置项目目录',
       configProjectStatusLoaded: '已加载项目默认值',
       configProjectStatusNotLoaded: '待读取',
@@ -246,7 +246,15 @@ window.__ModuleLoader__.load({
       nextStep: '下一步',
       previousStep: '上一步',
       pagesTitle: '页面解析',
-      pagesIntro: '同时分析设计稿和页面，找出对应的页面和弹窗。看过左右截图后，勾选需要对比的画面。',
+      pagesIntro: '自动匹配两侧的页面和弹窗，分析完成后即可勾选要对比的画面。',
+      pagesIntroEntry: '只截取两侧的入口画面，不会自动点击控件。',
+      pagesSettings: '本次分析设置',
+      pagesPerSide: '每侧上限',
+      pagesDepthLimit: '每条路径从入口最多点击 {maxDepth} 步',
+      pagesActionLimit: '每个画面最多尝试 {maxActionsPerState} 个控件',
+      pagesViewLimit: '最多保留 {maxStates} 个画面',
+      pagesTimeLimit: '最长探索 {seconds} 秒',
+      pagesRulesOnly: '未启用，仅按本地规则配对',
       pagesSetup: '设置并分析',
       pagesStart: '开始分析',
       pagesCancel: '取消分析',
@@ -547,7 +555,7 @@ window.__ModuleLoader__.load({
       configClose: 'Close settings',
       configIntro: 'Set the plugin’s behavior and parameters in one place. Capture conditions, exploration limits, and model-assisted pairing all live here, along with project defaults.',
       configSummaryTitle: 'Current settings',
-      configEdit: 'Change',
+      configEdit: 'Edit settings',
       configSectionCapture: 'Capture settings',
       configSectionCaptureDesc: 'The design and app share one viewport, locale, and appearance.',
       configSectionScope: 'Exploration limits',
@@ -562,7 +570,7 @@ window.__ModuleLoader__.load({
       configSummaryProject: 'Project config',
       configModelOff: 'Off',
       configModelInactive: 'Not active for these limits',
-      configProjectStatusOff: 'This page only',
+      configProjectStatusOff: 'Settings apply to this tab only',
       configProjectStatusNoRoot: 'No project directory',
       configProjectStatusLoaded: 'Project defaults loaded',
       configProjectStatusNotLoaded: 'Needs reading',
@@ -663,7 +671,15 @@ window.__ModuleLoader__.load({
       nextStep: 'Next',
       previousStep: 'Previous',
       pagesTitle: 'Pages & states',
-      pagesIntro: 'Analyze the design and app together to find matching views and dialogs. Review the screenshots and choose which pairs to compare.',
+      pagesIntro: 'Analysis matches pages and dialogs on both sides so you can select the pairs to compare.',
+      pagesIntroEntry: 'Only the initial views are captured, without clicking any controls.',
+      pagesSettings: 'Settings for this analysis',
+      pagesPerSide: 'Limits per side',
+      pagesDepthLimit: 'Max. clicks per path from entry: {maxDepth}',
+      pagesActionLimit: 'Max. controls tried per view: {maxActionsPerState}',
+      pagesViewLimit: 'Max. views kept: {maxStates}',
+      pagesTimeLimit: 'Exploration time limit: {seconds} s',
+      pagesRulesOnly: 'Off — matching uses local rules only',
       pagesSetup: 'Set up analysis',
       pagesStart: 'Start analysis',
       pagesCancel: 'Cancel analysis',
@@ -2894,6 +2910,19 @@ button.dsh-df-link {
   text-align: left;
   white-space: normal;
 }
+.dsh-df-plan-warning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 9%, var(--dsw-alias-bg-layer-1));
+  font-size: 12.5px;
+}
+.dsh-df-plan-warning svg { margin-top: 2px; color: var(--dsw-alias-state-warn-primary); }
 .dsh-df-config-summary {
   display: flex;
   flex-direction: column;
@@ -2918,7 +2947,7 @@ button.dsh-df-link {
   line-height: 1.4;
 }
 .dsh-df-config-summary-head .dsh-df-link { margin-left: auto; }
-.dsh-df-config-summary-items { display: flex; flex-wrap: wrap; gap: 5px 14px; }
+.dsh-df-config-summary-items { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 0; }
 .dsh-df-config-summary-item {
   display: inline-flex;
   align-items: baseline;
@@ -2930,8 +2959,26 @@ button.dsh-df-link {
 }
 .dsh-df-config-summary-label { color: var(--dsw-alias-label-secondary); }
 .dsh-df-config-summary-value {
+  margin: 0;
   color: var(--dsw-alias-label-primary);
   overflow-wrap: anywhere;
+}
+.dsh-df-config-summary.is-plan { container-type: inline-size; padding: 14px 16px; gap: 12px; }
+.dsh-df-config-summary.is-plan .dsh-df-config-summary-title { font-size: 13px; }
+.dsh-df-config-summary.is-plan .dsh-df-config-summary-items {
+  display: grid;
+  grid-template-columns: fit-content(34%) minmax(0, 1fr);
+  gap: 9px 18px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.dsh-df-config-summary.is-plan .dsh-df-config-summary-item { display: contents; font: inherit; }
+.dsh-df-plan-limits { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+@container (max-width: 380px) {
+  .dsh-df-config-summary.is-plan .dsh-df-config-summary-items { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .dsh-df-config-summary-item + .dsh-df-config-summary-item .dsh-df-config-summary-label { margin-top: 6px; }
+  .dsh-df-plan-limits { flex-direction: column; }
 }
 .dsh-df-config-loading { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0; }
 .dsh-df-config-loading .dsh-df-hint { margin: 0; padding-top: 2px; }
@@ -4140,6 +4187,18 @@ button.dsh-df-link {
       return limits ? `${t(modeKey)} · ${exploreRangeText(limits, t)}` : t(modeKey)
     }
 
+    function capturesEntryOnly(scope) {
+      return scope.maxDepth === 0 || scope.maxStates === 1
+    }
+
+    function PlanLimits({ scope, t }) {
+      const values = { ...scope, seconds: scope.maxDurationMs / 1000 }
+      const limits = capturesEntryOnly(scope) ? ['pagesTimeLimit']
+        : ['pagesDepthLimit', 'pagesActionLimit', 'pagesViewLimit', 'pagesTimeLimit']
+      return h('span', { className: 'dsh-df-plan-limits' },
+        limits.map((key) => h('span', { key }, exploreText(t(key), values))))
+    }
+
     function appliedModelSummary(scope, modelAssist, pairingModel, t) {
       if (!modelAssist) return t('configModelOff')
       if (!scope) {
@@ -4150,30 +4209,31 @@ button.dsh-df-link {
     }
 
     function ConfigSummary({
-      t, form, scopeText, modelText, projectText, onEdit,
+      t, form, mode, scope, planning, modelText, projectText, onEdit,
     }) {
       const items = [
         [t('configSummaryCapture'), captureSummary(form, t)],
-        [t('configSummaryScope'), scopeText],
-        [t('configSummaryModel'), modelText],
+        [t('configSummaryScope'), scopeSummaryText(mode, planning ? null : scope, t)],
+        ...(planning ? [[t('pagesPerSide'), h(PlanLimits, { scope, t })]] : []),
+        [t(planning ? 'configSectionModel' : 'configSummaryModel'), modelText],
         [t('configSummaryProject'), projectText],
       ]
-      return h('div', { className: 'dsh-df-config-summary' },
+      return h('div', { className: `dsh-df-config-summary${planning ? ' is-plan' : ''}` },
         h('div', { className: 'dsh-df-config-summary-head' },
           h('span', { className: 'dsh-df-config-summary-icon' },
             h(DetailIcon, { name: 'sliders', size: 14 })),
-          h('span', { className: 'dsh-df-config-summary-title' }, t('configSummaryTitle')),
+          h('span', { className: 'dsh-df-config-summary-title' }, t(planning ? 'pagesSettings' : 'configSummaryTitle')),
           onEdit
             ? h('button', {
-              type: 'button', className: 'dsh-df-link', onClick: onEdit,
+              type: 'button', className: 'dsh-df-link', onClick: onEdit, 'aria-haspopup': 'dialog',
             }, t('configEdit'))
             : null),
-        h('div', { className: 'dsh-df-config-summary-items' },
-          items.map(([label, value]) => h('span', {
+        h('dl', { className: 'dsh-df-config-summary-items' },
+          items.map(([label, value]) => h('div', {
             key: label, className: 'dsh-df-config-summary-item',
           },
-          h('span', { className: 'dsh-df-config-summary-label' }, label),
-          h('span', { className: 'dsh-df-config-summary-value' }, value)))))
+          h('dt', { className: 'dsh-df-config-summary-label' }, label),
+          h('dd', { className: 'dsh-df-config-summary-value' }, value)))))
     }
 
     function canUseView(state) {
@@ -4796,7 +4856,7 @@ button.dsh-df-link {
           : null,
         resolvedScope
           ? h('p', { className: 'dsh-df-hint' },
-            t(resolvedScope.maxDepth === 0 ? 'pagesPassive' : 'pagesActive'))
+            t(capturesEntryOnly(resolvedScope) ? 'pagesPassive' : 'pagesActive'))
           : null)
 
       const modelSection = h('section', { className: 'dsh-df-config-section' },
@@ -6552,7 +6612,6 @@ button.dsh-df-link {
       const fileScopeDirty = Boolean(isLoaded && appliedScope && projectExploreLimits
         && EXPLORE_LIMIT_FIELDS.some((key) => appliedScope[key] !== projectExploreLimits[key]))
       const projectDirty = configActive && (!sameForm(form, savedForm) || fileScopeDirty)
-      const configSummaryScope = scopeSummaryText(exploreMode, appliedScope, t)
       const configSummaryModel = appliedModelSummary(appliedScope, modelAssist, pairingModelOf(pairingModel), t)
       const configSummaryProject = !useConfig
         ? t('configProjectStatusOff')
@@ -6860,8 +6919,11 @@ button.dsh-df-link {
           ? null
           : h(Button, { onClick: () => { void checkEnvironment() } }, t('envRetry')))
 
+      const planning = !current && !analyzing && !analysisExpired && Boolean(appliedScope)
+      const entryOnly = appliedScope && capturesEntryOnly(appliedScope)
       const startButton = (primary) => h(Button, {
         key: 'start', primary, disabled: !canAnalyze,
+        'aria-describedby': planning ? (entryOnly ? 'dsh-df-analysis-plan' : 'dsh-df-click-warning') : undefined,
         onClick: requestStart, onFocus: rememberAnalysisFocus,
       }, t(current ? 'exploreRerun' : 'pagesStart'))
       const flowActions = [
@@ -6894,8 +6956,10 @@ button.dsh-df-link {
       const configSummary = h(ConfigSummary, {
         t,
         form,
-        scopeText: configSummaryScope,
-        modelText: configSummaryModel,
+        mode: exploreMode,
+        scope: appliedScope,
+        planning,
+        modelText: planning && !modelAssist ? t('pagesRulesOnly') : configSummaryModel,
         projectText: configSummaryProject,
         onEdit: working || busy !== '' ? null : openConfig,
       })
@@ -6906,16 +6970,15 @@ button.dsh-df-link {
       const scopeMismatchView = scopeMismatch
         ? h('p', { className: 'dsh-df-run-status', role: 'status' }, t('pagesConfigMismatch'))
         : null
-      const runSafetyHint = appliedScope
-        ? h('p', { className: 'dsh-df-hint' },
-          t(appliedScope.maxDepth === 0 ? 'pagesPassive' : 'pagesActive'))
-        : null
       const pagesView = step === 2 ? h('section', { className: 'dsh-df-card' },
         h('div', { className: 'dsh-df-card-head' },
           h('h2', { id: 'dsh-df-step-title-2', className: 'dsh-df-card-title', tabIndex: -1 }, t('pagesTitle')),
           !needsAnalysis && !analyzing ? startButton(false) : null),
+        planning ? h('p', { className: 'dsh-df-copy', id: 'dsh-df-analysis-plan', role: 'status' },
+          t(entryOnly ? 'pagesIntroEntry' : 'pagesIntro')) : null,
+        planning && !entryOnly ? h('p', { className: 'dsh-df-plan-warning', id: 'dsh-df-click-warning' },
+          h(DetailIcon, { name: 'alert', size: 16 }), t('pagesActive')) : null,
         configSummary,
-        runSafetyHint,
         scopeMismatchView, configIssueView, environmentMessage, limitMessage,
         analysisError ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, `${t('exploreFailed')} · ${analysisError}`) : null,
         analyzing ? h(AnalysisProgress, {
@@ -6923,7 +6986,7 @@ button.dsh-df-link {
           onPreview: (state) => setModal({ type: 'live-preview', state }),
         })
           : analysisExpired ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, t('pagesExpired'))
-            : !current ? h('p', { className: 'dsh-df-copy' }, t('pagesIntro'))
+            : !current ? null
               : h(React.Fragment, null,
                 h('p', { className: 'dsh-df-copy' }, t(!rows.length ? 'pagesNone'
                   : needsAnalysis ? 'pagesRetryHint' : ready.length ? 'pagesHint' : 'pagesReviewHint')),
