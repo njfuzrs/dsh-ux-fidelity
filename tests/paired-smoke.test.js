@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import test from 'node:test'
 import { analysisOptions, createPageAnalyses } from '../analysis.js'
 import { apply } from '../index.js'
@@ -62,16 +62,25 @@ test('paired exploration uses different real paths, avoids mutations, replays a 
   for (const side of Object.values(result.sides)) {
     for (const state of side.states) assert.ok(existsSync(state.screenshotPath))
   }
+  const designDir = dirname(result.sides.design.states[0].screenshotPath)
+  const appDir = dirname(result.sides.app.states[0].screenshotPath)
+  assert.equal(basename(designDir), 'design')
+  assert.equal(basename(appDir), 'app')
+  assert.equal(dirname(designDir), dirname(appDir))
   const input = { analysisId: result.analysisId, designId: selected.designId, appId: selected.appId }
   const report = await service.compare(input)
   assert.ok(existsSync(report.reportPath))
+  assert.equal(dirname(dirname(report.reportPath)), dirname(designDir))
   assert.equal(report.diff.changedPixels, 0)
+  const reportDebug = JSON.parse(await readFile(join(dirname(report.reportPath), 'debug.json'), 'utf8'))
+  assert.equal(reportDebug.analysisId, result.analysisId)
+  assert.deepEqual(reportDebug.comparisons.map((attempt) => attempt.status), ['done'])
   const data = JSON.parse(await readFile(report.resultPath, 'utf8'))
   assert.equal(data.input.designActions.length, 4)
   assert.equal(data.input.appActions.length, 2)
   await writeFile(appUrl, app.replace('个体分析', '其他页面'))
   await assert.rejects(service.compare(input), { code: 'analysis-state-changed' })
-  const debug = JSON.parse(await readFile(result.debugPath, 'utf8'))
+  const debug = JSON.parse(await readFile(join(dirname(report.reportPath), 'debug.json'), 'utf8'))
   assert.ok(debug.sides.design.edges.some((edge) => Number.isFinite(edge.timings['open-replay-verify'])))
   assert.deepEqual(debug.comparisons.map((attempt) => attempt.status), ['done', 'error'])
   assert.ok(Number.isFinite(debug.comparisons[0].timings['pixel-diff']))

@@ -14,6 +14,17 @@ import { replayView, restrictToViewing } from './page-state.js'
 
 const ACTION_TYPES = new Set(['click', 'fill', 'press', 'waitFor', 'wait'])
 const MAX_REPORT_REGIONS = 12
+const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000
+
+/**
+ * Build a run folder name whose timestamp is in Beijing time (UTC+08:00).
+ * @param {Date} [date]
+ */
+export function createRunId(date = new Date()) {
+  const beijing = new Date(date.getTime() + BEIJING_OFFSET_MS).toISOString()
+  const stamp = `${beijing.slice(0, 10).replace(/-/g, '')}-${beijing.slice(11, 19).replace(/:/g, '')}`
+  return `${stamp}-${randomBytes(3).toString('hex')}`
+}
 
 /**
  * Turn a local path or URL into something a browser can open.
@@ -40,6 +51,7 @@ export function normalizePageUrl(value) {
  *   colorScheme?: 'light' | 'dark',
  *   browserChannel?: string,
  *   reportRoot: string,
+ *   runDir?: string,
  *   signal?: AbortSignal,
  *   verifiedTargets?: { design: object, app: object },
  * }} raw
@@ -73,8 +85,9 @@ export async function comparePages(raw) {
     target: raw.verifiedTargets?.app,
   }
 
-  const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}`
-  const runDir = join(reportRoot, runId)
+  const runDir = typeof raw.runDir === 'string' && raw.runDir.trim() !== ''
+    ? resolve(raw.runDir)
+    : join(reportRoot, createRunId())
   await mkdir(runDir, { recursive: true })
 
   const chromium = await loadChromium()

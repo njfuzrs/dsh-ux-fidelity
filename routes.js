@@ -21,7 +21,7 @@ import {
 } from './project-config.js'
 import { assertEnvironmentReady, checkEnvironment } from './environment.js'
 import { summarizeCheckResult } from './summarize-result.js'
-import { analysisOptions, createPageAnalyses, debugJson } from './analysis.js'
+import { analysisOptions, createPageAnalyses } from './analysis.js'
 import { listPairModels } from './model-pairing.js'
 
 export const ROUTE_PREFIX = '/dsh-ux-fidelity/api'
@@ -34,9 +34,10 @@ const MODELS_ROUTE = `${ROUTE_PREFIX}/models`
 const COMPARE_PAIR_ROUTE = `${ROUTE_PREFIX}/compare-pair`
 const EXPLORE_ROUTE = `${ROUTE_PREFIX}/explore`
 const EXPLORE_FILE_ROUTE_PREFIX = `${ROUTE_PREFIX}/explore-file/`
-const DEBUG_FILE_ROUTE_PREFIX = `${ROUTE_PREFIX}/debug-file/`
 const REPORT_ROUTE_PREFIX = `${ROUTE_PREFIX}/report/`
 const BODY_LIMIT_BYTES = 64 * 1024
+const TASK_RUN_ID = /^\d{8}-\d{6}-[0-9a-f]{6}$/u
+const REPORT_RUN_DIR = /^report-\d+$/u
 const REPORT_FILES = new Map([
   ['report.html', 'text/html; charset=utf-8'],
   ['result.json', 'application/json; charset=utf-8'],
@@ -157,11 +158,6 @@ async function handleRequest(req, res, peer, options) {
 
     if (pathname.startsWith(EXPLORE_FILE_ROUTE_PREFIX)) {
       await handleExploreFile(req, res, pathname)
-      return
-    }
-
-    if (pathname.startsWith(DEBUG_FILE_ROUTE_PREFIX)) {
-      await handleDebugFile(req, res, pathname, options.analyses)
       return
     }
 
@@ -341,11 +337,7 @@ async function handlePages(req, res, pathname, options) {
           return { ...state, screenshotUrl: token ? `${EXPLORE_FILE_ROUTE_PREFIX}${token}/${basename(screenshotPath)}` : '' }
         })
       }
-      const { debugPath, ...preview } = result
-      if (debugPath) {
-        preview.debugUrl = `${DEBUG_FILE_ROUTE_PREFIX}${result.analysisId}/debug.json`
-      }
-      write({ type: 'result', result: preview })
+      write({ type: 'result', result })
     } catch (error) {
       write({ type: 'error', code: error.code || 'analysis-failed', message: errorMessage(error) })
     } finally {
@@ -354,29 +346,6 @@ async function handlePages(req, res, pathname, options) {
   } finally {
     res.off?.('close', closed)
   }
-}
-
-async function handleDebugFile(req, res, pathname, analyses) {
-  if (req.method !== 'GET') {
-    res.writeHead(405, { allow: 'GET', 'content-type': 'application/json; charset=utf-8' })
-    res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 GET。' }))
-    return
-  }
-  const id = /^([0-9a-f-]{36})\/debug\.json$/u.exec(pathname.slice(DEBUG_FILE_ROUTE_PREFIX.length))?.[1]
-  const diagnostics = id && analyses.debug(id)
-  if (!diagnostics) {
-    sendJson(res, 404, { code: 'not-found', message: '调试数据不存在。' })
-    return
-  }
-  const data = Buffer.from(debugJson(diagnostics))
-  res.writeHead(200, {
-    'content-type': 'application/json; charset=utf-8',
-    'content-disposition': 'attachment; filename="ux-fidelity-debug.json"',
-    'cache-control': 'no-store',
-    'content-length': data.length,
-    'x-content-type-options': 'nosniff',
-  })
-  res.end(data)
 }
 
 async function handleExplore(req, res, options) {
@@ -449,7 +418,7 @@ async function handleExploreFile(req, res, pathname) {
     return
   }
   const resolvedRunDir = resolve(runDir)
-  if (basename(dirname(resolvedRunDir)) !== 'dsh-ux-fidelity-reports') {
+  if (!isTaskArtifactDir(resolvedRunDir, 'explore')) {
     sendJson(res, 404, { code: 'not-found', message: '探索截图不存在。' })
     return
   }
@@ -498,7 +467,7 @@ async function handleReport(req, res, pathname) {
     return
   }
   const reportDir = resolve(runDir)
-  if (basename(dirname(reportDir)) !== 'dsh-ux-fidelity-reports') {
+  if (!isTaskArtifactDir(reportDir, 'report')) {
     sendJson(res, 404, { code: 'not-found', message: '报告文件不存在。' })
     return
   }
@@ -531,6 +500,15 @@ function decodeReportToken(token) {
   const value = Buffer.from(token, 'base64url').toString('utf8')
   if (value === '' || !isAbsolute(value)) return null
   return value
+}
+
+function isTaskArtifactDir(dir, kind) {
+  const parent = dirname(dir)
+  if (basename(parent) === 'dsh-ux-fidelity-reports') return true
+  if (basename(dirname(parent)) !== 'dsh-ux-fidelity-reports') return false
+  if (!TASK_RUN_ID.test(basename(parent))) return false
+  const leaf = basename(dir)
+  return kind === 'explore' ? leaf === 'design' || leaf === 'app' : REPORT_RUN_DIR.test(leaf)
 }
 
 function readSelector(value, field) {

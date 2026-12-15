@@ -7,11 +7,11 @@
  * share it, so the mechanics of exploring and applying a path stay identical.
  */
 
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
-import { normalizePageUrl } from './engine.js'
+import { createRunId, normalizePageUrl } from './engine.js'
 import { captureExplorationState, collectExplorationActions } from './inpage.js'
 import { MAX_SCAN_ELEMENTS, captureView, clickView, restrictToViewing, settleView, verifyView, viewKey } from './page-state.js'
 import { isEntryReference, normalizeExploreBudget, readProjectConfig, SetupError } from './project-config.js'
@@ -76,6 +76,7 @@ export function normalizeExploreOptions(raw, defaults) {
  * @param {{
  *   designUrl: string,
  *   reportRoot: string,
+ *   runDir?: string,
  *   width?: number,
  *   height?: number,
  *   locale?: string,
@@ -97,8 +98,9 @@ export async function exploreDesign(raw) {
   const paired = raw.paired === true
   const reportRoot = resolve(requiredString(raw?.reportRoot, 'reportRoot'))
   const designUrl = normalizePageUrl(options.designUrl)
-  const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}`
-  const runDir = join(reportRoot, runId)
+  const runDir = typeof raw.runDir === 'string' && raw.runDir.trim() !== ''
+    ? resolve(raw.runDir)
+    : join(reportRoot, createRunId())
   await mkdir(runDir, { recursive: true })
   const chromium = await loadChromium()
   ensureActive(signal)

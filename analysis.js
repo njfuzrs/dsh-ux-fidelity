@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { comparePages } from './engine.js'
+import { dirname, join } from 'node:path'
+import { comparePages, createRunId } from './engine.js'
 import { exploreDesign, resolveExploreOptions } from './explore.js'
 import { assistPairing } from './model-pairing.js'
 import { explainPairCandidates, pairExploredStates } from './pairing.js'
@@ -69,11 +69,13 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
     const notify = (phase = 'explore') => progress?.({ type: 'progress', phase, ...status })
     signal?.throwIfAborted()
     notify()
+    const taskDir = join(options.reportRoot, createRunId())
+    await mkdir(taskDir, { recursive: true })
     async function discover(side, url) {
       let output
       try {
         const result = await runExplore({
-          ...shared, designUrl: url, paired: true, signal,
+          ...shared, designUrl: url, paired: true, runDir: join(taskDir, side), signal,
           onState(count) {
             status[`${side}Count`] = count
             notify()
@@ -95,8 +97,6 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
     notify('pair')
     const pairs = pairExploredStates(design, app)
     const analysisId = randomUUID()
-    const debugDir = join(options.reportRoot, `analysis-${analysisId}`)
-    const debugPath = join(debugDir, 'debug.json')
     const pairingDiagnostics = explainPairCandidates(design, app)
     const model = await assistPairing({ enabled: modelAssist, requested: pairingModel, rank, pairs, diagnostics: pairingDiagnostics, design, app, signal })
     signal?.throwIfAborted()
@@ -125,14 +125,15 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
         '规则候选仅包含达到最低候选分的状态组合；其余组合可能因页面类型冲突或分数不足被过滤。',
       ],
     })
-    await mkdir(debugDir, { recursive: true, mode: 0o700 })
-    await writeFile(debugPath, debugJson(diagnostics), { mode: 0o600 })
     const targets = (side) => new Map(side.states.filter((s) => s.replayable && s.replay)
       .map((s) => [s.id, { actions: s.pathActions, replay: s.replay }]))
-    snapshots.set(analysisId, { options, debugPath, diagnostics, debugWrite: Promise.resolve(), design: targets(design), app: targets(app) })
+    snapshots.set(analysisId, {
+      options, taskDir, reportSeq: 0, diagnostics, debugWrite: Promise.resolve(),
+      design: targets(design), app: targets(app),
+    })
     if (snapshots.size > MAX_SNAPSHOTS) snapshots.delete(snapshots.keys().next().value)
     const modelSelection = model.provider && model.model ? { provider: model.provider, model: model.model } : pairingModel
-    return { analysisId, pairs, debugPath, modelStatus: model.status, modelSelection, sides: { design: presentSide(design), app: presentSide(app) } }
+    return { analysisId, pairs, modelStatus: model.status, modelSelection, sides: { design: presentSide(design), app: presentSide(app) } }
   }
 
   async function compare({ analysisId, designId, appId }, signal) {
@@ -144,27 +145,33 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
     signal?.throwIfAborted()
     const start = Date.now()
     let engineDiagnostics
-    const record = async (result) => {
+    const reportDir = join(session.taskDir, `report-${++session.reportSeq}`)
+    const record = async (result, reportPath) => {
       const { comparisons } = session.diagnostics
       comparisons.push({ designId, appId, startedAt: new Date(start).toISOString(), elapsedMs: Date.now() - start, ...result })
       if (comparisons.length > 100) comparisons.shift()
+      if (typeof reportPath === 'string' && reportPath !== '') {
+        session.reportDebugPath = join(dirname(reportPath), 'debug.json')
+      }
       session.debugWrite = session.debugWrite.then(async () => {
-        const temp = `${session.debugPath}.tmp`
+        if (!session.reportDebugPath) return
+        await mkdir(dirname(session.reportDebugPath), { recursive: true })
+        const temp = `${session.reportDebugPath}.tmp`
         await writeFile(temp, debugJson(session.diagnostics), { mode: 0o600 })
-        await rename(temp, session.debugPath)
+        await rename(temp, session.reportDebugPath)
       }).catch(() => {
-        // The current download still includes this attempt if the disk is unavailable.
+        // A debug snapshot must not turn a completed comparison into a failure.
       })
       await session.debugWrite
     }
     try {
       const result = await runCheck({
-        ...session.options, signal, designActions: design.actions, appActions: app.actions,
+        ...session.options, runDir: reportDir, signal, designActions: design.actions, appActions: app.actions,
         verifiedTargets: { design: design.replay, app: app.replay },
         onDiagnostics: (data) => { engineDiagnostics = data },
       })
       await record({ status: 'done', timings: result.diagnostics?.timings, differencePercent: result.diff?.differencePercent,
-        regionCount: result.diff?.regionCount, styleFindingCount: result.styleFindingCount, warningCount: result.warnings?.length })
+        regionCount: result.diff?.regionCount, styleFindingCount: result.styleFindingCount, warningCount: result.warnings?.length }, result.reportPath)
       return result
     } catch (error) {
       await record({ status: signal?.aborted ? 'aborted' : 'error', code: error?.code === 'analysis-state-changed' ? error.code : 'compare-failed',
@@ -173,7 +180,7 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
       throw error
     }
   }
-  return { analyze, compare, debug: (id) => snapshots.get(id)?.diagnostics }
+  return { analyze, compare }
 }
 
 export const debugJson = (value) => JSON.stringify(value, null, 2)

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 
 import { ROUTE_PREFIX, registerProjectRoutes } from '../routes.js'
@@ -449,7 +449,7 @@ test('paired routes stream both sides, expose only previews and compare exactly 
       runExplore: async (input) => {
         calls.push(input)
         const side = input.designUrl === 'http://design.test' ? 'design' : 'app'
-        const dir = join(input.reportRoot, side)
+        const dir = input.runDir
         await mkdir(dir, { recursive: true })
         const states = []
         for (const [index, name] of ['Overview', 'Team', 'Schedule'].entries()) {
@@ -470,7 +470,9 @@ test('paired routes stream both sides, expose only previews and compare exactly 
         if (input.verifiedTargets.design.key === 'design-S1') {
           throw Object.assign(new Error('状态变化'), { code: 'analysis-state-changed' })
         }
-        return fakeCheckResult(join(input.reportRoot, 'run', 'report.html'))
+        await mkdir(input.runDir, { recursive: true })
+        await writeFile(join(input.runDir, 'report.html'), '<!doctype html><title>report</title>')
+        return fakeCheckResult(join(input.runDir, 'report.html'))
       },
     })
     const post = (name, body) => request(route, { method: 'POST', url: `${ROUTE_PREFIX}/${name}`, body: JSON.stringify(body) })
@@ -490,8 +492,13 @@ test('paired routes stream both sides, expose only previews and compare exactly 
     assert.equal(events[0].app, 'running')
     assert.equal(events.at(-2).phase, 'pair')
     assert.equal(events.at(-1).type, 'result')
-    const { analysisId, pairs, sides, debugUrl } = events.at(-1).result
+    const { analysisId, pairs, sides } = events.at(-1).result
+    assert.equal('debugUrl' in events.at(-1).result, false)
+    assert.equal('debugPath' in events.at(-1).result, false)
     assert.equal(pairs.length, 3)
+    assert.equal(basename(calls[0].runDir), 'design')
+    assert.equal(basename(calls[1].runDir), 'app')
+    assert.equal(dirname(calls[0].runDir), dirname(calls[1].runDir))
     assert.doesNotMatch(response.text, /#private-|pathActions|screenshotPath/)
     assert.deepEqual(calls.map((call) => call.designUrl), [options.designUrl, options.appUrl])
     for (const call of calls) {
@@ -515,18 +522,19 @@ test('paired routes stream both sides, expose only previews and compare exactly 
     assert.equal(comparisons[1].width, options.width)
     assert.equal(comparisons[1].designActions[0].selector, '#private-design-S2')
     assert.equal(comparisons[1].appActions[0].selector, '#private-app-S1')
-    assert.match(debugUrl, new RegExp(`/debug-file/${analysisId}/debug\\.json$`))
-    const debug = await request(route, { url: debugUrl })
-    assert.equal(debug.status, 200)
-    assert.match(debug.headers['content-disposition'], /^attachment/)
-    assert.equal(debug.json.analysisId, analysisId)
-    assert.equal(debug.json.sides.design.states[1].pathActions[0].selector, '#private-design-S1')
-    assert.ok(debug.json.pairing.diagnostics.candidates.some((pair) => pair.score > 0))
-    assert.deepEqual(debug.json.comparisons.map(({ status, code }) => [status, code]), [
+    assert.equal(dirname(comparisons[1].runDir), dirname(calls[0].runDir))
+    assert.match(basename(comparisons[1].runDir), /^report-\d+$/)
+    const viewed = await request(route, { url: compared.json.reportUrl })
+    assert.equal(viewed.status, 200)
+    assert.equal(viewed.headers['content-type'], 'text/html; charset=utf-8')
+    const debug = JSON.parse(await readFile(join(comparisons[1].runDir, 'debug.json'), 'utf8'))
+    assert.equal(debug.analysisId, analysisId)
+    assert.equal(debug.sides.design.states[1].pathActions[0].selector, '#private-design-S1')
+    assert.ok(debug.pairing.diagnostics.candidates.some((pair) => pair.score > 0))
+    assert.deepEqual(debug.comparisons.map(({ status, code }) => [status, code]), [
       ['error', 'analysis-state-changed'], ['done', undefined],
     ])
-    assert.equal((await request(route, { url: debugUrl, peer: { principal: { kind: 'guest' } } })).status, 403)
-    assert.equal((await request(route, { url: debugUrl.replace(analysisId, 'a'.repeat(36)) })).status, 404)
+    assert.equal((await request(route, { url: `${ROUTE_PREFIX}/debug-file/${analysisId}/debug.json` })).status, 404)
   })
 })
 

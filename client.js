@@ -202,10 +202,7 @@ window.__ModuleLoader__.load({
       pagesPartialHint: '部分页面可能未被发现。可以先对比已有配对，或调整范围后重新分析。',
       pagesNone: '没有找到页面。请检查入口或查看分析详情后重试。',
       pagesDetails: '分析详情',
-      pagesDebugDownload: '下载调试 JSON',
-      pagesDebugHelp: '包含探索、配对和最近 100 次对比。可能包含页面文字和本机路径，分享前请脱敏。',
-      pagesDebugExpired: '本次诊断已从页面缓存移除。可查看本地报告目录，或重新分析后下载。',
-      pagesDebugFailed: '下载调试数据失败，请重试。',
+      pagesDebugStored: '对比完成后，调试 JSON 会随报告保存在同一目录（debug.json）。可能包含页面文字和本机路径，分享前请脱敏。',
       pagesModelAssist: '用 DSH 模型辅助配对（仅本次）',
       pagesModelLabel: '本次配对模型',
       pagesModelDefault: 'DSH 默认',
@@ -453,10 +450,7 @@ window.__ModuleLoader__.load({
       pagesPartialHint: 'Some views may be missing. Compare available pairs or adjust the scope and analyze again.',
       pagesNone: 'No views found. Check the entries or analysis details and try again.',
       pagesDetails: 'Analysis details',
-      pagesDebugDownload: 'Download debug JSON',
-      pagesDebugHelp: 'Includes exploration, pairing and the latest 100 comparisons. Review page text and local paths before sharing.',
-      pagesDebugExpired: 'This analysis is no longer cached. Open the local report folder or run a new analysis to download the data.',
-      pagesDebugFailed: 'Could not download debug data. Please try again.',
+      pagesDebugStored: 'After a comparison, the debug JSON is saved next to its report as debug.json. It may include page text and local paths; review before sharing.',
       pagesModelAssist: 'Use a DSH model to suggest pairs (this run only)',
       pagesModelLabel: 'Pairing model for this run',
       pagesModelDefault: 'DSH default',
@@ -2646,46 +2640,18 @@ button.dsh-df-link {
 
     function AnalysisDetails({ analysis, t }) {
       const partial = Object.values(analysis.sides).some((side) => side.status === 'partial')
-      const [downloadError, setDownloadError] = React.useState('')
-      const [downloading, setDownloading] = React.useState(false)
-      const download = async () => {
-        setDownloading(true)
-        setDownloadError('')
-        try {
-          const response = await fetch(analysis.debugUrl, { credentials: 'same-origin' })
-          if (response.status === 404) {
-            setDownloadError(t('pagesDebugExpired'))
-            return
-          }
-          if (!response.ok) throw new Error('debug download failed')
-          const url = URL.createObjectURL(await response.blob())
-          const link = document.createElement('a')
-          link.href = url
-          link.download = `ux-fidelity-${analysis.analysisId}.json`
-          document.body.append(link)
-          link.click()
-          link.remove()
-          setTimeout(() => URL.revokeObjectURL(url), 1000)
-        } catch {
-          setDownloadError(t('pagesDebugFailed'))
-        } finally {
-          setDownloading(false)
-        }
-      }
       const modelMessage = {
         done: 'pagesModelDone', 'no-candidates': 'pagesModelSkipped', 'no-suggestions': 'pagesModelAbstained',
         timeout: 'pagesModelTimeout', unavailable: 'pagesModelUnavailable', error: 'pagesModelFallback',
       }[analysis.modelStatus]
       return h(React.Fragment, null,
-        analysis.debugUrl ? h(Button, { onClick: download, disabled: downloading, title: t('pagesDebugHelp') }, t('pagesDebugDownload')) : null,
-        downloadError ? h('p', { role: 'alert', className: 'dsh-df-hint' }, downloadError) : null,
         modelMessage ? h('span', { className: 'dsh-df-hint' }, t(modelMessage), analysis.modelSelection
           ? ` · ${analysis.modelSelection.provider} / ${analysis.modelSelection.model}` : '') : null,
         h('details', { className: 'dsh-df-pair-details' },
         h('summary', null, t('pagesDetails'), partial ? ` · ${t('pagesSidePartial')}` : ''),
         h('p', null, captureSummary(analysis.form, t)),
         h('p', null, exploreRangeText(analysis.limits, t)),
-        analysis.debugUrl ? h('p', null, t('pagesDebugHelp')) : null,
+        h('p', null, t('pagesDebugStored')),
         partial ? h('p', null, t('pagesPartialHint')) : null,
         ['design', 'app'].map((key) => {
           const side = analysis.sides[key]

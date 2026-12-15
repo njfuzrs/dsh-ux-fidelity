@@ -623,7 +623,7 @@ function createPagesTool(ctx, config, active, analyses) {
         } },
         { type: 'object', required: ['analysisId', 'pairs', 'sides'], properties: {
           analysisId: { type: 'string' }, pairs: { type: 'array', items: { type: 'object' } }, sides: { type: 'object' },
-          debugPath: { type: 'string' }, modelStatus: { type: 'string' }, modelSelection: { type: 'object' },
+          modelStatus: { type: 'string' }, modelSelection: { type: 'object' },
         } },
         RESULT_SCHEMA,
       ] },
@@ -632,7 +632,6 @@ function createPagesTool(ctx, config, active, analyses) {
         if (args.action === 'compare') return renderResult(args, value)
         const { analysisId, pairs, sides } = value
         const lines = [`analysisId: ${analysisId}`]
-        if (value.debugPath) lines.push(`本地调试数据：${value.debugPath}`)
         if (value.modelStatus) lines.push(`模型辅助：${value.modelStatus}`)
         if (value.modelSelection) lines.push(`配对模型：${value.modelSelection.provider} / ${value.modelSelection.model}`)
         for (const [label, side] of Object.entries(sides)) {
