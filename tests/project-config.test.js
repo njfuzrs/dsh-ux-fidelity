@@ -55,6 +55,7 @@ test('normalizeConfig trims fields, applies option default, and drops unknown ke
     locale: 'zh-CN',
     colorScheme: 'dark',
     threshold: 24,
+    explore: { maxDepth: 2, maxStates: 12, maxActionsPerState: 20, maxDurationMs: 240000 },
   })
   assert.equal('unknown' in config, false)
 })
@@ -67,6 +68,30 @@ test('normalizeConfig rejects invalid values', () => {
   assert.throws(() => normalizeConfig({ width: 800.5 }), hasCode('config-invalid'))
   assert.throws(() => normalizeConfig({ colorScheme: 'sepia' }), hasCode('config-invalid'))
   assert.throws(() => normalizeConfig({ locale: '   ' }), hasCode('config-invalid'))
+  for (const explore of [null, [], 3, { maxDepth: null }, { maxStates: '2' }, { maxDurationMs: 9999 }, { maxActionsPerState: 1.5 }]) {
+    assert.throws(() => normalizeConfig({ explore }), hasCode('config-invalid'))
+  }
+})
+
+test('legacy config reads are side-effect free; nested saves preserve siblings and revision checks', async () => {
+  await withTempDir(async (root) => {
+    const configPath = join(root, CONFIG_FILE_NAME)
+    const original = JSON.stringify({ version: 1, designUrl: '/tmp/design.html', appUrl: 'http://localhost:5173', width: 900 })
+    await writeFile(configPath, original)
+    const legacy = await readProjectConfig(root)
+    assert.deepEqual(legacy.config.explore, DEFAULT_CONFIG.explore)
+    assert.equal(await readFile(configPath, 'utf8'), original)
+
+    const first = await saveProjectConfig(root, { explore: { maxDepth: 0, maxStates: 30 } }, { expectedRevision: legacy.revision })
+    const next = await saveProjectConfig(root, { explore: { maxDurationMs: 12345 } }, { expectedRevision: first.revision })
+    assert.notEqual(next.revision, first.revision)
+    assert.deepEqual(next.config.explore, { maxDepth: 0, maxStates: 30, maxActionsPerState: 20, maxDurationMs: 12345 })
+    assert.equal(next.config.width, 900)
+    await assert.rejects(saveProjectConfig(root, { explore: [] }), hasCode('config-invalid'))
+    await assert.rejects(saveProjectConfig(root, { explore: { maxDepth: 6 } }), hasCode('config-invalid'))
+    await assert.rejects(saveProjectConfig(root, { explore: { maxStates: 4 } }, { expectedRevision: first.revision }), hasCode('config-conflict', 409))
+    assert.deepEqual(await readProjectConfig(root), next)
+  })
 })
 
 test('saveProjectConfig requires valid entry addresses and merges partial updates', async () => {

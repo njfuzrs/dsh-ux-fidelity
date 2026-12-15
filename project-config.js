@@ -9,6 +9,14 @@ import { isAbsolute, join, resolve } from 'node:path'
 
 export const CONFIG_FILE_NAME = 'dsh-ux-fidelity.config.json'
 
+// Shared by the engine, setup, tool schemas and the Web limits endpoint.
+export const EXPLORE_LIMITS = Object.freeze({
+  maxDepth: Object.freeze({ minimum: 0, maximum: 5, default: 2 }),
+  maxStates: Object.freeze({ minimum: 1, maximum: 100, default: 12 }),
+  maxActionsPerState: Object.freeze({ minimum: 1, maximum: 60, default: 20 }),
+  maxDurationMs: Object.freeze({ minimum: 10000, maximum: 900000, default: 240000 }),
+})
+
 export const DEFAULT_CONFIG = Object.freeze({
   version: 1,
   designUrl: '',
@@ -18,6 +26,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   locale: 'zh-CN',
   colorScheme: 'light',
   threshold: 16,
+  explore: Object.freeze(normalizeExploreBudget()),
 })
 
 /**
@@ -132,7 +141,10 @@ export async function saveProjectConfig(projectRoot, patch, options = {}) {
     if (options.expectedRevision !== undefined && options.expectedRevision !== current.revision) {
       throw new SetupError('config-conflict', '配置文件已被其他操作修改，请重新读取后再保存。', 409)
     }
-    const next = normalizeConfig({ ...current.config, ...patch }, options)
+    const next = normalizeConfig({ ...current.config, ...patch }, {
+      ...options,
+      exploreDefaults: current.config.explore,
+    })
     assertEntryAddresses(next)
     const body = `${JSON.stringify(next, null, 2)}\n`
     const tempPath = `${current.configPath}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
@@ -186,11 +198,28 @@ export function isEntryReference(value) {
   return false
 }
 
+// Only omitted fields inherit a value; null and strings must not silently
+// replace an explicit budget. A depth of zero is a valid entry-only run.
+export function normalizeExploreBudget(input = {}, defaults = {}) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new SetupError('config-invalid', 'explore 必须是一个对象。')
+  }
+  const budget = {}
+  for (const [field, limit] of Object.entries(EXPLORE_LIMITS)) {
+    const value = input[field] === undefined ? defaults[field] ?? limit.default : input[field]
+    if (!Number.isInteger(value) || value < limit.minimum || value > limit.maximum) {
+      throw new SetupError('config-invalid', `${field} 必须是 ${limit.minimum}–${limit.maximum} 之间的整数。`)
+    }
+    budget[field] = value
+  }
+  return budget
+}
+
 /**
  * Validate and normalize known config fields. Unknown keys are not carried
  * forward; a future schema version will add explicit migrations.
  * @param {unknown} raw
- * @param {{ threshold?: number }} [options]
+ * @param {{ threshold?: number, exploreDefaults?: Record<string, number> }} [options]
  */
 export function normalizeConfig(raw, options = {}) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -215,6 +244,7 @@ export function normalizeConfig(raw, options = {}) {
     locale: readNonEmptyString(input.locale, defaults.locale, 'locale', 40),
     colorScheme: readEnum(input.colorScheme, defaults.colorScheme, ['light', 'dark'], 'colorScheme'),
     threshold: readInteger(input.threshold, defaults.threshold, 1, 255, 'threshold'),
+    explore: normalizeExploreBudget(input.explore, options.exploreDefaults),
   }
 }
 

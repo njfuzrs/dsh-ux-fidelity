@@ -13,17 +13,13 @@ import { join, resolve } from 'node:path'
 
 import { normalizePageUrl } from './engine.js'
 import { captureExplorationState, collectExplorationActions } from './inpage.js'
-import { isEntryReference } from './project-config.js'
+import { isEntryReference, normalizeExploreBudget, readProjectConfig, SetupError } from './project-config.js'
 
 const DEFAULTS = Object.freeze({
   width: 1440,
   height: 900,
   locale: 'zh-CN',
   colorScheme: 'light',
-  maxDepth: 2,
-  maxStates: 12,
-  maxActionsPerState: 20,
-  maxDurationMs: 240000,
 })
 const WAIT_AFTER_CLICK_MS = 600
 const CLICK_TIMEOUT_MS = 2500
@@ -32,10 +28,25 @@ const PAGE_LOAD_TIMEOUT_MS = 60000
 const MAX_SCAN_ELEMENTS = 8000
 const MAX_CAPTURE_ELEMENTS = 6000
 
+// The Web route and agent opt into project budgets only by naming a project.
+// Keep project read errors distinct from errors in this run's flat options.
+export async function resolveExploreOptions(input) {
+  const root = input.projectRoot
+  const project = root === undefined || (typeof root === 'string' && root.trim() === '')
+    ? null
+    : await readProjectConfig(root)
+  try {
+    return normalizeExploreOptions(input, project?.config.explore)
+  } catch (error) {
+    throw new SetupError('explore-invalid', messageOf(error))
+  }
+}
+
 /**
  * @param {unknown} raw
+ * @param {Record<string, number>} [defaults]
  */
-export function normalizeExploreOptions(raw) {
+export function normalizeExploreOptions(raw, defaults) {
   const input = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const designUrl = readDesignUrl(input.designUrl)
   const width = boundedInteger(input.width, DEFAULTS.width, 320, 3840, 'width')
@@ -47,10 +58,6 @@ export function normalizeExploreOptions(raw) {
   if (colorScheme !== 'light' && colorScheme !== 'dark') {
     throw new Error('colorScheme 必须是 light 或 dark')
   }
-  const maxDepth = boundedInteger(input.maxDepth, DEFAULTS.maxDepth, 0, 5, 'maxDepth')
-  const maxStates = boundedInteger(input.maxStates, DEFAULTS.maxStates, 1, 100, 'maxStates')
-  const maxActionsPerState = boundedInteger(input.maxActionsPerState, DEFAULTS.maxActionsPerState, 1, 60, 'maxActionsPerState')
-  const maxDurationMs = boundedInteger(input.maxDurationMs, DEFAULTS.maxDurationMs, 10000, 900000, 'maxDurationMs')
   const browserChannel = typeof input.browserChannel === 'string' && input.browserChannel.trim() !== ''
     ? input.browserChannel.trim()
     : 'chrome'
@@ -60,10 +67,7 @@ export function normalizeExploreOptions(raw) {
     height,
     locale,
     colorScheme,
-    maxDepth,
-    maxStates,
-    maxActionsPerState,
-    maxDurationMs,
+    ...normalizeExploreBudget(input, defaults),
     browserChannel,
   }
 }
@@ -114,9 +118,11 @@ export async function exploreDesign(raw) {
     maxStates: options.maxStates,
     maxActionsPerState: options.maxActionsPerState,
     maxDurationMs: options.maxDurationMs,
+    maxScanElements: MAX_SCAN_ELEMENTS,
     reachedMaxDepth: false,
     reachedMaxStates: false,
     reachedActionLimit: false,
+    reachedScanLimit: false,
     timedOut: false,
     unexpandedStateCount: 0,
   }
@@ -231,9 +237,8 @@ export async function exploreDesign(raw) {
         maxElements: MAX_SCAN_ELEMENTS,
       })
       blockedCandidateCount += Number.isInteger(info.blocked) ? info.blocked : 0
-      if (info.truncated || (Array.isArray(info.actions) && info.totalActions > info.actions.length)) {
-        truncated.reachedActionLimit = true
-      }
+      if (info.totalActions > options.maxActionsPerState) truncated.reachedActionLimit = true
+      if (info.scanTruncated) truncated.reachedScanLimit = true
       return {
         actions: Array.isArray(info.actions) ? info.actions : [],
         totalActions: Number.isInteger(info.totalActions) ? info.totalActions : 0,
@@ -471,10 +476,7 @@ export async function exploreDesign(raw) {
     for (let index = 0; index < states.length; index += 1) {
       if (budgetStopped) break
       const node = states[index]
-      if (node.depth >= options.maxDepth) {
-        truncated.reachedMaxDepth = true
-        continue
-      }
+      if (node.depth >= options.maxDepth) continue
       if (states.length >= options.maxStates) {
         truncated.reachedMaxStates = true
         budgetStopped = true
@@ -518,6 +520,9 @@ export async function exploreDesign(raw) {
     }
     if (truncated.reachedActionLimit) {
       addWarning('limit-actions', `部分状态的可点击元素超过上限 ${options.maxActionsPerState}，只探索了优先级最高的动作。`)
+    }
+    if (truncated.reachedScanLimit) {
+      addWarning('limit-scan', `部分状态的 DOM 扫描达到 ${MAX_SCAN_ELEMENTS} 个元素的上限，可能遗漏可点击元素。`)
     }
     if (timedOut) {
       addWarning('limit-time', `探索达到时间上限 ${Math.round(options.maxDurationMs / 1000)} 秒，结果是部分结果。`)
@@ -567,18 +572,7 @@ export async function exploreDesign(raw) {
         url: designUrl,
         title: rootCapture?.title || '',
       },
-      input: {
-        designUrl: options.designUrl,
-        width: options.width,
-        height: options.height,
-        locale: options.locale,
-        colorScheme: options.colorScheme,
-        browserChannel: options.browserChannel,
-        maxDepth: options.maxDepth,
-        maxStates: options.maxStates,
-        maxActionsPerState: options.maxActionsPerState,
-        maxDurationMs: options.maxDurationMs,
-      },
+      input: options,
       entryStateId: entryState.id,
       states: publicStates,
       edges,
@@ -698,6 +692,7 @@ function buildSummary(stats, truncated) {
   const duration = formatDuration(stats.elapsedMs)
   let summary = `从设计稿入口自动发现 ${stats.stateCount} 个界面状态、${stats.transitionCount} 个状态跳转，尝试 ${stats.probeCount} 次点击，耗时 ${duration}。`
   if (truncated.timedOut) summary += '探索达到时间上限，当前是部分结果。'
+  else if (truncated.maxDepth === 0) summary += '按设置只采集入口，不执行点击。'
   else if (truncated.reachedMaxStates) summary += '探索达到状态数量上限，当前是部分结果。'
   else if (truncated.reachedMaxDepth) summary += '探索达到深度上限，更深层的状态没有继续展开。'
   return summary

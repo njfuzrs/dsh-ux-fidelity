@@ -9,9 +9,10 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
 import { comparePages, normalizeActions } from './engine.js'
 import { checkEntryAddresses } from './entry-check.js'
-import { exploreDesign, normalizeExploreOptions, summarizeExploreResult } from './explore.js'
+import { exploreDesign, resolveExploreOptions, summarizeExploreResult } from './explore.js'
 import {
   assertEntryAddresses,
+  EXPLORE_LIMITS,
   normalizeConfig,
   readProjectConfig,
   resolveProjectRoot,
@@ -107,9 +108,13 @@ async function handleRequest(req, res, peer, options) {
     }
 
     if (pathname === EXPLORE_ROUTE) {
+      if (req.method === 'GET') {
+        sendJson(res, 200, { limits: EXPLORE_LIMITS })
+        return
+      }
       if (req.method !== 'POST') {
-        res.writeHead(405, { allow: 'POST', 'content-type': 'application/json; charset=utf-8' })
-        res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 POST。' }))
+        res.writeHead(405, { allow: 'GET, POST', 'content-type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 GET 和 POST。' }))
         return
       }
       await handleExplore(req, res, options)
@@ -266,12 +271,7 @@ async function handleExplore(req, res, options) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     throw new SetupError('invalid-body', '请求体必须是一个对象。')
   }
-  let normalized
-  try {
-    normalized = normalizeExploreOptions(body)
-  } catch (error) {
-    throw new SetupError('explore-invalid', errorMessage(error), 400)
-  }
+  const normalized = await resolveExploreOptions(body)
   const reportRoot = await resolveReportRoot(body.projectRoot, options)
   const browserChannel = channelOf(options)
   const assertEnvironment = typeof options.assertEnvironment === 'function'

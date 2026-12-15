@@ -8,8 +8,8 @@ import { isAbsolute, join, resolve } from 'node:path'
 
 import { comparePages } from './engine.js'
 import { assertEnvironmentReady, checkEnvironment, renderEnvironmentResult } from './environment.js'
-import { exploreDesign, summarizeExploreResult } from './explore.js'
-import { readProjectConfig, saveProjectConfig } from './project-config.js'
+import { exploreDesign, resolveExploreOptions, summarizeExploreResult } from './explore.js'
+import { EXPLORE_LIMITS, readProjectConfig, saveProjectConfig } from './project-config.js'
 import { registerProjectRoutes } from './routes.js'
 import { summarizeCheckResult } from './summarize-result.js'
 
@@ -211,6 +211,24 @@ const RESULT_SCHEMA = {
   },
 }
 
+const EXPLORE_BUDGET_LABELS = {
+  maxDepth: '从入口最多点击的步数（0 表示只采集入口）',
+  maxStates: '最多保留的界面状态数',
+  maxActionsPerState: '每个状态最多尝试的点击数',
+  maxDurationMs: '探索时限（毫秒）',
+}
+const EXPLORE_BUDGET_FIELDS = Object.fromEntries(
+  Object.entries(EXPLORE_LIMITS).map(([field, limit]) => [field, {
+    type: 'integer',
+    minimum: limit.minimum,
+    maximum: limit.maximum,
+    description: `${EXPLORE_BUDGET_LABELS[field]}，插件默认 ${limit.default}。`,
+  }]),
+)
+const EXPLORE_BUDGET_VALUES = Object.fromEntries(
+  Object.keys(EXPLORE_LIMITS).map((field) => [field, { type: 'integer' }]),
+)
+
 const SETUP_CONFIG_INPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -251,13 +269,19 @@ const SETUP_CONFIG_INPUT_SCHEMA = {
       maximum: 255,
       description: '像素差异阈值。',
     },
+    explore: {
+      type: 'object',
+      additionalProperties: false,
+      description: '项目探索默认值；只更新指定字段。',
+      properties: EXPLORE_BUDGET_FIELDS,
+    },
   },
 }
 
 const SETUP_CONFIG_STORED_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['version', 'designUrl', 'appUrl', 'width', 'height', 'locale', 'colorScheme', 'threshold'],
+  required: ['version', 'designUrl', 'appUrl', 'width', 'height', 'locale', 'colorScheme', 'threshold', 'explore'],
   properties: {
     version: { type: 'integer' },
     designUrl: { type: 'string' },
@@ -267,6 +291,12 @@ const SETUP_CONFIG_STORED_SCHEMA = {
     locale: { type: 'string' },
     colorScheme: { type: 'string' },
     threshold: { type: 'integer' },
+    explore: {
+      type: 'object',
+      additionalProperties: false,
+      required: Object.keys(EXPLORE_LIMITS),
+      properties: EXPLORE_BUDGET_VALUES,
+    },
   },
 }
 
@@ -342,30 +372,11 @@ const EXPLORE_PARAMETERS = {
       type: 'string',
       description: '设计稿 URL、file:// URL 或本地 HTML 绝对路径。',
     },
-    maxDepth: {
-      type: 'integer',
-      minimum: 0,
-      maximum: 5,
-      description: '从入口最多点击多少步，默认 2。',
+    projectRoot: {
+      type: 'string',
+      description: '可选项目绝对目录。只读取项目探索默认值；本次指定的参数优先，不写回配置。',
     },
-    maxStates: {
-      type: 'integer',
-      minimum: 1,
-      maximum: 100,
-      description: '最多保留多少个界面状态，默认 12。',
-    },
-    maxActionsPerState: {
-      type: 'integer',
-      minimum: 1,
-      maximum: 60,
-      description: '每个状态最多尝试多少个可点击元素，默认 20。',
-    },
-    maxDurationMs: {
-      type: 'integer',
-      minimum: 10000,
-      maximum: 900000,
-      description: '本次探索的时间上限，默认 240000ms。',
-    },
+    ...EXPLORE_BUDGET_FIELDS,
     width: {
       type: 'integer',
       minimum: 320,
@@ -484,24 +495,22 @@ const EXPLORE_RESULT_SCHEMA = {
       type: 'object',
       additionalProperties: false,
       required: [
-        'maxDepth',
-        'maxStates',
-        'maxActionsPerState',
-        'maxDurationMs',
+        ...Object.keys(EXPLORE_LIMITS),
+        'maxScanElements',
         'reachedMaxDepth',
         'reachedMaxStates',
         'reachedActionLimit',
+        'reachedScanLimit',
         'timedOut',
         'unexpandedStateCount',
       ],
       properties: {
-        maxDepth: { type: 'integer' },
-        maxStates: { type: 'integer' },
-        maxActionsPerState: { type: 'integer' },
-        maxDurationMs: { type: 'integer' },
+        ...EXPLORE_BUDGET_VALUES,
+        maxScanElements: { type: 'integer' },
         reachedMaxDepth: { type: 'boolean' },
         reachedMaxStates: { type: 'boolean' },
         reachedActionLimit: { type: 'boolean' },
+        reachedScanLimit: { type: 'boolean' },
         timedOut: { type: 'boolean' },
         unexpandedStateCount: { type: 'integer' },
       },
@@ -715,6 +724,7 @@ function createExploreTool(ctx, config, active) {
     },
     async execute(args, exec) {
       const input = args && typeof args === 'object' ? args : {}
+      const normalized = await resolveExploreOptions(input)
       await assertEnvironmentReady({ browserChannel: config.browserChannel })
       const workspace = workspaceFor(ctx, exec)
       const reportRoot = resolveReportRoot(input, workspace)
@@ -723,7 +733,7 @@ function createExploreTool(ctx, config, active) {
         ? AbortSignal.any([exec.signal, controller.signal])
         : controller.signal
       const done = exploreDesign({
-        ...input,
+        ...normalized,
         browserChannel: config.browserChannel,
         reportRoot,
         signal,
@@ -785,6 +795,10 @@ function renderResult(_args, value) {
   return [{ type: 'text', text: lines.join('\n') }]
 }
 
+function formatExploreBudget(budget) {
+  return `深度 ${budget.maxDepth} · 最多 ${budget.maxStates} 个状态 · 每个状态最多 ${budget.maxActionsPerState} 个动作 · 时限 ${budget.maxDurationMs} 毫秒`
+}
+
 function renderExploreResult(_args, value) {
   const lines = [
     '**设计稿页面地图已生成**',
@@ -793,6 +807,7 @@ function renderExploreResult(_args, value) {
     '',
     `- 界面状态：${value.stateCount} 个`,
     `- 动作边：${value.edgeCount} 条`,
+    `- 本次探索：${formatExploreBudget(value.truncated)}`,
     `- 输出目录：${value.outputDir}`,
     `- 完整图：${value.resultPath}`,
   ]
@@ -838,6 +853,7 @@ function renderSetupResult(_args, value) {
     `- 实现页面：${config.appUrl || '未配置'}`,
     `- 截图：${config.width}×${config.height} · ${config.locale} · ${config.colorScheme}`,
     `- 像素阈值：${config.threshold}`,
+    `- 探索默认值：${formatExploreBudget(config.explore)}`,
     '',
     '这个工具只读写配置，不会运行对比分析。',
   ]

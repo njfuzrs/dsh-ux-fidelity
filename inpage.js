@@ -899,11 +899,11 @@ export function collectExplorationActions(params = {}) {
     const element = node
     const tag = element.tagName.toLowerCase()
     if (SKIP_TAGS.has(tag)) return
-    scannedElements += 1
-    if (scannedElements > maxElements) {
+    if (scannedElements >= maxElements) {
       scanTruncated = true
       return
     }
+    scannedElements += 1
     if (element.closest('[inert], [aria-hidden="true"]')) return
 
     if (isVisible(element)) {
@@ -1009,6 +1009,7 @@ export function collectExplorationActions(params = {}) {
     blocked,
     skippedExternal,
     scannedElements,
+    scanTruncated,
     truncated: sorted.length > selected.length || scanTruncated,
   }
 }

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { exploreDesign, normalizeExploreOptions, summarizeExploreResult } from '../explore.js'
+import { apply } from '../index.js'
+import { EXPLORE_LIMITS } from '../project-config.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const designUrl = join(root, 'fixtures/explore.html')
@@ -27,6 +29,15 @@ test('normalizeExploreOptions applies defaults and validates bounds', () => {
   assert.equal(options.maxStates, 12)
   assert.equal(options.maxActionsPerState, 20)
   assert.equal(options.browserChannel, 'chrome')
+  for (const [field, { minimum, maximum, default: fallback }] of Object.entries(EXPLORE_LIMITS)) {
+    assert.equal(options[field], fallback)
+    for (const value of [minimum, maximum]) {
+      assert.equal(normalizeExploreOptions({ designUrl, [field]: value })[field], value)
+    }
+    for (const value of [minimum - 1, maximum + 1, minimum + 0.1, null, String(minimum)]) {
+      assert.throws(() => normalizeExploreOptions({ designUrl, [field]: value }), new RegExp(field))
+    }
+  }
 
   assert.throws(
     () => normalizeExploreOptions({ designUrl: 'relative/design.html' }),
@@ -40,6 +51,92 @@ test('normalizeExploreOptions applies defaults and validates bounds', () => {
     () => normalizeExploreOptions({ designUrl: 'http://example.test', maxStates: 0 }),
     /maxStates/,
   )
+})
+
+function registerTools() {
+  const tools = {}
+  apply({
+    effect: (fn) => fn(),
+    inject() {},
+    get() {},
+    tools: { register(tool) { tools[tool.name] = tool } },
+  })
+  return tools
+}
+
+test('agent tools share the budget schema and setup only saves specified defaults', async () => {
+  const { design_fidelity_setup: setup, design_fidelity_explore: explore } = registerTools()
+  const fields = setup.parameters.properties.config.properties.explore.properties
+  for (const [key, { minimum, maximum }] of Object.entries(EXPLORE_LIMITS)) {
+    assert.deepEqual(explore.parameters.properties[key], fields[key])
+    assert.equal(fields[key].minimum, minimum)
+    assert.equal(fields[key].maximum, maximum)
+  }
+  assert.equal(explore.parameters.properties.projectRoot.type, 'string')
+  assert.ok(explore.output.schema.properties.truncated.required.includes('reachedScanLimit'))
+  await assert.rejects(explore.execute({ designUrl, maxActionsPerState: 61 }), /maxActionsPerState/)
+
+  const projectRoot = await mkdtemp(join(tmpdir(), 'dsh-ux-fidelity-tools-'))
+  try {
+    await setup.execute({ action: 'save', projectRoot, config: { designUrl, appUrl: 'http://app.test', explore: { maxDepth: 0 } } })
+    const saved = await setup.execute({ action: 'save', projectRoot, config: { explore: { maxStates: 7 } } })
+    assert.deepEqual(saved.config.explore, { maxDepth: 0, maxStates: 7, maxActionsPerState: 20, maxDurationMs: 240000 })
+    const read = await setup.execute({ action: 'read', projectRoot })
+    assert.deepEqual(read.config, saved.config)
+    assert.match(setup.output.render({}, read)[0].text, /深度 0/)
+  } finally {
+    await rm(projectRoot, { recursive: true, force: true })
+  }
+})
+
+test('agent explorer uses project defaults, saves the actual budget and treats depth zero as entry-only', { skip: !hasChrome && 'Google Chrome not found' }, async () => {
+  const { design_fidelity_setup: setup, design_fidelity_explore: explore } = registerTools()
+  const projectRoot = await mkdtemp(join(tmpdir(), 'dsh-ux-fidelity-agent-'))
+  try {
+    const saved = await setup.execute({ action: 'save', projectRoot, config: {
+      designUrl, appUrl: 'http://app.test', explore: { maxDepth: 0, maxStates: 9, maxActionsPerState: 3 },
+    } })
+    const result = await explore.execute({ designUrl, projectRoot, outputDir: projectRoot, maxStates: 1 })
+    assert.equal(result.stateCount, 1)
+    assert.equal(result.stats.probeCount, 0)
+    assert.equal(result.truncated.reachedMaxDepth, false)
+    assert.equal(result.truncated.reachedMaxStates, false)
+    assert.equal(result.truncated.unexpandedStateCount, 0)
+    assert.equal(result.warnings.some((warning) => warning.includes('深度上限')), false)
+    const disk = JSON.parse(await readFile(result.resultPath, 'utf8'))
+    for (const [field, value] of Object.entries({ ...saved.config.explore, maxStates: 1 })) {
+      assert.equal(result.truncated[field], value)
+      assert.equal(disk.input[field], value)
+    }
+    assert.deepEqual(disk.truncated, result.truncated)
+    assert.match(explore.output.render({}, result)[0].text, /深度 0/)
+    assert.deepEqual((await setup.execute({ action: 'read', projectRoot })).config, saved.config)
+  } finally {
+    await rm(projectRoot, { recursive: true, force: true })
+  }
+})
+
+test('DOM scan and action limits report independently', { skip: !hasChrome && 'Google Chrome not found' }, async () => {
+  const reportRoot = await mkdtemp(join(tmpdir(), 'dsh-ux-fidelity-limits-'))
+  try {
+    const page = join(reportRoot, 'limits.html')
+    const run = async (html) => {
+      await writeFile(page, `<!doctype html><body>${html}`)
+      return exploreDesign({ designUrl: page, reportRoot, maxActionsPerState: 1 })
+    }
+    const scan = await run('<span></span>'.repeat(8001))
+    assert.equal(scan.truncated.maxScanElements, 8000)
+    assert.equal(scan.truncated.reachedScanLimit, true)
+    assert.equal(scan.truncated.reachedActionLimit, false)
+    assert.equal(scan.warnings.some((item) => item.includes('DOM')), true)
+    const action = await run('<button>A</button><button>B</button>')
+    assert.equal(action.truncated.reachedScanLimit, false)
+    assert.equal(action.truncated.reachedActionLimit, true)
+    assert.equal(action.states[0].actionTotal, 2)
+    assert.equal(action.stats.probeCount, 1)
+  } finally {
+    await rm(reportRoot, { recursive: true, force: true })
+  }
 })
 
 test('exploreDesign finds views, overlays, paths, and merges data variants', { skip: !hasChrome && 'Google Chrome not found' }, async () => {

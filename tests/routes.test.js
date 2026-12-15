@@ -435,6 +435,75 @@ test('POST check rejects invalid input and an unavailable environment', async ()
   assert.equal(envBlocked.json.code, 'environment-not-ready')
 })
 
+test('GET explore returns owner-only budget metadata without running the browser', async () => {
+  const [route] = registerRoutes()
+  const forbidden = await request(route, { url: EXPLORE_URL, peer: { principal: { kind: 'guest' } } })
+  assert.equal(forbidden.status, 403)
+  const metadata = await request(route, { url: EXPLORE_URL })
+  assert.equal(metadata.status, 200)
+  assert.deepEqual(metadata.json, { limits: {
+    maxDepth: { minimum: 0, maximum: 5, default: 2 },
+    maxStates: { minimum: 1, maximum: 100, default: 12 },
+    maxActionsPerState: { minimum: 1, maximum: 60, default: 20 },
+    maxDurationMs: { minimum: 10000, maximum: 900000, default: 240000 },
+  } })
+  const wrongMethod = await request(route, { method: 'PUT', url: EXPLORE_URL })
+  assert.equal(wrongMethod.status, 405)
+  assert.equal(wrongMethod.headers.allow, 'GET, POST')
+})
+
+test('POST explore resolves run > project > built-in, validates before launch and never saves overrides', async () => {
+  await withTempDir(async (projectRoot) => {
+    const designUrl = 'file:///tmp/one-off.html'
+    const launches = []
+    const [route] = registerRoutes({
+      assertEnvironment: async () => launches.push('ready'),
+      runExplore: async (input) => ({
+        design: { url: input.designUrl }, states: [], edges: [], stats: {},
+        truncated: {
+          maxDepth: input.maxDepth, maxStates: input.maxStates,
+          maxActionsPerState: input.maxActionsPerState, maxDurationMs: input.maxDurationMs,
+          reachedActionLimit: false, reachedScanLimit: true, maxScanElements: 8000,
+        },
+      }),
+    })
+    const post = (url, body) => request(route, { method: 'POST', url, body: JSON.stringify(body) })
+    const configUrl = `${CONFIG_URL}?project=${encodeURIComponent(projectRoot)}`
+    const saved = await post(CONFIG_URL, {
+      projectRoot, revision: null,
+      config: { designUrl: '/tmp/design.html', appUrl: 'http://app.test', explore: { maxDepth: 4, maxStates: 22 } },
+    })
+    assert.equal(saved.status, 200)
+    const updated = await post(CONFIG_URL, {
+      projectRoot, revision: saved.json.revision, config: { explore: { maxActionsPerState: 9 } },
+    })
+    assert.deepEqual(updated.json.config.explore, { maxDepth: 4, maxStates: 22, maxActionsPerState: 9, maxDurationMs: 240000 })
+    const badSave = await post(CONFIG_URL, {
+      projectRoot, revision: updated.json.revision, config: { explore: { maxStates: 101 } },
+    })
+    assert.equal(badSave.status, 400)
+    assert.equal(badSave.json.code, 'config-invalid')
+    for (const override of [{ maxDepth: 6 }, { maxStates: null }, { maxActionsPerState: '4' }, { maxDurationMs: 10000.5 }]) {
+      const bad = await post(EXPLORE_URL, { projectRoot, designUrl, ...override })
+      assert.equal(bad.status, 400)
+      assert.equal(bad.json.code, 'explore-invalid')
+      assert.ok(bad.json.message.includes(Object.keys(override)[0]))
+    }
+    assert.equal(launches.length, 0)
+    const run = await post(EXPLORE_URL, { projectRoot, designUrl, maxDepth: 0 })
+    assert.equal(run.status, 200)
+    assert.equal(run.json.designUrl, designUrl)
+    assert.deepEqual(run.json.truncated, {
+      maxDepth: 0, maxStates: 22, maxActionsPerState: 9, maxDurationMs: 240000,
+      reachedActionLimit: false, reachedScanLimit: true, maxScanElements: 8000,
+    })
+    const standalone = await post(EXPLORE_URL, { projectRoot: '', designUrl })
+    assert.equal(standalone.json.truncated.maxDepth, 2)
+    assert.equal(standalone.json.truncated.maxStates, 12)
+    assert.deepEqual((await request(route, { url: configUrl })).json, updated.json)
+  })
+})
+
 test('POST explore runs the injected design explorer and returns a compact map', async () => {
   await withTempDir(async (root) => {
     let seen = null
@@ -515,10 +584,6 @@ test('POST explore runs the injected design explorer and returns a compact map',
         }
       },
     })
-
-    const wrongMethod = await request(route, { url: EXPLORE_URL })
-    assert.equal(wrongMethod.status, 405)
-    assert.equal(wrongMethod.headers.allow, 'POST')
 
     const invalid = await request(route, {
       method: 'POST',
