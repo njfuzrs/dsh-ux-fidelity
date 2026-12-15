@@ -256,6 +256,7 @@ export async function exploreDesign(raw) {
         pathClicks,
         actions: actionsInfo?.actions ?? [],
         actionTotal: actionsInfo?.totalActions ?? 0,
+        pathVerified: depth === 0,
         screenshot: screenshotFile,
         screenshotPath: screenshotFile ? join(runDir, screenshotFile) : null,
       }
@@ -354,6 +355,7 @@ export async function exploreDesign(raw) {
           if (timedOut) return
           pathReplayFailureCount += 1
           node.replayable = false
+          node.pathVerified = false
           addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
           return
         }
@@ -367,6 +369,7 @@ export async function exploreDesign(raw) {
           if (timedOut) return
           pathReplayFailureCount += 1
           node.replayable = false
+          node.pathVerified = false
           addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
           return
         }
@@ -374,9 +377,11 @@ export async function exploreDesign(raw) {
         if (screenKeyOf(before) !== node.screenKey) {
           pathReplayFailureCount += 1
           node.replayable = false
+          node.pathVerified = false
           addWarning('path-replay-failed', '部分状态的路径重放失败，相关状态没有继续展开。')
           return
         }
+        node.pathVerified = true
 
         const popupCountBefore = issues.popupCount
         try {
@@ -595,12 +600,15 @@ export async function exploreDesign(raw) {
 
 /**
  * Compact result shared by the tool and the Web page. State paths are included;
- * raw edges and screenshots stay in explore.json and the run directory.
+ * raw edges and screenshots stay in explore.json and the run directory. The
+ * Web page opts into the edges so it can draw the discovered state graph; the
+ * agent tool keeps the smaller payload.
  *
  * @param {any} result
+ * @param {{ includeGraph?: boolean }} [options]
  */
-export function summarizeExploreResult(result) {
-  return {
+export function summarizeExploreResult(result, options = {}) {
+  const summary = {
     designUrl: result.design.url,
     title: result.design.title,
     entryStateId: result.entryStateId,
@@ -626,6 +634,10 @@ export function summarizeExploreResult(result) {
     },
     summary: result.summary,
   }
+  if (options.includeGraph === true) {
+    summary.edges = Array.isArray(result.edges) ? result.edges : []
+  }
+  return summary
 }
 
 function publicStateOf(state) {
@@ -646,6 +658,9 @@ function publicStateOf(state) {
     screenshot: state.screenshot || '',
     screenshotPath: state.screenshotPath || '',
     replayable: state.replayable !== false,
+    pathVerified: state.pathVerified === true,
+    actionCount: Array.isArray(state.actions) ? state.actions.length : 0,
+    actionTotal: Number.isInteger(state.actionTotal) ? state.actionTotal : 0,
   }
 }
 

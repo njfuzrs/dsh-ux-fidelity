@@ -447,6 +447,9 @@ const EXPLORE_STATE_SCHEMA = {
     screenshot: { type: 'string' },
     screenshotPath: { type: 'string' },
     replayable: { type: 'boolean' },
+    pathVerified: { type: 'boolean' },
+    actionCount: { type: 'integer' },
+    actionTotal: { type: 'integer' },
   },
 }
 

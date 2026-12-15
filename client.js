@@ -212,6 +212,64 @@ window.__ModuleLoader__.load({
       exploreWarnings: '注意',
       exploreNote: '分析只针对设计稿一侧，并且只探索点击动作；数据变体合并为同一页面状态。填入后仍需为“实现页面动作”准备对应路径。',
       exploreEmpty: '没有发现可重放的新页面状态。',
+      exploreViewsLabel: '分析结果视图',
+      exploreViewStates: '路径与状态',
+      exploreViewMap: '状态地图',
+      exploreViewLog: '探索记录',
+      exploreMetricStates: '发现状态',
+      exploreMetricOverlays: '含弹层 {n} 个',
+      exploreMetricProbes: '尝试点击',
+      exploreMetricEdges: '记录 {n} 条动作',
+      exploreMetricMerged: '数据变化（已合并）',
+      exploreMetricMergedSub: '不生成新状态',
+      exploreMetricFailures: '失败',
+      exploreMetricFailureSub: '点击 {click} 次 · 路径重放 {replay} 次',
+      explorePartial: '部分结果',
+      explorePartialTimedOut: '达到时间上限 {n} 秒',
+      explorePartialMaxStates: '达到状态上限 {n}',
+      explorePartialMaxDepth: '达到深度上限 {n}',
+      explorePartialMaxActions: '每个状态的动作上限 {n}',
+      explorePartialUnexpanded: '{n} 个状态未展开',
+      exploreSkipped: '被遮挡的候选控件（累计）{blocked} 个；外部跳转 {external} 个（已忽略）。',
+      exploreMethodTitle: '这些结果是怎么得到的',
+      exploreMethodBody: '每个候选动作都会在一个全新的浏览器上下文中重新打开设计稿：从入口重放到当前状态，确认界面一致后再执行点击。截图来自真实页面，路径由真实点击产生。',
+      exploreMethodLimits: '相同结构的界面会合并为一个状态；数据变化只记为动作边，不生成新状态。状态名称是自动取的，可能不准确，请以截图和路径为准。',
+      explorePathTitle: '到达路径',
+      explorePathVerified: '路径已复验',
+      explorePathUnverified: '路径未复验',
+      exploreVerifiedHelp: '探索时曾从入口重新打开并完整重放到该状态，界面结构一致。',
+      exploreUnverifiedHelp: '这次探索没有从入口独立重放到该状态并核对；采用前请以截图为准。',
+      exploreActionsTitle: '从该状态继续',
+      exploreActionCandidates: '候选动作 {n} 个',
+      exploreActionCandidatesExplored: '纳入探索 {n} 个',
+      exploreActionTried: '记录尝试 {n} 次',
+      exploreNoAttempts: '没有从这个状态继续尝试动作，可能已达到深度、数量或时间上限，或该状态下没有可见控件。',
+      exploreActionJson: '查看将填入的动作 JSON',
+      exploreScreenshotOpen: '放大截图',
+      exploreScreenshotTitle: '状态截图',
+      exploreScreenshotUnavailable: '没有可用截图',
+      exploreScreenshotAlt: '状态 {id} 的截图',
+      exploreScreenshotClose: '关闭截图',
+      exploreSelectHint: '选择一个状态查看截图、路径和动作证据。',
+      exploreMapHint: '连线表示发现路径，只画产生新状态的点击。回跳、数据变化、失败等动作见“探索记录”。',
+      exploreMapOther: '另有 {n} 次点击没有产生新状态或指向已发现的界面。',
+      exploreLogHint: '每一行对应一次真实点击：从哪个状态、执行什么动作、得到什么结果。',
+      exploreLogLabel: '探索记录',
+      exploreLogFrom: '起点状态',
+      exploreLogAction: '动作',
+      exploreLogResult: '结果',
+      exploreLogEmpty: '没有记录到动作边。',
+      exploreLogCoverage: '共尝试 {probes} 次点击，记录了 {edges} 条动作结果；其余尝试没有形成边，见上方注意。',
+      exploreEffectNavigate: '页面跳转',
+      exploreEffectOverlay: '打开弹层',
+      exploreEffectState: '界面切换',
+      exploreEffectRevisit: '回到已发现界面',
+      exploreEffectData: '数据变化（已合并）',
+      exploreEffectNoop: '无变化',
+      exploreEffectFailed: '点击失败',
+      exploreEffectExternal: '外部跳转（已忽略）',
+      exploreEffectBudget: '达到探索上限',
+      exploreEffectOther: '其它',
       designSelectorLabel: '设计稿选择器（可选）',
       appSelectorLabel: '实现页面选择器（可选）',
       selectorHelp: '只比较该选择器匹配的元素；建议设计稿和实现两侧同时填写或同时留空。',
@@ -401,6 +459,64 @@ window.__ModuleLoader__.load({
       exploreWarnings: 'Notes',
       exploreNote: 'This analyzes only the design side and only explores click actions; data variants are merged into one page state. The app actions still need a matching path.',
       exploreEmpty: 'No replayable new page state was discovered.',
+      exploreViewsLabel: 'Analysis result views',
+      exploreViewStates: 'Paths & states',
+      exploreViewMap: 'State map',
+      exploreViewLog: 'Explore log',
+      exploreMetricStates: 'States found',
+      exploreMetricOverlays: '{n} overlays',
+      exploreMetricProbes: 'Clicks tried',
+      exploreMetricEdges: '{n} recorded actions',
+      exploreMetricMerged: 'Data changes (merged)',
+      exploreMetricMergedSub: 'No new state',
+      exploreMetricFailures: 'Failures',
+      exploreMetricFailureSub: 'click {click} · path replay {replay}',
+      explorePartial: 'Partial result',
+      explorePartialTimedOut: 'time limit {n}s',
+      explorePartialMaxStates: 'state limit {n}',
+      explorePartialMaxDepth: 'depth limit {n}',
+      explorePartialMaxActions: 'action limit {n} per state',
+      explorePartialUnexpanded: '{n} states not expanded',
+      exploreSkipped: 'Blocked controls (cumulative) {blocked}; external navigations {external} (ignored).',
+      exploreMethodTitle: 'How these results were produced',
+      exploreMethodBody: 'Each candidate action reopens the design source in a fresh browser context, replays the path from the entry to the current state, verifies the interface, then clicks. Screenshots come from the real page; paths come from real clicks.',
+      exploreMethodLimits: 'Structurally identical interfaces merge into one state; data-only changes become edges instead of states. State names are generated automatically and may be inaccurate; use the screenshot and path as evidence.',
+      explorePathTitle: 'Path to this state',
+      explorePathVerified: 'Path re-verified',
+      explorePathUnverified: 'Path not re-verified',
+      exploreVerifiedHelp: 'The explorer reopened the design source from the entry and replayed this exact path; the interface matched.',
+      exploreUnverifiedHelp: 'This run did not independently replay this full path; check the screenshot before using it.',
+      exploreActionsTitle: 'Continuing from this state',
+      exploreActionCandidates: '{n} candidate actions',
+      exploreActionCandidatesExplored: '{n} explored',
+      exploreActionTried: '{n} recorded trials',
+      exploreNoAttempts: 'No actions were tried from this state. It may have reached a depth, count or time limit, or have no visible controls.',
+      exploreActionJson: 'Show the action JSON to apply',
+      exploreScreenshotOpen: 'Open screenshot',
+      exploreScreenshotTitle: 'State screenshot',
+      exploreScreenshotUnavailable: 'No screenshot available',
+      exploreScreenshotAlt: 'Screenshot of state {id}',
+      exploreScreenshotClose: 'Close screenshot',
+      exploreSelectHint: 'Select a state to see its screenshot, path and action evidence.',
+      exploreMapHint: 'Lines show the discovery path and only draw clicks that produced a new state. Revisits, data changes and failures are in the explore log.',
+      exploreMapOther: '{n} more clicks did not produce a new state or led to an already discovered interface.',
+      exploreLogHint: 'Each row is one real click: which state it started from, what was clicked, and what happened.',
+      exploreLogLabel: 'Explore log',
+      exploreLogFrom: 'From state',
+      exploreLogAction: 'Action',
+      exploreLogResult: 'Result',
+      exploreLogEmpty: 'No action edges were recorded.',
+      exploreLogCoverage: '{probes} clicks were tried and {edges} action results recorded; the rest produced no edge, see the notes above.',
+      exploreEffectNavigate: 'Page navigation',
+      exploreEffectOverlay: 'Overlay opened',
+      exploreEffectState: 'View changed',
+      exploreEffectRevisit: 'Returned to a known state',
+      exploreEffectData: 'Data change (merged)',
+      exploreEffectNoop: 'No change',
+      exploreEffectFailed: 'Click failed',
+      exploreEffectExternal: 'External navigation (ignored)',
+      exploreEffectBudget: 'Exploration limit reached',
+      exploreEffectOther: 'Other',
       designSelectorLabel: 'Design selector (optional)',
       appSelectorLabel: 'App selector (optional)',
       selectorHelp: 'Compare only the element this selector matches; fill both sides or leave both empty.',
@@ -1510,6 +1626,798 @@ button.dsh-df-link {
   .dsh-df-entry-grid { grid-template-columns: 1fr; }
   .dsh-df-toasts { width: calc(100vw - 20px); }
 }
+.dsh-df-explore-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.dsh-df-explore-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-explore-metric-label {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.dsh-df-explore-metric-value {
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.dsh-df-explore-metric-sub {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-meta {
+  margin: 8px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-partial {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 35%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 8%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-method {
+  margin-top: 10px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.dsh-df-explore-method summary {
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.dsh-df-explore-method summary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.dsh-df-explore-method p {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-views {
+  display: inline-flex;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 14px;
+  padding: 3px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-explore-view {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.dsh-df-explore-view:hover {
+  color: var(--dsw-alias-label-primary);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+}
+.dsh-df-explore-view.is-active {
+  background: var(--dsw-alias-bg-layer-3);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+.dsh-df-explore-view:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 1px;
+}
+.dsh-df-explore-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+  gap: 12px;
+  align-items: start;
+  margin-top: 12px;
+}
+.dsh-df-explore-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+  overflow: hidden;
+}
+.dsh-df-explore-card.is-selected {
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, transparent);
+}
+.dsh-df-explore-card-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dsh-df-explore-card-main:hover {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent);
+}
+.dsh-df-explore-card-main:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: -2px;
+}
+.dsh-df-explore-card-thumb {
+  flex: 0 0 118px;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-df-explore-card-thumb > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.dsh-df-explore-card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.dsh-df-explore-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 8px 8px;
+}
+.dsh-df-explore-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dsw-alias-state-success-primary);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.dsh-df-explore-verified-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.dsh-df-explore-image-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 70px;
+  padding: 8px;
+  box-sizing: border-box;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: center;
+}
+.dsh-df-explore-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-explore-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dsh-df-explore-detail-title {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.dsh-df-explore-detail-name {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.dsh-df-explore-detail-shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-2);
+  cursor: zoom-in;
+}
+.dsh-df-explore-detail-shot:disabled {
+  opacity: .75;
+  cursor: default;
+}
+.dsh-df-explore-detail-shot:hover:not(:disabled) {
+  border-color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-explore-detail-shot:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+}
+.dsh-df-explore-hero-image {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  height: auto;
+  object-fit: contain;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-df-explore-detail-shot > .dsh-df-explore-image-missing {
+  min-height: 160px;
+}
+.dsh-df-explore-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dsh-df-explore-detail-section-title {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+.dsh-df-explore-detail-meta,
+.dsh-df-explore-detail-note {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-verification {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-verification.is-verified {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 30%, transparent);
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsh-df-explore-verification.is-unverified {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 30%, transparent);
+  color: var(--dsw-alias-state-warn-primary);
+}
+.dsh-df-explore-edges {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dsh-df-explore-edge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+  padding: 6px 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-explore-edge-action {
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-edge .dsh-df-explore-target {
+  margin-left: auto;
+}
+.dsh-df-explore-edge-error {
+  flex: 1 1 100%;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-effect {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 999px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dsh-df-explore-effect.is-transition {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-explore-effect.is-data {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 30%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 7%, transparent);
+  color: var(--dsw-alias-state-business-primary);
+}
+.dsh-df-explore-effect.is-error {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsh-df-explore-effect.is-warn {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, transparent);
+  color: var(--dsw-alias-state-warn-primary);
+}
+.dsh-df-explore-effect.is-muted {
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-df-explore-target {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dsw-alias-brand-primary);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-target:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.dsh-df-explore-json {
+  border-top: 1px dashed var(--dsw-alias-border-l1);
+  padding-top: 8px;
+}
+.dsh-df-explore-json summary {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.dsh-df-explore-json summary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.dsh-df-explore-json pre {
+  max-height: 220px;
+  margin: 8px 0 0;
+  padding: 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-storyboard {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+  overflow-x: auto;
+}
+.dsh-df-explore-story-step {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+}
+.dsh-df-explore-story-node {
+  display: flex;
+  flex-direction: column;
+  width: 128px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.dsh-df-explore-story-node.is-current {
+  border-color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-explore-story-node:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+}
+.dsh-df-explore-story-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-df-explore-story-thumb > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.dsh-df-explore-story-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 5px 7px;
+}
+.dsh-df-explore-story-id {
+  color: var(--dsw-alias-label-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.dsh-df-explore-story-name {
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-df-explore-story-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 84px;
+  min-height: 80px;
+  padding: 4px;
+  box-sizing: border-box;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10px;
+  line-height: 1.35;
+  text-align: center;
+}
+.dsh-df-explore-story-arrow {
+  color: var(--dsw-alias-brand-primary);
+  font-size: 14px;
+  line-height: 1;
+}
+.dsh-df-explore-story-action {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-map-scroll {
+  max-height: 540px;
+  margin-top: 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background-color: var(--dsw-alias-bg-base);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--dsw-alias-label-secondary) 16%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 18px 18px;
+  overflow: auto;
+}
+.dsh-df-explore-map-inner {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+  padding: 14px;
+  box-sizing: border-box;
+}
+.dsh-df-explore-map-columns {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 52px;
+}
+.dsh-df-explore-map-column {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 14px;
+  width: 196px;
+}
+.dsh-df-explore-map-node {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 196px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-1);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dsh-df-explore-map-node:hover {
+  border-color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-explore-map-node.is-path {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l1));
+}
+.dsh-df-explore-map-node.is-selected {
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary);
+}
+.dsh-df-explore-map-node:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+}
+.dsh-df-explore-map-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-df-explore-map-thumb > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.dsh-df-explore-map-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 8px;
+}
+.dsh-df-explore-map-name {
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 11.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-df-explore-map-id {
+  color: var(--dsw-alias-label-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.dsh-df-explore-map-edges {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.dsh-df-explore-map-edge {
+  fill: none;
+  stroke: var(--dsw-alias-border-l2);
+  stroke-width: 1.5;
+}
+.dsh-df-explore-map-edge.is-path {
+  stroke: var(--dsw-alias-brand-primary);
+  stroke-width: 2;
+}
+.dsh-df-explore-map-empty {
+  padding: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+}
+.dsh-df-explore-effect-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.dsh-df-explore-log-scroll {
+  max-height: 520px;
+  margin-top: 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  overflow: auto;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-explore-log {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-explore-log th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.dsh-df-explore-log td {
+  padding: 7px 10px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-log tbody tr:first-child td {
+  border-top: 0;
+}
+.dsh-df-explore-log-state {
+  color: var(--dsw-alias-label-primary);
+  font-size: 11px;
+}
+.dsh-df-explore-log-state code {
+  color: var(--dsw-alias-label-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+}
+.dsh-df-explore-log-action-title {
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-df-explore-log-selector {
+  display: block;
+  max-width: 320px;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-df-explore-log-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+}
+.dsh-df-explore-log-target {
+  font-size: 11px;
+}
+.dsh-df-explore-log-error {
+  flex: 1 1 100%;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.dsh-df-explore-dialog {
+  box-sizing: border-box;
+  width: min(1280px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100vh - 24px);
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-overlay);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+  overflow: hidden;
+}
+.dsh-df-explore-dialog:not([open]) { display: none; }
+.dsh-df-explore-dialog::backdrop { background: rgba(0, 0, 0, .55); }
+.dsh-df-explore-dialog-content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 24px);
+}
+.dsh-df-explore-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+.dsh-df-explore-dialog-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dsh-df-explore-dialog-body {
+  padding: 12px;
+  overflow: auto;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-explore-lightbox-img {
+  display: block;
+  max-width: 100%;
+  max-height: 78vh;
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.dsh-df-explore-dialog-body > .dsh-df-explore-image-missing {
+  min-height: 240px;
+}
+@media (max-width: 880px) {
+  .dsh-df-explore-workspace { grid-template-columns: 1fr; }
+  .dsh-df-explore-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .dsh-df-explore-metrics { grid-template-columns: 1fr; }
+  .dsh-df-explore-card-thumb { flex-basis: 96px; }
+  .dsh-df-explore-views { width: 100%; box-sizing: border-box; }
+  .dsh-df-explore-view { flex: 1 1 auto; }
+  .dsh-df-explore-log-selector { max-width: 180px; }
+}
 `
 
     function messageOf(error) {
@@ -1750,6 +2658,7 @@ button.dsh-df-link {
           && typeof state.name === 'string'
           && Array.isArray(state.pathSummary)
           && Array.isArray(state.pathActions))
+        && Array.isArray(payload.edges)
         && Array.isArray(payload.warnings)
         && payload.truncated !== null
         && typeof payload.truncated === 'object'
@@ -2198,6 +3107,564 @@ button.dsh-df-link {
           : null))
     }
 
+    const EXPLORE_EFFECT_ORDER = Object.freeze([
+      'navigate',
+      'overlay',
+      'state',
+      'revisit',
+      'data',
+      'noop',
+      'failed',
+      'external',
+      'budget',
+    ])
+    const EXPLORE_EFFECT_LABELS = Object.freeze({
+      navigate: 'exploreEffectNavigate',
+      overlay: 'exploreEffectOverlay',
+      state: 'exploreEffectState',
+      revisit: 'exploreEffectRevisit',
+      data: 'exploreEffectData',
+      noop: 'exploreEffectNoop',
+      failed: 'exploreEffectFailed',
+      external: 'exploreEffectExternal',
+      budget: 'exploreEffectBudget',
+    })
+
+    function exploreText(template, values) {
+      if (typeof template !== 'string') return ''
+      return template.replace(/\{(\w+)\}/g, (match, key) => (
+        values && Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match
+      ))
+    }
+
+    function exploreEffectLabel(effect, t) {
+      const key = EXPLORE_EFFECT_LABELS[effect]
+      if (key) return t(key)
+      if (effect === 'other') return t('exploreEffectOther')
+      return typeof effect === 'string' && effect !== '' ? effect : t('exploreEffectOther')
+    }
+
+    function exploreEffectTone(effect) {
+      if (effect === 'navigate' || effect === 'overlay' || effect === 'state') return ' is-transition'
+      if (effect === 'data') return ' is-data'
+      if (effect === 'failed') return ' is-error'
+      if (effect === 'external' || effect === 'budget') return ' is-warn'
+      return ' is-muted'
+    }
+
+    function exploreEffectCounts(edges) {
+      const counts = {}
+      if (!Array.isArray(edges)) return counts
+      for (const edge of edges) {
+        const effect = edge && typeof edge.effect === 'string' && edge.effect !== ''
+          ? edge.effect
+          : 'other'
+        counts[effect] = (counts[effect] || 0) + 1
+      }
+      return counts
+    }
+
+    function exploreStateIndex(states) {
+      return new Map((Array.isArray(states) ? states : []).map((state) => [state.id, state]))
+    }
+
+    function explorePathChain(states, stateId) {
+      const byId = exploreStateIndex(states)
+      const chain = []
+      const seen = new Set()
+      let current = byId.get(stateId)
+      while (current && !seen.has(current.id)) {
+        chain.unshift(current)
+        seen.add(current.id)
+        if (typeof current.parentStateId !== 'string' || current.parentStateId === '') break
+        current = byId.get(current.parentStateId)
+      }
+      return chain
+    }
+
+    function exploreStateText(state) {
+      if (!state) return '—'
+      const name = typeof state.name === 'string' && state.name.trim() !== ''
+        ? state.name
+        : typeof state.title === 'string' && state.title.trim() !== ''
+          ? state.title
+          : ''
+      return name !== '' ? name : state.id
+    }
+
+    function explorePathText(state, t) {
+      if (state.entry) return t('exploreEntryPath')
+      const summary = Array.isArray(state.pathSummary) ? state.pathSummary : []
+      return summary.length > 0 ? summary.join(' → ') : '—'
+    }
+
+    function exploreActionText(action) {
+      if (!action || typeof action !== 'object') return '—'
+      for (const value of [action.label, action.name, action.selector]) {
+        if (typeof value === 'string' && value.trim() !== '') return value
+      }
+      return '—'
+    }
+
+    function exploreActionTitle(action) {
+      if (!action || typeof action !== 'object') return ''
+      const parts = []
+      if (typeof action.selector === 'string' && action.selector !== '') parts.push(`selector: ${action.selector}`)
+      if (typeof action.role === 'string' && action.role !== '') parts.push(`role: ${action.role}`)
+      if (typeof action.tag === 'string' && action.tag !== '') parts.push(`tag: ${action.tag}`)
+      return parts.join(' · ')
+    }
+
+    function exploreStateBadges(state, t) {
+      const badges = []
+      if (state.entry) {
+        badges.push(h('span', { key: 'entry', className: 'dsh-df-badge' }, t('exploreEntryBadge')))
+      } else {
+        badges.push(h('span', { key: 'depth', className: 'dsh-df-badge' },
+          exploreText(t('exploreDepthBadge'), { n: Number.isFinite(state.depth) ? state.depth : 0 })))
+      }
+      if (state.isOverlay) {
+        badges.push(h('span', { key: 'overlay', className: 'dsh-df-badge' }, t('exploreOverlayBadge')))
+      }
+      return badges
+    }
+
+    function ExploreImage({ src, alt, t, className = '' }) {
+      const [failed, setFailed] = React.useState(false)
+      React.useEffect(() => {
+        setFailed(false)
+      }, [src])
+      if (typeof src !== 'string' || src === '' || failed) {
+        return h('span', {
+          className: `dsh-df-explore-image-missing${className ? ` ${className}` : ''}`,
+          role: 'img',
+          'aria-label': alt,
+        }, t('exploreScreenshotUnavailable'))
+      }
+      return h('img', {
+        className,
+        src,
+        alt,
+        loading: 'lazy',
+        decoding: 'async',
+        onError: () => setFailed(true),
+      })
+    }
+
+    function ExploreScreenshotDialog({ shot, t, onClose }) {
+      const dialogRef = React.useRef(null)
+      const titleId = 'dsh-df-explore-screenshot-title'
+
+      React.useEffect(() => {
+        const dialog = dialogRef.current
+        if (!dialog) return
+        if (shot) {
+          if (!dialog.open) {
+            if (typeof dialog.showModal === 'function') {
+              try {
+                dialog.showModal()
+              } catch {
+                dialog.setAttribute('open', '')
+              }
+            } else {
+              dialog.setAttribute('open', '')
+            }
+          }
+        } else if (dialog.open) {
+          if (typeof dialog.close === 'function') dialog.close()
+          else dialog.removeAttribute('open')
+        }
+      }, [shot])
+
+      const title = shot
+        ? `${t('exploreScreenshotTitle')} · ${shot.id}${shot.name ? ` · ${shot.name}` : ''}`
+        : ''
+
+      return h('dialog', {
+        ref: dialogRef,
+        className: 'dsh-df-explore-dialog',
+        'aria-labelledby': titleId,
+        onCancel: (event) => {
+          event.preventDefault()
+          onClose()
+        },
+        onClick: (event) => {
+          if (event.target === event.currentTarget) onClose()
+        },
+      },
+      shot
+        ? h('div', { className: 'dsh-df-explore-dialog-content' },
+          h('div', { className: 'dsh-df-explore-dialog-head' },
+            h('h2', { className: 'dsh-df-explore-dialog-title', id: titleId }, title),
+            h(Button, {
+              onClick: onClose,
+              'aria-label': t('exploreScreenshotClose'),
+            }, t('exploreScreenshotClose'))),
+          h('div', { className: 'dsh-df-explore-dialog-body' },
+            h(ExploreImage, {
+              src: shot.src,
+              alt: exploreText(t('exploreScreenshotAlt'), { id: shot.id }),
+              t,
+              className: 'dsh-df-explore-lightbox-img',
+            })))
+        : null)
+    }
+
+    function ExploreStateCard({ state, selected, disabled, onSelect, onApply, t }) {
+      return h('li', { className: `dsh-df-explore-card${selected ? ' is-selected' : ''}` },
+        h('button', {
+          type: 'button',
+          className: 'dsh-df-explore-card-main',
+          onClick: () => onSelect(state.id),
+          'aria-pressed': selected,
+        },
+        h('span', { className: 'dsh-df-explore-card-thumb' },
+          h(ExploreImage, {
+            src: state.screenshotUrl,
+            alt: exploreText(t('exploreScreenshotAlt'), { id: state.id }),
+            t,
+            className: 'dsh-df-explore-thumb-img',
+          })),
+        h('span', { className: 'dsh-df-explore-card-body' },
+          h('span', { className: 'dsh-df-explore-item-head' },
+            h('code', { className: 'dsh-df-explore-id' }, state.id),
+            h('strong', { className: 'dsh-df-explore-name' }, exploreStateText(state)),
+            exploreStateBadges(state, t)),
+          h('span', { className: 'dsh-df-explore-path' }, explorePathText(state, t)),
+          state.pathVerified === true && state.entry !== true
+            ? h('span', { className: 'dsh-df-explore-verified', title: t('exploreVerifiedHelp') },
+              h('span', { className: 'dsh-df-explore-verified-dot', 'aria-hidden': true }),
+              t('explorePathVerified'))
+            : null)),
+        h('div', { className: 'dsh-df-explore-card-foot' },
+          h(Button, {
+            onClick: () => onApply(state),
+            disabled,
+          }, state.entry ? t('exploreApplyEntry') : t('exploreApply'))))
+    }
+
+    function ExploreStoryboard({ chain, selectedId, onSelect, t }) {
+      if (!Array.isArray(chain) || chain.length === 0) return null
+      return h('ol', { className: 'dsh-df-explore-storyboard' },
+        chain.map((item, index) => {
+          const next = chain[index + 1]
+          const labels = next && Array.isArray(next.pathSummary) ? next.pathSummary : []
+          const actionLabel = labels.length > 0 ? labels[labels.length - 1] : ''
+          return h('li', { key: item.id, className: 'dsh-df-explore-story-step' },
+            h('button', {
+              type: 'button',
+              className: `dsh-df-explore-story-node${item.id === selectedId ? ' is-current' : ''}`,
+              onClick: () => onSelect(item.id),
+              'aria-pressed': item.id === selectedId,
+            },
+            h('span', { className: 'dsh-df-explore-story-thumb' },
+              h(ExploreImage, {
+                src: item.screenshotUrl,
+                alt: exploreText(t('exploreScreenshotAlt'), { id: item.id }),
+                t,
+              })),
+            h('span', { className: 'dsh-df-explore-story-caption' },
+              h('span', { className: 'dsh-df-explore-story-id' }, item.id),
+              h('span', { className: 'dsh-df-explore-story-name' }, exploreStateText(item)))),
+            next
+              ? h('span', { className: 'dsh-df-explore-story-link' },
+                h('span', { className: 'dsh-df-explore-story-arrow', 'aria-hidden': true }, '→'),
+                h('span', {
+                  className: 'dsh-df-explore-story-action',
+                  title: actionLabel || undefined,
+                }, actionLabel || '—'))
+              : null)
+        }))
+    }
+
+    function ExploreEdgeRow({ edge, stateById, onSelect, t }) {
+      const action = edge && edge.action && typeof edge.action === 'object' ? edge.action : {}
+      const target = typeof edge.to === 'string' ? stateById.get(edge.to) : null
+      return h('li', { className: 'dsh-df-explore-edge' },
+        h('span', { className: `dsh-df-explore-effect${exploreEffectTone(edge.effect)}` },
+          exploreEffectLabel(edge.effect, t)),
+        h('span', {
+          className: 'dsh-df-explore-edge-action',
+          title: exploreActionTitle(action) || undefined,
+        }, exploreActionText(action)),
+        target
+          ? h('button', {
+            type: 'button',
+            className: 'dsh-df-explore-target',
+            onClick: () => onSelect(target.id),
+          }, `→ ${target.id} · ${exploreStateText(target)}`)
+          : (typeof edge.to === 'string' && edge.to !== ''
+            ? h('span', { className: 'dsh-df-explore-edge-action' }, `→ ${edge.to}`)
+            : null),
+        edge.error
+          ? h('span', { className: 'dsh-df-explore-edge-error' }, String(edge.error))
+          : null)
+    }
+
+    function ExploreInspector({
+      state,
+      states,
+      edges,
+      chain,
+      t,
+      onSelect,
+      onApply,
+      onOpenShot,
+      disabled,
+    }) {
+      if (!state) return h('p', { className: 'dsh-df-hint' }, t('exploreSelectHint'))
+      const stateById = exploreStateIndex(states)
+      const stateEdges = edges.filter((edge) => edge && edge.from === state.id)
+      const candidateTotal = Number.isInteger(state.actionTotal) ? state.actionTotal : 0
+      const actionCount = Number.isInteger(state.actionCount) ? state.actionCount : 0
+      const metaParts = []
+      if (candidateTotal > 0) {
+        metaParts.push(exploreText(t('exploreActionCandidates'), { n: candidateTotal }))
+      }
+      if (actionCount > 0) {
+        metaParts.push(exploreText(t('exploreActionCandidatesExplored'), { n: actionCount }))
+      }
+      metaParts.push(exploreText(t('exploreActionTried'), { n: stateEdges.length }))
+      const pathActions = Array.isArray(state.pathActions) ? state.pathActions : []
+      const pathActionsJson = JSON.stringify(pathActions, null, 2)
+      const verified = state.pathVerified === true
+
+      return h('div', { className: 'dsh-df-explore-detail' },
+        h('div', { className: 'dsh-df-explore-detail-head' },
+          h('div', { className: 'dsh-df-explore-detail-title' },
+            h('code', { className: 'dsh-df-explore-id' }, state.id),
+            h('h3', { className: 'dsh-df-explore-detail-name' }, exploreStateText(state)),
+            h('div', { className: 'dsh-df-explore-detail-badges' }, exploreStateBadges(state, t))),
+          h(Button, {
+            onClick: () => onApply(state),
+            disabled,
+          }, state.entry ? t('exploreApplyEntry') : t('exploreApply'))),
+        h('button', {
+          type: 'button',
+          className: 'dsh-df-explore-detail-shot',
+          onClick: () => {
+            if (typeof state.screenshotUrl === 'string' && state.screenshotUrl !== '') {
+              onOpenShot({ src: state.screenshotUrl, id: state.id, name: exploreStateText(state) })
+            }
+          },
+          disabled: typeof state.screenshotUrl !== 'string' || state.screenshotUrl === '',
+          'aria-label': `${t('exploreScreenshotOpen')} · ${state.id} ${exploreStateText(state)}`,
+        },
+        h(ExploreImage, {
+          src: state.screenshotUrl,
+          alt: exploreText(t('exploreScreenshotAlt'), { id: state.id }),
+          t,
+          className: 'dsh-df-explore-hero-image',
+        })),
+        h('div', { className: 'dsh-df-explore-detail-section' },
+          h('h4', { className: 'dsh-df-explore-detail-section-title' }, t('explorePathTitle')),
+          state.entry
+            ? h('p', { className: 'dsh-df-explore-detail-note' }, t('exploreEntryPath'))
+            : h(ExploreStoryboard, {
+              chain,
+              selectedId: state.id,
+              onSelect,
+              t,
+            }),
+          !state.entry
+            ? h('p', {
+              className: `dsh-df-explore-verification ${verified ? 'is-verified' : 'is-unverified'}`,
+            }, verified ? t('exploreVerifiedHelp') : t('exploreUnverifiedHelp'))
+            : null),
+        h('div', { className: 'dsh-df-explore-detail-section' },
+          h('h4', { className: 'dsh-df-explore-detail-section-title' }, t('exploreActionsTitle')),
+          h('p', { className: 'dsh-df-explore-detail-meta' }, metaParts.join(' · ')),
+          stateEdges.length === 0
+            ? h('p', { className: 'dsh-df-explore-detail-note' }, t('exploreNoAttempts'))
+            : h('ul', { className: 'dsh-df-explore-edges' },
+              stateEdges.map((edge, index) => h(ExploreEdgeRow, {
+                key: `${state.id}-edge-${index}`,
+                edge,
+                stateById,
+                onSelect,
+                t,
+              })))),
+        h('details', { className: 'dsh-df-explore-json' },
+          h('summary', null, t('exploreActionJson')),
+          h('pre', null, pathActionsJson)))
+    }
+
+    function ExploreMap({ states, selectedId, pathIds, onSelect, t }) {
+      const innerRef = React.useRef(null)
+      const nodeRefs = React.useRef(new Map())
+      const [edges, setEdges] = React.useState([])
+      const maxDepth = states.reduce((max, state) => (
+        Number.isFinite(state.depth) ? Math.max(max, state.depth) : max
+      ), 0)
+      const columns = []
+      for (let depth = 0; depth <= maxDepth; depth += 1) {
+        columns.push(states.filter((state) => (Number.isFinite(state.depth) ? state.depth : 0) === depth))
+      }
+
+      React.useLayoutEffect(() => {
+        const inner = innerRef.current
+        if (!inner) return undefined
+        let frame = 0
+        const measure = () => {
+          if (frame) cancelAnimationFrame(frame)
+          frame = requestAnimationFrame(() => {
+            const box = inner.getBoundingClientRect()
+            const nextEdges = []
+            for (const child of states) {
+              if (typeof child.parentStateId !== 'string' || child.parentStateId === '') continue
+              const parentEl = nodeRefs.current.get(child.parentStateId)
+              const childEl = nodeRefs.current.get(child.id)
+              if (!parentEl || !childEl) continue
+              const parentRect = parentEl.getBoundingClientRect()
+              const childRect = childEl.getBoundingClientRect()
+              const fromX = parentRect.right - box.left
+              const fromY = parentRect.top - box.top + parentRect.height / 2
+              const toX = childRect.left - box.left
+              const toY = childRect.top - box.top + childRect.height / 2
+              const bend = Math.max(24, Math.abs(toX - fromX) / 2)
+              nextEdges.push({
+                id: `${child.parentStateId}->${child.id}`,
+                from: child.parentStateId,
+                to: child.id,
+                d: `M ${fromX} ${fromY} C ${fromX + bend} ${fromY}, ${toX - bend} ${toY}, ${toX} ${toY}`,
+              })
+            }
+            setEdges((previous) => {
+              if (previous.length === nextEdges.length
+                && previous.every((edge, index) => edge.d === nextEdges[index].d && edge.id === nextEdges[index].id)) {
+                return previous
+              }
+              return nextEdges
+            })
+          })
+        }
+        measure()
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+        if (observer) observer.observe(inner)
+        window.addEventListener('resize', measure)
+        return () => {
+          if (frame) cancelAnimationFrame(frame)
+          if (observer) observer.disconnect()
+          window.removeEventListener('resize', measure)
+        }
+      }, [states])
+
+      return h('div', {
+        className: 'dsh-df-explore-map-scroll',
+        role: 'group',
+        'aria-label': t('exploreViewMap'),
+      },
+      h('div', { className: 'dsh-df-explore-map-inner', ref: innerRef },
+        h('svg', { className: 'dsh-df-explore-map-edges', 'aria-hidden': true },
+          edges.map((edge) => h('path', {
+            key: edge.id,
+            d: edge.d,
+            className: `dsh-df-explore-map-edge${
+              pathIds && pathIds.has(edge.from) && pathIds.has(edge.to) ? ' is-path' : ''
+            }`,
+          }))),
+        h('div', { className: 'dsh-df-explore-map-columns' },
+          columns.map((column, depth) => h('div', {
+            key: `depth-${depth}`,
+            className: 'dsh-df-explore-map-column',
+          },
+          column.length === 0
+            ? h('span', { className: 'dsh-df-explore-map-empty' }, '—')
+            : null,
+          column.map((state) => h('button', {
+            key: state.id,
+            ref: (node) => {
+              if (node) nodeRefs.current.set(state.id, node)
+              else nodeRefs.current.delete(state.id)
+            },
+            type: 'button',
+            className: `dsh-df-explore-map-node${
+              state.id === selectedId ? ' is-selected' : ''
+            }${pathIds && pathIds.has(state.id) ? ' is-path' : ''}`,
+            onClick: () => onSelect(state.id),
+            'aria-pressed': state.id === selectedId,
+            title: `${state.id} · ${exploreStateText(state)}`,
+          },
+          h('span', { className: 'dsh-df-explore-map-thumb' },
+            h(ExploreImage, {
+              src: state.screenshotUrl,
+              alt: exploreText(t('exploreScreenshotAlt'), { id: state.id }),
+              t,
+            })),
+          h('span', { className: 'dsh-df-explore-map-meta' },
+            h('span', { className: 'dsh-df-explore-map-name' }, exploreStateText(state)),
+            h('span', { className: 'dsh-df-explore-map-id' },
+              `${state.id}${state.entry ? ` · ${t('exploreEntryBadge')}` : state.isOverlay ? ` · ${t('exploreOverlayBadge')}` : ''}`)))))))))
+    }
+
+    function ExploreLog({ edges, states, probeCount, t }) {
+      const stateById = exploreStateIndex(states)
+      const counts = exploreEffectCounts(edges)
+      const known = EXPLORE_EFFECT_ORDER.filter((effect) => counts[effect] > 0)
+      const extras = Object.keys(counts).filter((effect) => !EXPLORE_EFFECT_ORDER.includes(effect))
+      const effects = known.concat(extras.sort())
+      return h('div', { className: 'dsh-df-explore-log-view' },
+        h('p', { className: 'dsh-df-hint' }, t('exploreLogHint')),
+        effects.length > 0
+          ? h('div', { className: 'dsh-df-explore-effect-bar' },
+            effects.map((effect) => h('span', {
+              key: effect,
+              className: `dsh-df-explore-effect${exploreEffectTone(effect)}`,
+            }, `${exploreEffectLabel(effect, t)} ${counts[effect]}`)))
+          : null,
+        probeCount > edges.length
+          ? h('p', { className: 'dsh-df-hint' },
+            exploreText(t('exploreLogCoverage'), {
+              probes: probeCount,
+              edges: edges.length,
+            }))
+          : null,
+        edges.length === 0
+          ? h('p', { className: 'dsh-df-hint' }, t('exploreLogEmpty'))
+          : h('div', { className: 'dsh-df-explore-log-scroll' },
+            h('table', {
+              className: 'dsh-df-explore-log',
+              'aria-label': t('exploreLogLabel'),
+            },
+            h('thead', null,
+              h('tr', null,
+                h('th', null, t('exploreLogFrom')),
+                h('th', null, t('exploreLogAction')),
+                h('th', null, t('exploreLogResult')))),
+            h('tbody', null,
+              edges.map((edge, index) => {
+                const from = stateById.get(edge.from)
+                const target = typeof edge.to === 'string' ? stateById.get(edge.to) : null
+                const action = edge && edge.action && typeof edge.action === 'object' ? edge.action : {}
+                return h('tr', { key: `${edge.from || 'unknown'}-${index}` },
+                  h('td', null,
+                    h('span', { className: 'dsh-df-explore-log-state' },
+                      h('code', null, edge.from || '—'),
+                      from ? ` ${exploreStateText(from)}` : '')),
+                  h('td', null,
+                    h('span', { className: 'dsh-df-explore-log-action-title' }, exploreActionText(action)),
+                    typeof action.selector === 'string' && action.selector !== ''
+                      ? h('code', {
+                        className: 'dsh-df-explore-log-selector',
+                        title: action.selector,
+                      }, action.selector)
+                      : null),
+                  h('td', null,
+                    h('div', { className: 'dsh-df-explore-log-result' },
+                      h('span', { className: `dsh-df-explore-effect${exploreEffectTone(edge.effect)}` },
+                        exploreEffectLabel(edge.effect, t)),
+                      target
+                        ? h('span', { className: 'dsh-df-explore-log-target' },
+                          `→ ${target.id} · ${exploreStateText(target)}`)
+                        : (typeof edge.to === 'string' && edge.to !== ''
+                          ? h('span', { className: 'dsh-df-explore-log-target' }, `→ ${edge.to}`)
+                          : null),
+                      edge.error
+                        ? h('span', { className: 'dsh-df-explore-log-error' }, String(edge.error))
+                        : null)))
+              })))))
+    }
+
     function PanelIcon({ size = 18 }) {
       return h('svg', {
         width: size,
@@ -2476,6 +3943,9 @@ button.dsh-df-link {
       const [exploreResult, setExploreResult] = usePanelState('exploreResult')
       const [exploreError, setExploreError] = usePanelState('exploreError')
       const [exploreNotice, setExploreNotice] = React.useState('')
+      const [exploreView, setExploreView] = React.useState('states')
+      const [exploreSelectedId, setExploreSelectedId] = React.useState('')
+      const [exploreShot, setExploreShot] = React.useState(null)
       const [toasts, setToasts] = React.useState([])
       const toastSequence = React.useRef(0)
       const entryCheckLock = React.useRef(false)
@@ -2592,6 +4062,22 @@ button.dsh-df-link {
           for (const timer of timers) clearTimeout(timer)
         }
       }, [toasts, dismissToast])
+
+      React.useEffect(() => {
+        if (!exploreResult || !Array.isArray(exploreResult.states)) {
+          setExploreSelectedId('')
+          setExploreShot(null)
+          return
+        }
+        const fallbackId = exploreResult.states[0] ? exploreResult.states[0].id : ''
+        const entryId = typeof exploreResult.entryStateId === 'string'
+          && exploreResult.states.some((state) => state.id === exploreResult.entryStateId)
+          ? exploreResult.entryStateId
+          : fallbackId
+        setExploreSelectedId(entryId)
+        setExploreView('states')
+        setExploreShot(null)
+      }, [exploreResult])
 
       const checkEnvironment = async (options = {}) => {
         const openGate = options.openGate !== false
@@ -3066,6 +4552,86 @@ button.dsh-df-link {
       const exploreWarnings = exploreResult && Array.isArray(exploreResult.warnings)
         ? exploreResult.warnings
         : []
+      const exploreEdges = exploreResult && Array.isArray(exploreResult.edges) ? exploreResult.edges : []
+      const exploreStats = exploreResult && exploreResult.stats && typeof exploreResult.stats === 'object'
+        ? exploreResult.stats
+        : {}
+      const exploreTruncated = exploreResult && exploreResult.truncated && typeof exploreResult.truncated === 'object'
+        ? exploreResult.truncated
+        : {}
+      const exploreClickFailures = Number(exploreStats.clickFailureCount) || 0
+      const exploreReplayFailures = Number(exploreStats.pathReplayFailureCount) || 0
+      const exploreProbeCount = Number(exploreStats.probeCount) || 0
+      const exploreBlockedCount = Number(exploreStats.blockedCandidateCount) || 0
+      const exploreExternalCount = Number(exploreStats.externalNavigationCount) || 0
+      const exploreEffectCountsMap = exploreEffectCounts(exploreEdges)
+      const exploreDataCount = exploreEffectCountsMap.data || 0
+      const exploreOverlayCount = exploreStates.filter((state) => state.isOverlay === true).length
+      const entryIdCandidate = exploreResult && typeof exploreResult.entryStateId === 'string'
+        ? exploreResult.entryStateId
+        : ''
+      const exploreEntryId = exploreStates.some((state) => state.id === entryIdCandidate)
+        ? entryIdCandidate
+        : (exploreStates[0] ? exploreStates[0].id : '')
+      const exploreActiveStateId = exploreStates.some((state) => state.id === exploreSelectedId)
+        ? exploreSelectedId
+        : exploreEntryId
+      const exploreActiveState = exploreStates.find((state) => state.id === exploreActiveStateId) || null
+      const exploreActiveChain = exploreActiveState
+        ? explorePathChain(exploreStates, exploreActiveState.id)
+        : []
+      const explorePathIds = new Set(exploreActiveChain.map((state) => state.id))
+      const exploreDisabled = exploreRunning || runPhase === 'running'
+      const explorePartialParts = []
+      if (exploreTruncated.timedOut === true) {
+        explorePartialParts.push(exploreText(t('explorePartialTimedOut'), {
+          n: Math.round((Number(exploreTruncated.maxDurationMs) || 0) / 1000),
+        }))
+      }
+      if (exploreTruncated.reachedMaxStates === true) {
+        explorePartialParts.push(exploreText(t('explorePartialMaxStates'), {
+          n: Number(exploreTruncated.maxStates) || 0,
+        }))
+      }
+      if (exploreTruncated.reachedMaxDepth === true) {
+        explorePartialParts.push(exploreText(t('explorePartialMaxDepth'), {
+          n: Number(exploreTruncated.maxDepth) || 0,
+        }))
+      }
+      if (exploreTruncated.reachedActionLimit === true) {
+        explorePartialParts.push(exploreText(t('explorePartialMaxActions'), {
+          n: Number(exploreTruncated.maxActionsPerState) || 0,
+        }))
+      }
+      if (Number(exploreTruncated.unexpandedStateCount) > 0) {
+        explorePartialParts.push(exploreText(t('explorePartialUnexpanded'), {
+          n: Number(exploreTruncated.unexpandedStateCount),
+        }))
+      }
+      const exploreSkippedText = exploreBlockedCount > 0 || exploreExternalCount > 0
+        ? exploreText(t('exploreSkipped'), {
+          blocked: exploreBlockedCount,
+          external: exploreExternalCount,
+        })
+        : ''
+      const exploreMapOtherCount = exploreEdges.filter((edge) => (
+        !edge || !['navigate', 'overlay', 'state'].includes(edge.effect)
+      )).length
+      const exploreMetric = (key, label, value, sub) => h('div', { key, className: 'dsh-df-explore-metric' },
+        h('span', { className: 'dsh-df-explore-metric-label' }, label),
+        h('strong', { className: 'dsh-df-explore-metric-value' }, formatCount(value)),
+        sub ? h('span', { className: 'dsh-df-explore-metric-sub' }, sub) : null)
+      const exploreInspector = h(ExploreInspector, {
+        state: exploreActiveState,
+        states: exploreStates,
+        edges: exploreEdges,
+        chain: exploreActiveChain,
+        t,
+        onSelect: setExploreSelectedId,
+        onApply: applyExplorePath,
+        onOpenShot: setExploreShot,
+        disabled: exploreDisabled,
+      })
       const exploreButtonLabel = exploreRunning
         ? t('exploreRunning')
         : explorePhase === 'done'
@@ -3078,40 +4644,95 @@ button.dsh-df-link {
         : explorePhase === 'error'
           ? exploreError
           : exploreNotice
+      const exploreBody = exploreStates.length === 0
+        ? h('p', { className: 'dsh-df-hint' }, t('exploreEmpty'))
+        : exploreView === 'map'
+          ? h(React.Fragment, null,
+            h('p', { className: 'dsh-df-hint' }, t('exploreMapHint')),
+            exploreMapOtherCount > 0
+              ? h('p', { className: 'dsh-df-explore-meta' },
+                exploreText(t('exploreMapOther'), { n: exploreMapOtherCount }))
+              : null,
+            h(ExploreMap, {
+              states: exploreStates,
+              selectedId: exploreActiveStateId,
+              pathIds: explorePathIds,
+              onSelect: setExploreSelectedId,
+              t,
+            }),
+            exploreInspector)
+          : exploreView === 'log'
+            ? h(ExploreLog, {
+              edges: exploreEdges,
+              states: exploreStates,
+              probeCount: exploreProbeCount,
+              t,
+            })
+            : h('div', { className: 'dsh-df-explore-workspace' },
+              h('ul', { className: 'dsh-df-explore-list' },
+                exploreStates.map((state) => h(ExploreStateCard, {
+                  key: state.id,
+                  state,
+                  selected: state.id === exploreActiveStateId,
+                  disabled: exploreDisabled,
+                  onSelect: setExploreSelectedId,
+                  onApply: applyExplorePath,
+                  t,
+                }))),
+              exploreInspector)
       const exploreResultView = exploreResult === null
         ? null
         : h('div', { className: 'dsh-df-explore-result' },
           h('p', { className: 'dsh-df-explore-summary' }, exploreResult.summary),
+          h('div', { className: 'dsh-df-explore-metrics' },
+            exploreMetric('states', t('exploreMetricStates'), exploreStates.length,
+              exploreOverlayCount > 0
+                ? exploreText(t('exploreMetricOverlays'), { n: exploreOverlayCount })
+                : ''),
+            exploreMetric('probes', t('exploreMetricProbes'), exploreProbeCount,
+              exploreText(t('exploreMetricEdges'), { n: exploreEdges.length })),
+            exploreMetric('merged', t('exploreMetricMerged'), exploreDataCount,
+              t('exploreMetricMergedSub')),
+            exploreMetric('failures', t('exploreMetricFailures'),
+              exploreClickFailures + exploreReplayFailures,
+              exploreText(t('exploreMetricFailureSub'), {
+                click: exploreClickFailures,
+                replay: exploreReplayFailures,
+              }))),
+          exploreSkippedText !== ''
+            ? h('p', { className: 'dsh-df-explore-meta' }, exploreSkippedText)
+            : null,
+          explorePartialParts.length > 0
+            ? h('p', { className: 'dsh-df-explore-partial', role: 'status' },
+              `${t('explorePartial')}：${explorePartialParts.join('；')}`)
+            : null,
+          h('details', { className: 'dsh-df-explore-method' },
+            h('summary', null, t('exploreMethodTitle')),
+            h('p', null, t('exploreMethodBody')),
+            h('p', null, t('exploreMethodLimits'))),
           exploreWarnings.length > 0
             ? h('div', { className: 'dsh-df-result-group' },
               h('h4', { className: 'dsh-df-result-subtitle' }, t('exploreWarnings')),
               h('ul', { className: 'dsh-df-result-list' },
                 exploreWarnings.map((warning, index) => h('li', { key: `explore-warning-${index}` }, warning))))
             : null,
-          exploreStates.length === 0
-            ? h('p', { className: 'dsh-df-hint' }, t('exploreEmpty'))
-            : h('ul', { className: 'dsh-df-explore-list' },
-              exploreStates.map((state) => h('li', { key: state.id, className: 'dsh-df-explore-item' },
-                h('div', { className: 'dsh-df-explore-item-head' },
-                  h('code', { className: 'dsh-df-explore-id' }, state.id),
-                  h('strong', { className: 'dsh-df-explore-name' }, state.name || state.title || state.id),
-                  state.entry
-                    ? h('span', { className: 'dsh-df-badge' }, t('exploreEntryBadge'))
-                    : h('span', { className: 'dsh-df-badge' }, t('exploreDepthBadge').replace('{n}', String(state.depth))),
-                  state.isOverlay
-                    ? h('span', { className: 'dsh-df-badge' }, t('exploreOverlayBadge'))
-                    : null),
-                h('p', { className: 'dsh-df-explore-path' },
-                  state.entry
-                    ? t('exploreEntryPath')
-                    : (Array.isArray(state.pathSummary) && state.pathSummary.length > 0
-                      ? state.pathSummary.join(' → ')
-                      : '—')),
-                h('div', { className: 'dsh-df-explore-item-foot' },
-                  h(Button, {
-                    onClick: () => applyExplorePath(state),
-                    disabled: exploreRunning || runPhase === 'running',
-                  }, state.entry ? t('exploreApplyEntry') : t('exploreApply')))))))
+          h('div', {
+            className: 'dsh-df-explore-views',
+            role: 'group',
+            'aria-label': t('exploreViewsLabel'),
+          },
+          [
+            ['states', 'exploreViewStates'],
+            ['map', 'exploreViewMap'],
+            ['log', 'exploreViewLog'],
+          ].map(([key, labelKey]) => h('button', {
+            key,
+            type: 'button',
+            className: `dsh-df-explore-view${exploreView === key ? ' is-active' : ''}`,
+            'aria-pressed': exploreView === key,
+            onClick: () => setExploreView(key),
+          }, t(labelKey)))),
+          exploreBody)
       const flowActions = step === 1
         ? [
           h(Button, {
@@ -3178,6 +4799,11 @@ button.dsh-df-link {
           reportPath: runResult && typeof runResult.reportPath === 'string' ? runResult.reportPath : '',
           t,
           onClose: () => setReportOpen(false),
+        }),
+        h(ExploreScreenshotDialog, {
+          shot: exploreShot,
+          t,
+          onClose: () => setExploreShot(null),
         }),
         h('div', { className: 'dsh-df-inner' },
           h('header', { className: 'dsh-df-header' },

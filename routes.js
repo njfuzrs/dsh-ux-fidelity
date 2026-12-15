@@ -27,6 +27,7 @@ const ENVIRONMENT_ROUTE = `${ROUTE_PREFIX}/environment`
 const ENTRY_CHECK_ROUTE = `${ROUTE_PREFIX}/entry-check`
 const CHECK_ROUTE = `${ROUTE_PREFIX}/check`
 const EXPLORE_ROUTE = `${ROUTE_PREFIX}/explore`
+const EXPLORE_FILE_ROUTE_PREFIX = `${ROUTE_PREFIX}/explore-file/`
 const REPORT_ROUTE_PREFIX = `${ROUTE_PREFIX}/report/`
 const BODY_LIMIT_BYTES = 64 * 1024
 const REPORT_FILES = new Map([
@@ -112,6 +113,11 @@ async function handleRequest(req, res, peer, options) {
         return
       }
       await handleExplore(req, res, options)
+      return
+    }
+
+    if (pathname.startsWith(EXPLORE_FILE_ROUTE_PREFIX)) {
+      await handleExploreFile(req, res, pathname)
       return
     }
 
@@ -292,7 +298,66 @@ async function handleExplore(req, res, options) {
   } finally {
     if (canAbort) res.off('close', onClose)
   }
-  sendJson(res, 200, summarizeExploreResult(result))
+  const summary = summarizeExploreResult(result, { includeGraph: true })
+  const outputDir = typeof result.outputDir === 'string' && result.outputDir !== ''
+    ? resolve(result.outputDir)
+    : ''
+  const token = outputDir === '' ? '' : Buffer.from(outputDir).toString('base64url')
+  summary.states = summary.states.map((state) => ({
+    ...state,
+    screenshotUrl: token !== '' && typeof state.screenshot === 'string' && state.screenshot !== ''
+      ? `${EXPLORE_FILE_ROUTE_PREFIX}${token}/${state.screenshot}`
+      : '',
+  }))
+  sendJson(res, 200, summary)
+}
+
+async function handleExploreFile(req, res, pathname) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { allow: 'GET', 'content-type': 'application/json; charset=utf-8' })
+    res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 GET。' }))
+    return
+  }
+  const rest = pathname.slice(EXPLORE_FILE_ROUTE_PREFIX.length)
+  const slash = rest.indexOf('/')
+  if (slash <= 0) {
+    sendJson(res, 404, { code: 'not-found', message: '探索截图不存在。' })
+    return
+  }
+  const token = rest.slice(0, slash)
+  const file = rest.slice(slash + 1)
+  if (!/^S\d+\.png$/.test(file)) {
+    sendJson(res, 404, { code: 'not-found', message: '探索截图不存在。' })
+    return
+  }
+  const runDir = decodeReportToken(token)
+  if (runDir === null) {
+    sendJson(res, 404, { code: 'not-found', message: '探索截图不存在。' })
+    return
+  }
+  const resolvedRunDir = resolve(runDir)
+  if (basename(dirname(resolvedRunDir)) !== 'dsh-ux-fidelity-reports') {
+    sendJson(res, 404, { code: 'not-found', message: '探索截图不存在。' })
+    return
+  }
+
+  let data
+  try {
+    data = await readFile(join(resolvedRunDir, file))
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
+      sendJson(res, 404, { code: 'not-found', message: '探索截图不存在。' })
+      return
+    }
+    throw new SetupError('explore-file-read-failed', `读取探索截图失败：${errorMessage(error)}`, 500)
+  }
+  res.writeHead(200, {
+    'content-type': 'image/png',
+    'cache-control': 'no-store',
+    'content-length': data.length,
+    'x-content-type-options': 'nosniff',
+  })
+  res.end(data)
 }
 
 async function handleReport(req, res, pathname) {

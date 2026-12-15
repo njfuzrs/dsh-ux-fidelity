@@ -469,8 +469,23 @@ test('POST explore runs the injected design explorer and returns a compact map',
             screenshot: 'S0.png',
             screenshotPath: join(root, 'dsh-ux-fidelity-reports', 'explore-1', 'S0.png'),
             replayable: true,
+            pathVerified: false,
+            actionCount: 0,
+            actionTotal: 0,
           }],
-          edges: [],
+          edges: [{
+            from: 'S0',
+            action: {
+              type: 'click',
+              selector: '#missing',
+              label: '打不开',
+              role: 'button',
+              tag: 'button',
+              name: '打不开',
+            },
+            effect: 'failed',
+            error: 'not clickable',
+          }],
           stats: {
             stateCount: 1,
             edgeCount: 0,
@@ -529,6 +544,10 @@ test('POST explore runs the injected design explorer and returns a compact map',
     assert.equal(response.json.summary, 'fake explore summary')
     assert.equal(response.json.stateCount, 1)
     assert.equal(response.json.states[0].id, 'S0')
+    assert.equal(response.json.states[0].pathVerified, false)
+    assert.equal(response.json.states[0].actionTotal, 0)
+    assert.equal(response.json.edges.length, 1)
+    assert.match(response.json.states[0].screenshotUrl, new RegExp(`^${ROUTE_PREFIX}/explore-file/`))
     assert.deepEqual(envSeen, { browserChannel: 'chrome-test' })
     assert.equal(seen.designUrl, 'file:///tmp/design.html')
     assert.equal(seen.width, 1280)
@@ -538,5 +557,25 @@ test('POST explore runs the injected design explorer and returns a compact map',
     assert.equal(seen.browserChannel, 'chrome-test')
     assert.equal(seen.reportRoot, join(root, 'dsh-ux-fidelity-reports'))
     assert.ok(seen.signal instanceof AbortSignal)
+
+    const runDir = join(root, 'dsh-ux-fidelity-reports', 'explore-1')
+    await mkdir(runDir, { recursive: true })
+    await writeFile(join(runDir, 'S0.png'), Buffer.from('png'))
+
+    const screenshot = await request(route, { url: response.json.states[0].screenshotUrl })
+    assert.equal(screenshot.status, 200)
+    assert.equal(screenshot.headers['content-type'], 'image/png')
+    assert.equal(screenshot.text, 'png')
+
+    const notAllowed = await request(route, {
+      url: response.json.states[0].screenshotUrl.replace('S0.png', 'explore.json'),
+    })
+    assert.equal(notAllowed.status, 404)
+
+    const badToken = Buffer.from(join(root, 'elsewhere')).toString('base64url')
+    const badRun = await request(route, {
+      url: `${ROUTE_PREFIX}/explore-file/${badToken}/S0.png`,
+    })
+    assert.equal(badRun.status, 404)
   })
 })

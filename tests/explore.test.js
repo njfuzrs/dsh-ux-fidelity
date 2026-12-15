@@ -90,9 +90,18 @@ test('exploreDesign finds views, overlays, paths, and merges data variants', { s
     const summary = summarizeExploreResult(result)
     assert.equal(summary.stateCount, 4)
     assert.equal(summary.states[0].entry, true)
+    assert.equal(summary.states[0].pathVerified, true)
+    assert.equal(summary.states[1].pathVerified, true)
+    assert.equal(summary.states[2].pathVerified, false)
+    assert.equal(summary.states[3].pathVerified, false)
     assert.equal(summary.states[3].screenshot, 'S3.png')
     assert.equal(summary.stats.elapsedMs > 0, true)
     assert.equal(summary.summary, result.summary)
+    assert.equal(Object.prototype.hasOwnProperty.call(summary, 'edges'), false)
+    assert.ok(summary.states[0].actionTotal > 0)
+
+    const graphSummary = summarizeExploreResult(result, { includeGraph: true })
+    assert.equal(graphSummary.edges.length, result.edges.length)
   } finally {
     await rm(reportRoot, { recursive: true, force: true })
   }
