@@ -185,7 +185,7 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
 
   async function compare({ analysisId, designId, appId }, signal) {
     const session = snapshots.get(analysisId)
-    if (!session) throw new SetupError('analysis-expired', '本次分析已过期，请回到“页面与状态”重新分析。', 410)
+    if (!session) throw new SetupError('analysis-expired', '本次分析已过期，请回到“页面解析”重新分析。', 410)
     const design = session.design.get(designId)
     const app = session.app.get(appId)
     if (!design || !app) throw new SetupError('pair-invalid', '请选择两侧均有截图且可重放的页面。')

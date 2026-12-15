@@ -930,7 +930,7 @@ function renderSetupResult(_args, value) {
     `- 像素阈值：${config.threshold}`,
     `- 探索默认值：${formatExploreBudget(config.explore)}`,
     '',
-    '这个工具只读写配置，不会运行对比分析。',
+    '这个工具只读写配置，不会执行差异对比。',
   ]
   return [{ type: 'text', text: lines.join('\n') }]
 }

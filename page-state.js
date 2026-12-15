@@ -54,7 +54,7 @@ export function viewKey(capture, includeSample = false) {
 }
 
 export function stateChanged() {
-  return Object.assign(new Error('页面内容或进入路径已变化，请回到“页面与状态”重新分析。'), { code: 'analysis-state-changed' })
+  return Object.assign(new Error('页面内容或进入路径已变化，请回到“页面解析”重新分析。'), { code: 'analysis-state-changed' })
 }
 
 // Validate the target again on every replay. A stale positional selector

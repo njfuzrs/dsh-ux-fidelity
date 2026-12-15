@@ -178,10 +178,10 @@ export function assertEntryAddresses(config) {
     throw new SetupError('entry-invalid', '设计稿地址必须是 http(s)、file:// URL 或本地绝对路径。')
   }
   if (config.appUrl === '') {
-    throw new SetupError('entry-required', '请先配置实现页面地址。')
+    throw new SetupError('entry-required', '请先配置页面地址。')
   }
   if (!isEntryReference(config.appUrl)) {
-    throw new SetupError('entry-invalid', '实现页面地址必须是 http(s)、file:// URL 或本地绝对路径。')
+    throw new SetupError('entry-invalid', '页面地址必须是 http(s)、file:// URL 或本地绝对路径。')
   }
 }
 
