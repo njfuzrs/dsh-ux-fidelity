@@ -897,14 +897,13 @@ window.__ModuleLoader__.load({
 .dsh-df-page {
   height: 100%;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   box-sizing: border-box;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
 }
 .dsh-df-inner {
   width: 100%;
-  max-width: 1000px;
-  margin: 0 auto;
   padding: 28px 24px 48px;
   display: flex;
   flex-direction: column;
@@ -1765,7 +1764,6 @@ button.dsh-df-link {
   .dsh-df-switch, .dsh-df-switch-thumb { transition: none; }
   .dsh-df-toast { animation: none; }
 }
-.dsh-df-inner.has-pairs { max-width: 1440px; }
 .dsh-df-page input[type=checkbox], .dsh-df-page input[type=radio] {
   width: 16px;
   height: 16px;
@@ -3841,9 +3839,16 @@ button.dsh-df-link {
       }, [value])
 
       const error = !disabled && touched && !value.trim() ? t(`${side}Required`) : check.error
+      const hasValue = value.trim() !== ''
+      // Keep the feedback area empty while an entered address is still being
+      // checked, so only the final success/error message appears.
       const message = error || (check.ok ? t(check.file ? 'entryFileReady' : 'entryPageReady')
-        : check.checking ? t('checkingEntry') : t(`${side}Help`))
-      const hasStatus = error || check.checking || check.ok
+        : hasValue ? '' : t(`${side}Help`))
+      const hasStatus = Boolean(error || check.ok)
+      const checking = !disabled && hasValue && !error && !check.ok
+      const announcement = hasStatus
+        ? `${label}: ${message}`
+        : checking ? `${label}: ${t('checkingEntry')}` : ''
       const tone = error ? ' is-error' : check.ok ? ' is-success' : ''
       return h('div', { className: 'dsh-df-field' },
         h('div', { className: 'dsh-df-entry-heading' },
@@ -3862,7 +3867,7 @@ button.dsh-df-link {
               'aria-label': `${t('entryRetry')} · ${label}`,
             }, h(DetailIcon, { name: 'refresh' })) : null)),
         h('span', { className: 'dsh-df-entry-announcement', role: 'status', 'aria-atomic': true },
-          hasStatus ? `${label}: ${message}` : ''),
+          announcement),
         h('textarea', {
           ref: input, id, className: 'dsh-df-input', rows: 1, wrap: 'soft',
           value, disabled, required: true, placeholder: t(`${side}Placeholder`),
@@ -7019,7 +7024,7 @@ button.dsh-df-link {
         analysisOpen && current ? h(AnalysisDialog, {
           analysis: current, rows, onClose: () => setAnalysisOpen(false), t,
         }) : null,
-        h('div', { className: `dsh-df-inner${step === 2 && current ? ' has-pairs' : ''}` },
+        h('div', { className: 'dsh-df-inner' },
           h('header', { className: 'dsh-df-header' },
             h('div', { className: 'dsh-df-header-row' },
               h('div', { className: 'dsh-df-header-main' },
