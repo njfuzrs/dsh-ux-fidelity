@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Design fidelity checks",
+    "description": "Adds a Design fidelity page to the DSH left sidebar: choose a project, save the design source and app URL, and prepare page states and environment step by step. The current page completes entry setup first; the agent can read and write the same project config through design_fidelity_setup. design_fidelity_check still accepts two URLs, compares pixels and computed styles, and writes a local report. It does not sign in, start servers, or decide which differences are intentional. Screenshots and reports stay on this machine."
+  }
+}

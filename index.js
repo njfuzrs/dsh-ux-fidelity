@@ -1,0 +1,567 @@
+/**
+ * DSH bundle entry. The tool is intentionally a thin wrapper around the
+ * standalone engine; browser work, capture and report generation live outside
+ * the DSH process model.
+ */
+
+import { isAbsolute, join, resolve } from 'node:path'
+
+import { comparePages } from './engine.js'
+import { readProjectConfig, saveProjectConfig } from './project-config.js'
+import { registerProjectRoutes } from './routes.js'
+
+export const name = 'design-fidelity'
+export const inject = ['tools']
+
+const DEFAULTS = {
+  browserChannel: 'chrome',
+  threshold: 16,
+  width: 1440,
+  height: 900,
+}
+
+const ACTION_SCHEMA = {
+  type: 'array',
+  description: '截图前在这个页面上依次执行的动作，用来进入同一状态。',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['type'],
+    properties: {
+      type: {
+        type: 'string',
+        enum: ['click', 'fill', 'press', 'waitFor', 'wait'],
+        description: '动作类型。',
+      },
+      selector: {
+        type: 'string',
+        description: 'Playwright 选择器。click/fill/waitFor 必填；press 可选，省略时向页面发送按键。',
+      },
+      value: {
+        type: 'string',
+        description: 'fill 写入的文本。',
+      },
+      key: {
+        type: 'string',
+        description: 'press 的按键，例如 Enter 或 Escape。',
+      },
+      state: {
+        type: 'string',
+        enum: ['attached', 'detached', 'hidden', 'visible'],
+        description: 'waitFor 等待的元素状态，默认 visible。',
+      },
+      ms: {
+        type: 'integer',
+        minimum: 0,
+        maximum: 30000,
+        description: 'wait 等待的毫秒数。',
+      },
+      timeoutMs: {
+        type: 'integer',
+        minimum: 500,
+        maximum: 120000,
+        description: '这个动作的超时时间，默认 15000ms。',
+      },
+    },
+  },
+}
+
+const PARAMETERS = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['designUrl', 'appUrl'],
+  properties: {
+    designUrl: {
+      type: 'string',
+      description: '设计稿 URL、file:// URL 或本地 HTML 绝对路径。',
+    },
+    appUrl: {
+      type: 'string',
+      description: '已经运行起来、当前浏览器可以直接访问的实现页面 URL。',
+    },
+    designSelector: {
+      type: 'string',
+      description: '只比较设计稿中该选择器匹配的元素；省略时比较整个视口。建议与应用侧同时提供或同时省略。',
+    },
+    appSelector: {
+      type: 'string',
+      description: '只比较实现页面中该选择器匹配的元素；省略时比较整个视口。适合页面内区域/组件级检查。',
+    },
+    designActions: ACTION_SCHEMA,
+    appActions: ACTION_SCHEMA,
+    width: {
+      type: 'integer',
+      minimum: 320,
+      maximum: 3840,
+      description: '浏览器视口宽度，默认 1440。',
+    },
+    height: {
+      type: 'integer',
+      minimum: 240,
+      maximum: 3000,
+      description: '浏览器视口高度，默认 900。',
+    },
+    locale: {
+      type: 'string',
+      description: '浏览器 locale，默认 zh-CN，两边共用。',
+    },
+    colorScheme: {
+      type: 'string',
+      enum: ['light', 'dark'],
+      description: '浏览器 prefers-color-scheme，默认 light，两边共用。',
+    },
+    threshold: {
+      type: 'integer',
+      minimum: 1,
+      maximum: 255,
+      description: '单像素 RGB 最大通道差超过此值才算差异，默认 16。',
+    },
+    outputDir: {
+      type: 'string',
+      description: '报告根目录。相对路径按当前会话工作区解析；省略时写入工作区的 design-fidelity-reports/。',
+    },
+  },
+}
+
+const RESULT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'reportPath',
+    'differencePercent',
+    'changedPixels',
+    'totalPixels',
+    'regionCount',
+    'shownRegionCount',
+    'styleFindingCount',
+    'styleFindings',
+    'topRegions',
+    'warnings',
+    'summary',
+  ],
+  properties: {
+    reportPath: { type: 'string' },
+    differencePercent: { type: 'number' },
+    changedPixels: { type: 'integer' },
+    totalPixels: { type: 'integer' },
+    regionCount: { type: 'integer' },
+    shownRegionCount: { type: 'integer' },
+    styleFindingCount: { type: 'integer' },
+    styleFindings: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['text', 'appSelector', 'designSelector', 'differences'],
+        properties: {
+          text: { type: 'string' },
+          appSelector: { type: 'string' },
+          designSelector: { type: 'string' },
+          differences: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['property', 'design', 'app'],
+              properties: {
+                property: { type: 'string' },
+                design: { type: 'string' },
+                app: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+    },
+    summary: { type: 'string' },
+    warnings: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    topRegions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'id',
+          'x',
+          'y',
+          'width',
+          'height',
+          'changedPixels',
+          'appSelector',
+          'designSelector',
+        ],
+        properties: {
+          id: { type: 'string' },
+          x: { type: 'integer' },
+          y: { type: 'integer' },
+          width: { type: 'integer' },
+          height: { type: 'integer' },
+          changedPixels: { type: 'integer' },
+          appSelector: { type: 'string' },
+          designSelector: { type: 'string' },
+        },
+      },
+    },
+  },
+}
+
+const SETUP_CONFIG_INPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  description: '要保存的字段；save 时省略的字段保留当前值。',
+  properties: {
+    designUrl: {
+      type: 'string',
+      description: '设计稿的本地 HTML 路径、file:// URL 或可访问地址。',
+    },
+    appUrl: {
+      type: 'string',
+      description: '运行中的实现页面 URL。',
+    },
+    width: {
+      type: 'integer',
+      minimum: 320,
+      maximum: 3840,
+      description: '浏览器视口宽度。',
+    },
+    height: {
+      type: 'integer',
+      minimum: 240,
+      maximum: 3000,
+      description: '浏览器视口高度。',
+    },
+    locale: {
+      type: 'string',
+      description: '浏览器 locale，例如 zh-CN。',
+    },
+    colorScheme: {
+      type: 'string',
+      enum: ['light', 'dark'],
+      description: '浏览器 prefers-color-scheme。',
+    },
+    threshold: {
+      type: 'integer',
+      minimum: 1,
+      maximum: 255,
+      description: '像素差异阈值。',
+    },
+  },
+}
+
+const SETUP_CONFIG_STORED_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['version', 'designUrl', 'appUrl', 'width', 'height', 'locale', 'colorScheme', 'threshold'],
+  properties: {
+    version: { type: 'integer' },
+    designUrl: { type: 'string' },
+    appUrl: { type: 'string' },
+    width: { type: 'integer' },
+    height: { type: 'integer' },
+    locale: { type: 'string' },
+    colorScheme: { type: 'string' },
+    threshold: { type: 'integer' },
+  },
+}
+
+const SETUP_PARAMETERS = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['action', 'projectRoot'],
+  properties: {
+    action: {
+      type: 'string',
+      enum: ['read', 'save'],
+      description: 'read 读取项目配置；save 合并并保存配置。',
+    },
+    projectRoot: {
+      type: 'string',
+      description: '前端项目的绝对根目录。配置文件固定写在根目录的 design-fidelity.config.json。',
+    },
+    config: SETUP_CONFIG_INPUT_SCHEMA,
+  },
+}
+
+const SETUP_RESULT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['action', 'projectRoot', 'configPath', 'exists', 'config'],
+  properties: {
+    action: { type: 'string' },
+    projectRoot: { type: 'string' },
+    configPath: { type: 'string' },
+    exists: { type: 'boolean' },
+    config: SETUP_CONFIG_STORED_SCHEMA,
+  },
+}
+
+export function apply(ctx, rawConfig) {
+  const config = resolveConfig(rawConfig)
+  const active = new Set()
+  registerProjectRoutes(ctx, { threshold: config.threshold })
+
+  ctx.effect(() => {
+    return () => {
+      for (const entry of active) entry.controller.abort()
+      return Promise.allSettled(Array.from(active, (entry) => entry.done))
+    }
+  }, 'design-fidelity: running comparisons')
+
+  ctx.effect(
+    () => ctx.tools.register(createTool(ctx, config, active)),
+    'design-fidelity: design_fidelity_check tool',
+  )
+
+  ctx.effect(
+    () => ctx.tools.register(createSetupTool(config)),
+    'design-fidelity: design_fidelity_setup tool',
+  )
+}
+
+function createTool(ctx, config, active) {
+  return {
+    name: 'design_fidelity_check',
+    description:
+      'Compare a design HTML prototype with an implemented page in headless Chrome and write a local visual-diff report. '
+      + 'Use after building UI or changing CSS to find pages/regions whose rendered colors, borders, spacing, layout, '
+      + 'or typography differ. Supply already-running URLs; this tool does not start servers or sign in. '
+      + 'Use width/height/selector/actions to reach the same viewport and state. It returns pixel-difference regions, '
+      + 'candidate app selectors, computed-style differences for uniquely matched text elements, warnings, and the report path. '
+      + 'Browser pages should show the same data and state; '
+      + 'otherwise findings may be caused by content differences. Requires Google Chrome installed on this machine. '
+      + 'Screenshots and reports stay local; only the summary, warnings, candidate selectors and computed-style differences are returned to the model.',
+    parameters: PARAMETERS,
+    output: {
+      schema: RESULT_SCHEMA,
+      render: renderResult,
+    },
+    async execute(args, exec) {
+      const input = args && typeof args === 'object' ? args : {}
+      const workspace = workspaceFor(ctx, exec)
+      const reportRoot = resolveReportRoot(input, workspace)
+      const controller = new AbortController()
+      const signal = exec?.signal
+        ? AbortSignal.any([exec.signal, controller.signal])
+        : controller.signal
+
+      const done = comparePages({
+        designUrl: input.designUrl,
+        appUrl: input.appUrl,
+        designSelector: input.designSelector,
+        appSelector: input.appSelector,
+        designActions: input.designActions,
+        appActions: input.appActions,
+        width: input.width ?? DEFAULTS.width,
+        height: input.height ?? DEFAULTS.height,
+        threshold: input.threshold ?? config.threshold,
+        locale: input.locale,
+        colorScheme: input.colorScheme,
+        browserChannel: config.browserChannel,
+        reportRoot,
+        signal,
+      })
+      const entry = { controller, done }
+      active.add(entry)
+      try {
+        return toOutput(await done)
+      } finally {
+        active.delete(entry)
+      }
+    },
+  }
+}
+
+function createSetupTool(config) {
+  return {
+    name: 'design_fidelity_setup',
+    description:
+      'Read or save the project-level setup for design fidelity checks. The same configuration is edited by the Design fidelity page. '
+      + 'Use it only when the user asks to inspect or change project setup; do not guess a design source or app URL. '
+      + 'save merges the supplied fields with the current config; omitting a field keeps its existing value. '
+      + 'A saved config must contain both designUrl and appUrl, as an absolute path, file URL, or http(s) URL. '
+      + 'The config file is design-fidelity.config.json at the project root. This tool does not run a comparison and does not start servers or sign in.',
+    parameters: SETUP_PARAMETERS,
+    output: {
+      schema: SETUP_RESULT_SCHEMA,
+      render: renderSetupResult,
+    },
+    async execute(args) {
+      const action = args?.action === 'save' ? 'save' : args?.action === 'read' ? 'read' : null
+      if (action === null) throw new Error('action 必须是 read 或 save')
+      const projectRoot = args?.projectRoot
+      if (action === 'save') {
+        if (args.config === null || typeof args.config !== 'object' || Array.isArray(args.config)) {
+          throw new Error('save 需要 config 对象')
+        }
+        const result = await saveProjectConfig(projectRoot, args.config, { threshold: config.threshold })
+        return {
+          action,
+          projectRoot: result.projectRoot,
+          configPath: result.configPath,
+          exists: result.exists,
+          config: result.config,
+        }
+      }
+      const result = await readProjectConfig(projectRoot, { threshold: config.threshold })
+      return {
+        action,
+        projectRoot: result.projectRoot,
+        configPath: result.configPath,
+        exists: result.exists,
+        config: result.config,
+      }
+    },
+  }
+}
+
+function toOutput(result) {
+  return {
+    reportPath: result.reportPath,
+    differencePercent: result.diff.differencePercent,
+    changedPixels: result.diff.changedPixels,
+    totalPixels: result.diff.totalPixels,
+    regionCount: result.diff.regionCount,
+    shownRegionCount: result.diff.shownRegionCount,
+    styleFindingCount: result.styleFindingCount,
+    summary: result.summary,
+    warnings: result.warnings,
+    styleFindings: result.styleFindings.slice(0, 5).map((finding) => ({
+      text: finding.text,
+      appSelector: finding.app.selector,
+      designSelector: finding.design.selector,
+      differences: finding.styleDiffs.slice(0, 5).map((difference) => ({
+        property: difference.property,
+        design: displayStyleValue(difference.design),
+        app: displayStyleValue(difference.app),
+      })),
+    })),
+    topRegions: result.regions.slice(0, 5).map((region) => ({
+      id: region.id,
+      x: region.bbox.x,
+      y: region.bbox.y,
+      width: region.bbox.width,
+      height: region.bbox.height,
+      changedPixels: region.changedPixels,
+      appSelector: region.appCandidates?.[0]?.selector || '',
+      designSelector: region.designCandidates?.[0]?.selector || '',
+    })),
+  }
+}
+
+function renderResult(_args, value) {
+  const lines = [
+    '**还原度检查完成**',
+    '',
+    value.summary,
+    '',
+    `- 差异像素：${formatNumber(value.changedPixels)} / ${formatNumber(value.totalPixels)}（${value.differencePercent}%）`,
+    `- 差异区域：${value.regionCount} 个${value.regionCount > 0 ? `（摘要列出前 ${Math.min(5, value.topRegions.length)} 个）` : ''}`,
+  ]
+
+  if (value.topRegions.length > 0) {
+    lines.push('', '**主要差异区域**')
+    for (const region of value.topRegions) {
+      const app = region.appSelector ? `应用 \`${inlineCode(region.appSelector)}\`` : '应用候选元素未找到'
+      const design = region.designSelector ? `设计稿 \`${inlineCode(region.designSelector)}\`` : '设计稿候选元素未找到'
+      lines.push(
+        `${region.id} · (${region.x}, ${region.y}) ${region.width}×${region.height} · `
+        + `${formatNumber(region.changedPixels)} px · ${app} · ${design}`,
+      )
+    }
+  }
+
+  if (value.styleFindings.length > 0) {
+    lines.push(
+      '',
+      `**同名文本元素的样式差异**（共 ${value.styleFindingCount} 处，以下是前 ${Math.min(3, value.styleFindings.length)} 处，来自 computed style，不受像素阈值影响）`,
+    )
+    for (const finding of value.styleFindings.slice(0, 3)) {
+      const details = finding.differences.slice(0, 4)
+        .map((item) => `${item.property}: ${item.design || '—'} → ${item.app || '—'}`)
+        .join('；')
+      const more = finding.differences.length > 4 ? '；…' : ''
+      const app = finding.appSelector ? `应用 \`${inlineCode(finding.appSelector)}\`` : '应用元素未找到'
+      lines.push(`- "${finding.text}" · ${app} · ${details}${more}`)
+    }
+  }
+
+  if (value.warnings.length > 0) {
+    lines.push('', '**注意**')
+    for (const warning of value.warnings) lines.push(`- ${warning}`)
+  }
+
+  lines.push('', `报告：${value.reportPath}`, '', '候选元素是按差异区域选取的 DOM 线索，未必是两边同一语义组件；请结合报告中的截图确认。')
+  return [{ type: 'text', text: lines.join('\n') }]
+}
+
+function renderSetupResult(_args, value) {
+  const config = value.config
+  const lines = [
+    value.action === 'save'
+      ? '**设计还原度配置已保存**'
+      : value.exists ? '**设计还原度配置**' : '**设计还原度配置尚未创建**',
+    '',
+    `- 项目：${value.projectRoot}`,
+    `- 配置文件：${value.configPath}${value.exists ? '' : '（不存在，以下为默认值）'}`,
+    `- 设计稿：${config.designUrl || '未配置'}`,
+    `- 实现页面：${config.appUrl || '未配置'}`,
+    `- 截图：${config.width}×${config.height} · ${config.locale} · ${config.colorScheme}`,
+    `- 像素阈值：${config.threshold}`,
+    '',
+    '这个工具只读写配置，不会运行对比分析。',
+  ]
+  return [{ type: 'text', text: lines.join('\n') }]
+}
+
+function inlineCode(value) {
+  return String(value).replace(/`/g, "'")
+}
+
+function displayStyleValue(value) {
+  return value === null || value === undefined ? '' : String(value)
+}
+
+function formatNumber(value) {
+  return Number(value || 0).toLocaleString('en-US')
+}
+
+function resolveReportRoot(input, workspace) {
+  const value = typeof input.outputDir === 'string' && input.outputDir.trim() !== ''
+    ? input.outputDir.trim()
+    : 'design-fidelity-reports'
+  return isAbsolute(value) ? value : resolve(workspace, value)
+}
+
+function workspaceFor(ctx, exec) {
+  const service = ctx.get('workingDirectory')
+  const session = exec?.agent?.session
+  if (service && session && typeof service.get === 'function') {
+    try {
+      const directory = service.get(session)
+      if (typeof directory === 'string' && directory !== '') return directory
+    } catch {
+      // Fall through to the profile's default workspace.
+    }
+  }
+  if (typeof service?.defaultDirectory === 'string' && service.defaultDirectory !== '') {
+    return service.defaultDirectory
+  }
+  return process.cwd()
+}
+
+function resolveConfig(raw) {
+  const input = raw && typeof raw === 'object' ? raw : {}
+  const browserChannel = typeof input.browserChannel === 'string' && input.browserChannel.trim() !== ''
+    ? input.browserChannel.trim()
+    : DEFAULTS.browserChannel
+  const threshold = input.threshold === undefined
+    ? DEFAULTS.threshold
+    : input.threshold
+  if (typeof threshold !== 'number' || !Number.isInteger(threshold) || threshold < 1 || threshold > 255) {
+    throw new Error('design-fidelity: config.threshold 必须是 1–255 之间的整数')
+  }
+  return { browserChannel, threshold }
+}

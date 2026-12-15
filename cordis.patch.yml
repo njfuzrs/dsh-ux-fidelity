@@ -1,0 +1,12 @@
+# One row: the design_fidelity_check tool and its browser settings.
+#
+# Config keys:
+#   browserChannel  Chrome channel launched by playwright-core; "chrome" uses
+#                   the Google Chrome installed on this machine
+#   threshold       per-pixel RGB channel delta that counts as a difference
+- insert:
+    - id: design-fidelity
+      name: '@local/design-fidelity'
+      config:
+        browserChannel: chrome
+        threshold: 16

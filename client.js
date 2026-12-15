@@ -1,0 +1,1149 @@
+/**
+ * Design fidelity — Client half.
+ *
+ * One page and its sidebar entry. This first increment covers step 1 of the
+ * setup flow: select a project and save its design source and app URL. The
+ * later steps (state mapping, environment readiness, comparison) will extend
+ * this page without changing the entry point.
+ */
+
+window.__ModuleLoader__.load({
+  id: '@local/design-fidelity',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+
+    const NS = 'design-fidelity'
+    const PANEL_ID = 'design-fidelity'
+    const CONFIG_ROUTE = '/design-fidelity/api/config'
+    const LAST_PROJECT_KEY = 'design-fidelity.last-project'
+
+    const EMPTY_FORM = Object.freeze({
+      designUrl: '',
+      appUrl: '',
+      width: '1440',
+      height: '900',
+      locale: 'zh-CN',
+      colorScheme: 'light',
+    })
+
+    const STEPS = [
+      { key: 'stepEntry' },
+      { key: 'stepPages' },
+      { key: 'stepReady' },
+      { key: 'stepCompare' },
+    ]
+
+    const zh = {
+      sidebarLabel: '设计还原度',
+      eyebrow: 'DESIGN FIDELITY',
+      title: '设计还原度',
+      subtitle: '先准备好项目、入口和页面状态，再运行对比分析。',
+      flowLabel: '准备流程',
+      stepEntry: '入口配置',
+      stepPages: '页面与状态',
+      stepReady: '就绪检查',
+      stepCompare: '对比分析',
+      stepSoon: '后续',
+      projectTitle: '项目与入口',
+      projectIntro: '选择实际的前端项目。配置会保存在项目根目录的 design-fidelity.config.json。',
+      projectLabel: '项目根目录',
+      projectPlaceholder: '选择项目目录，或输入绝对路径',
+      workspaceLabel: 'DSH 工作区',
+      workspacePlaceholder: '选择工作区…',
+      workspaceHelp: '从 DSH 工作区快速填入项目根目录；monorepo 的子项目请用“选择目录”或输入路径。',
+      pickDirectory: '选择目录',
+      readConfig: '读取配置',
+      reading: '读取中…',
+      configFile: '配置文件',
+      configFileUnloaded: '读取后显示',
+      configFileExists: '已存在',
+      configFileNew: '保存后创建',
+      loadedExisting: '已读取现有配置。',
+      loadedDefaults: '还没有配置文件，已显示默认值；填写后保存即可创建。',
+      entryTitle: '设计稿与实现页面',
+      entryIntro: '这两个地址是当前项目要对照的入口。',
+      designLabel: '设计稿地址',
+      designHelp: '本地 HTML 路径、file:// URL 或可访问的设计页面地址。',
+      designPlaceholder: 'file:///path/to/design.html',
+      appLabel: '实现页面地址',
+      appHelp: '已经运行起来、浏览器可以直接访问的页面。',
+      appPlaceholder: 'http://localhost:5173/page',
+      captureTitle: '截图条件',
+      captureIntro: '两边使用同一组视口、语言和外观设置。',
+      widthLabel: '宽度',
+      heightLabel: '高度',
+      localeLabel: '语言',
+      colorSchemeLabel: '外观',
+      lightLabel: '浅色',
+      darkLabel: '深色',
+      notLoaded: '先选择项目并读取配置，之后才能编辑和保存。',
+      chosenNotLoaded: '项目路径已填写；点“读取配置”后即可编辑和保存。',
+      saveButton: '保存配置',
+      saving: '保存中…',
+      saveFailed: '保存失败',
+      readFailed: '读取失败',
+      pickFailed: '选择目录失败',
+      saved: '配置已保存。',
+      unsaved: '有未保存的修改。',
+      fixFields: '请先修正标出的字段。',
+      configConflict: '配置文件已被其他操作更新，请先读取最新配置后再保存。',
+      discardBody: '有未保存的修改。继续读取或切换项目会丢弃这些修改。',
+      discardContinue: '继续并丢弃',
+      discardCancel: '取消',
+      switchHint: '项目目录已修改；读取配置后切换到新项目。',
+      projectRequired: '请先选择项目目录。',
+      designRequired: '请填写设计稿地址。',
+      designInvalid: '设计稿地址必须是 http(s)、file:// URL 或本地绝对路径。',
+      appRequired: '请填写实现页面地址。',
+      appInvalid: '实现页面地址必须是 http(s)、file:// URL 或本地绝对路径。',
+      invalidWidth: '宽度必须是 320–3840 之间的整数。',
+      invalidHeight: '高度必须是 240–3000 之间的整数。',
+      invalidLocale: '语言不能为空。',
+      nextTitle: '接下来',
+      nextBody: '本页先完成第 1 步。后面会依次接入页面与状态映射、登录与数据准备、就绪检查；这些准备完成后再运行对比分析。',
+    }
+
+    const en = {
+      sidebarLabel: 'Design fidelity',
+      eyebrow: 'DESIGN FIDELITY',
+      title: 'Design fidelity',
+      subtitle: 'Prepare the project, entry points and page states before running a comparison.',
+      flowLabel: 'Preparation flow',
+      stepEntry: 'Entry setup',
+      stepPages: 'Pages & states',
+      stepReady: 'Readiness check',
+      stepCompare: 'Comparison',
+      stepSoon: 'later',
+      projectTitle: 'Project and entry',
+      projectIntro: 'Choose the actual frontend project. Setup is saved in design-fidelity.config.json at the project root.',
+      projectLabel: 'Project root',
+      projectPlaceholder: 'Choose a project directory, or enter an absolute path',
+      workspaceLabel: 'DSH workspace',
+      workspacePlaceholder: 'Choose a workspace…',
+      workspaceHelp: 'Fill the project root from a DSH workspace. For a package inside a monorepo, use Choose directory or enter the path.',
+      pickDirectory: 'Choose directory',
+      readConfig: 'Read config',
+      reading: 'Reading…',
+      configFile: 'Config file',
+      configFileUnloaded: 'Shown after reading',
+      configFileExists: 'Exists',
+      configFileNew: 'Created on save',
+      loadedExisting: 'Loaded the existing config.',
+      loadedDefaults: 'No config file yet; defaults are shown. Fill in the fields and save to create it.',
+      entryTitle: 'Design source and app',
+      entryIntro: 'These are the two entry points this project compares.',
+      designLabel: 'Design source',
+      designHelp: 'Local HTML path, file:// URL, or an accessible design page.',
+      designPlaceholder: 'file:///path/to/design.html',
+      appLabel: 'App URL',
+      appHelp: 'A page that is already running and can be opened directly by the browser.',
+      appPlaceholder: 'http://localhost:5173/page',
+      captureTitle: 'Capture settings',
+      captureIntro: 'Both sides use the same viewport, locale and appearance.',
+      widthLabel: 'Width',
+      heightLabel: 'Height',
+      localeLabel: 'Locale',
+      colorSchemeLabel: 'Appearance',
+      lightLabel: 'Light',
+      darkLabel: 'Dark',
+      notLoaded: 'Choose a project and read its config before editing and saving it.',
+      chosenNotLoaded: 'Project path entered; click Read config to edit and save.',
+      saveButton: 'Save config',
+      saving: 'Saving…',
+      saveFailed: 'Save failed',
+      readFailed: 'Read failed',
+      pickFailed: 'Directory picker failed',
+      saved: 'Config saved.',
+      unsaved: 'You have unsaved changes.',
+      fixFields: 'Fix the highlighted fields first.',
+      configConflict: 'The config was changed elsewhere. Read the latest config before saving.',
+      discardBody: 'You have unsaved changes. Reading or switching projects will discard them.',
+      discardContinue: 'Continue and discard',
+      discardCancel: 'Cancel',
+      switchHint: 'The project directory changed; read the config to switch to the new project.',
+      projectRequired: 'Choose a project directory first.',
+      designRequired: 'Enter the design source.',
+      designInvalid: 'The design source must be an HTTP(S) or file URL, or an absolute local path.',
+      appRequired: 'Enter the app URL.',
+      appInvalid: 'The app URL must be an HTTP(S) or file URL, or an absolute local path.',
+      invalidWidth: 'Width must be an integer between 320 and 3840.',
+      invalidHeight: 'Height must be an integer between 240 and 3000.',
+      invalidLocale: 'Locale cannot be empty.',
+      nextTitle: 'Next',
+      nextBody: 'This page currently completes step 1. Page/state mapping, login and data preparation, and readiness checks will be added next; comparison runs only after those are ready.',
+    }
+
+    const CSS = `
+.dsh-df-page {
+  height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-df-inner {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 30px 24px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+}
+.dsh-df-header { display: flex; flex-direction: column; gap: 6px; }
+.dsh-df-eyebrow {
+  margin: 0;
+  color: var(--dsw-alias-brand-primary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+.dsh-df-title { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; }
+.dsh-df-subtitle { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.6; }
+.dsh-df-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dsh-df-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  box-sizing: border-box;
+}
+.dsh-df-step.is-current {
+  border-color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-df-step-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+}
+.dsh-df-step-soon {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
+  opacity: .8;
+}
+.dsh-df-card {
+  padding: 20px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.dsh-df-card-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
+.dsh-df-card-index {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+.dsh-df-copy { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12.5px; line-height: 1.65; }
+.dsh-df-group { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.dsh-df-group:first-of-type { margin-top: 14px; padding-top: 0; border-top: 0; }
+.dsh-df-group-title { margin: 0 0 3px; font-size: 13px; font-weight: 600; }
+.dsh-df-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+.dsh-df-project-row { margin-top: 14px; }
+.dsh-df-project-field { flex: 1 1 280px; min-width: 0; }
+.dsh-df-project-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsh-df-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dsh-df-label { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 500; }
+.dsh-df-field-help { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.5; }
+.dsh-df-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin-top: 12px; }
+.dsh-df-wide { grid-column: 1 / -1; }
+.dsh-df-input, .dsh-df-select {
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+.dsh-df-input::placeholder { color: var(--dsw-alias-label-secondary); opacity: .75; }
+.dsh-df-input:focus-visible, .dsh-df-select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 1px;
+}
+.dsh-df-input[aria-invalid="true"], .dsh-df-select[aria-invalid="true"] {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+.dsh-df-input:disabled, .dsh-df-select:disabled { opacity: .5; cursor: not-allowed; }
+.dsh-df-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 7px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dsh-df-button:hover:not(:disabled) {
+  border-color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 1px;
+}
+.dsh-df-button:disabled { opacity: .45; cursor: not-allowed; }
+.dsh-df-button-primary {
+  border-color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-button-danger {
+  border-color: var(--dsw-alias-state-error-primary);
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsh-df-field-error {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-file-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dsh-df-path {
+  max-width: 100%;
+  color: var(--dsw-alias-label-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.dsh-df-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 999px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.dsh-df-badge.is-new {
+  border-color: var(--dsw-alias-state-warn-primary);
+  color: var(--dsw-alias-state-warn-primary);
+}
+.dsh-df-gate {
+  margin: 10px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.dsh-df-notice {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-notice.is-error {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsh-df-confirm {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 8%, var(--dsw-alias-bg-layer-1));
+}
+.dsh-df-confirm-copy {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.dsh-df-confirm-target {
+  margin: 8px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dsh-df-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.dsh-df-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.dsh-df-status {
+  flex: 1 1 260px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-status.is-error { color: var(--dsw-alias-state-error-primary); }
+.dsh-df-status.is-success { color: var(--dsw-alias-state-success-primary); }
+.dsh-df-status.is-warn { color: var(--dsw-alias-state-warn-primary); }
+.dsh-df-hint {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.dsh-df-next {
+  padding: 14px 16px;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.dsh-df-next-title { margin: 0 0 3px; color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 600; }
+.dsh-df-next-copy { margin: 0; }
+@media (max-width: 720px) {
+  .dsh-df-inner { padding: 22px 14px 40px; }
+  .dsh-df-title { font-size: 21px; }
+  .dsh-df-card { padding: 16px; }
+  .dsh-df-grid { grid-template-columns: 1fr; }
+  .dsh-df-wide { grid-column: auto; }
+  .dsh-df-project-actions { width: 100%; }
+  .dsh-df-project-actions .dsh-df-button { flex: 1 1 auto; }
+}
+`
+
+    function messageOf(error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+
+    function safeStorageGet(key) {
+      try {
+        return window.localStorage.getItem(key) ?? ''
+      } catch {
+        return ''
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        window.localStorage.setItem(key, value)
+      } catch {
+        // A browser that blocks local storage must not break the setup page.
+      }
+    }
+
+    function formFromConfig(config) {
+      return {
+        designUrl: typeof config?.designUrl === 'string' ? config.designUrl : '',
+        appUrl: typeof config?.appUrl === 'string' ? config.appUrl : '',
+        width: String(config?.width ?? 1440),
+        height: String(config?.height ?? 900),
+        locale: typeof config?.locale === 'string' && config.locale !== '' ? config.locale : 'zh-CN',
+        colorScheme: config?.colorScheme === 'dark' ? 'dark' : 'light',
+      }
+    }
+
+    function sameForm(a, b) {
+      return a.designUrl === b.designUrl
+        && a.appUrl === b.appUrl
+        && a.width === b.width
+        && a.height === b.height
+        && a.locale === b.locale
+        && a.colorScheme === b.colorScheme
+    }
+
+    function isEntryReference(value) {
+      if (value.startsWith('/') || /^[A-Za-z]:[\\/]/.test(value) || value.startsWith('\\\\')) {
+        return true
+      }
+      if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) {
+        try {
+          const parsed = new URL(value)
+          return parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'file:'
+        } catch {
+          return false
+        }
+      }
+      return false
+    }
+
+    function validateForm(form, t) {
+      const errors = {}
+      const designUrl = form.designUrl.trim()
+      if (designUrl === '') errors.designUrl = t('designRequired')
+      else if (!isEntryReference(designUrl)) errors.designUrl = t('designInvalid')
+      const appUrl = form.appUrl.trim()
+      if (appUrl === '') errors.appUrl = t('appRequired')
+      else if (!isEntryReference(appUrl)) errors.appUrl = t('appInvalid')
+      const width = Number(form.width)
+      if (!Number.isInteger(width) || width < 320 || width > 3840) errors.width = t('invalidWidth')
+      const height = Number(form.height)
+      if (!Number.isInteger(height) || height < 240 || height > 3000) errors.height = t('invalidHeight')
+      const locale = form.locale.trim()
+      if (locale === '') errors.locale = t('invalidLocale')
+      return {
+        errors,
+        patch: {
+          designUrl,
+          appUrl,
+          width,
+          height,
+          locale,
+          colorScheme: form.colorScheme === 'dark' ? 'dark' : 'light',
+        },
+      }
+    }
+
+    async function requestConfig(method, projectRoot, config, revision) {
+      const isGet = method === 'GET'
+      const url = isGet
+        ? `${CONFIG_ROUTE}?project=${encodeURIComponent(projectRoot)}`
+        : CONFIG_ROUTE
+      const response = await fetch(url, {
+        method,
+        credentials: 'same-origin',
+        headers: isGet
+          ? { accept: 'application/json' }
+          : { accept: 'application/json', 'content-type': 'application/json' },
+        body: isGet ? undefined : JSON.stringify({ projectRoot, config, revision }),
+      })
+      const text = await response.text()
+      let payload
+      try {
+        payload = text === '' ? undefined : JSON.parse(text)
+      } catch {
+        payload = undefined
+      }
+      if (!response.ok) {
+        const error = new Error(payload?.message || `${response.status} ${response.statusText}`)
+        if (typeof payload?.code === 'string') error.code = payload.code
+        throw error
+      }
+      return payload
+    }
+
+    function Field({ id, label, help, error, wide = false, children }) {
+      const helpId = help ? `${id}-help` : null
+      const errorId = error ? `${id}-error` : null
+      const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined
+      const control = React.isValidElement(children)
+        ? React.cloneElement(children, {
+          id,
+          'aria-describedby': describedBy,
+          'aria-invalid': error ? true : undefined,
+        })
+        : children
+      return h('div', { className: `dsh-df-field${wide ? ' dsh-df-wide' : ''}` },
+        h('label', { className: 'dsh-df-label', htmlFor: id }, label),
+        control,
+        help ? h('p', { className: 'dsh-df-field-help', id: helpId }, help) : null,
+        error ? h('p', { className: 'dsh-df-field-error', id: errorId, role: 'alert' }, error) : null)
+    }
+
+    function Button({ children, onClick, disabled = false, primary = false, danger = false }) {
+      return h('button', {
+        type: 'button',
+        className: `dsh-df-button${primary ? ' dsh-df-button-primary' : ''}${danger ? ' dsh-df-button-danger' : ''}`,
+        onClick,
+        disabled,
+      }, children)
+    }
+
+    function PanelIcon({ size = 18 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+        style: { display: 'block' },
+      },
+      h('path', {
+        d: 'M9 4.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0-13Z',
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+      }),
+      h('path', {
+        d: 'M13.8 13.8 20 20',
+        stroke: 'currentColor',
+        strokeWidth: 1.9,
+        strokeLinecap: 'round',
+      }),
+      h('path', { d: 'M6.6 11h4.8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
+      h('path', { d: 'M9 8.6v4.8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }))
+    }
+
+    function selectWorkspaceItems(state) {
+      return state.items
+    }
+
+    function selectWorkspacePhase(state) {
+      return state.phase
+    }
+
+    function WorkspaceChooser({ useWorkspaces, t, projectRoot, busy, autoSeed, onSelect, onSeed }) {
+      const items = useWorkspaces(selectWorkspaceItems)
+      const phase = useWorkspaces(selectWorkspacePhase)
+      const workspaces = Array.isArray(items) ? items : []
+      const seeded = React.useRef(false)
+
+      React.useEffect(() => {
+        if (seeded.current || workspaces.length === 0 || phase !== 'ready') return
+        seeded.current = true
+        if (autoSeed && projectRoot.trim() === '' && workspaces.length === 1) onSeed(workspaces[0].path)
+      }, [autoSeed, phase, workspaces, projectRoot, onSeed])
+
+      if (workspaces.length === 0) return null
+      const currentId = workspaces.find((workspace) => workspace.path === projectRoot.trim())?.workspaceId ?? ''
+      return h('div', { className: 'dsh-df-grid' },
+        h(Field, {
+          id: 'dsh-df-workspace',
+          label: t('workspaceLabel'),
+          help: t('workspaceHelp'),
+          wide: true,
+        }, h('select', {
+          id: 'dsh-df-workspace',
+          className: 'dsh-df-select',
+          value: currentId,
+          disabled: busy !== '',
+          onChange: (event) => {
+            const workspace = workspaces.find((item) => item.workspaceId === event.target.value)
+            if (workspace) onSelect(workspace.path)
+          },
+        },
+        h('option', { value: '', disabled: true }, t('workspacePlaceholder')),
+        workspaces.map((workspace) => h('option', {
+          key: workspace.workspaceId,
+          value: workspace.workspaceId,
+        }, workspace.title && workspace.title !== workspace.path
+          ? `${workspace.title} — ${workspace.path}`
+          : workspace.path)))))
+    }
+
+    function DesignFidelityPage(props) {
+      const t = typeof props.t === 'function' ? props.t : (key) => key
+      const pickDirectory = props.pickDirectory
+      const workspaceHook = typeof props.useWorkspaces === 'function' ? props.useWorkspaces : null
+      const [projectRoot, setProjectRoot] = React.useState(() => safeStorageGet(LAST_PROJECT_KEY))
+      const hadRememberedProject = React.useRef(projectRoot !== '')
+      const [loadedRoot, setLoadedRoot] = React.useState('')
+      const [form, setForm] = React.useState(EMPTY_FORM)
+      const [savedForm, setSavedForm] = React.useState(EMPTY_FORM)
+      const [configPath, setConfigPath] = React.useState('')
+      const [exists, setExists] = React.useState(false)
+      const [revision, setRevision] = React.useState(null)
+      const [busy, setBusy] = React.useState('')
+      const [loadNotice, setLoadNotice] = React.useState(null)
+      const [saveNotice, setSaveNotice] = React.useState(null)
+      const [fieldErrors, setFieldErrors] = React.useState({})
+      const [pendingDiscard, setPendingDiscard] = React.useState(null)
+      const requestSequence = React.useRef(0)
+
+      const load = async (rootInput) => {
+        const root = String(rootInput ?? '').trim()
+        if (root === '') {
+          setLoadNotice({ kind: 'error', text: t('projectRequired') })
+          return
+        }
+        const sequence = requestSequence.current + 1
+        requestSequence.current = sequence
+        setBusy('loading')
+        setPendingDiscard(null)
+        setLoadNotice(null)
+        setSaveNotice(null)
+        setFieldErrors({})
+        try {
+          const payload = await requestConfig('GET', root)
+          if (requestSequence.current !== sequence) return
+          const nextForm = formFromConfig(payload.config)
+          setProjectRoot(payload.projectRoot)
+          setLoadedRoot(payload.projectRoot)
+          setConfigPath(payload.configPath)
+          setExists(Boolean(payload.exists))
+          setRevision(payload.revision ?? null)
+          setForm(nextForm)
+          setSavedForm(nextForm)
+          safeStorageSet(LAST_PROJECT_KEY, payload.projectRoot)
+          setLoadNotice({
+            kind: 'info',
+            text: payload.exists ? t('loadedExisting') : t('loadedDefaults'),
+          })
+        } catch (error) {
+          if (requestSequence.current !== sequence) return
+          setLoadedRoot('')
+          setConfigPath('')
+          setExists(false)
+          setRevision(null)
+          setForm(EMPTY_FORM)
+          setSavedForm(EMPTY_FORM)
+          setFieldErrors({})
+          setLoadNotice({ kind: 'error', text: `${t('readFailed')}: ${messageOf(error)}` })
+        } finally {
+          if (requestSequence.current === sequence) setBusy('')
+        }
+      }
+
+      const pick = async () => {
+        if (busy !== '' || typeof pickDirectory !== 'function') return
+        setLoadNotice(null)
+        setSaveNotice(null)
+        try {
+          const picked = await pickDirectory()
+          if (typeof picked === 'string' && picked.trim() !== '') {
+            setProjectRoot(picked)
+            await load(picked)
+          }
+        } catch (error) {
+          setLoadNotice({ kind: 'error', text: `${t('pickFailed')}: ${messageOf(error)}` })
+        }
+      }
+
+      const save = async () => {
+        if (busy !== '' || loadedRoot === '') return
+        const validation = validateForm(form, t)
+        setFieldErrors(validation.errors)
+        setPendingDiscard(null)
+        if (Object.keys(validation.errors).length > 0) {
+          setSaveNotice({ kind: 'error', text: t('fixFields') })
+          return
+        }
+        setBusy('saving')
+        setSaveNotice(null)
+        setLoadNotice(null)
+        try {
+          const payload = await requestConfig('POST', loadedRoot, validation.patch, revision)
+          const nextForm = formFromConfig(payload.config)
+          setProjectRoot(payload.projectRoot)
+          setLoadedRoot(payload.projectRoot)
+          setConfigPath(payload.configPath)
+          setExists(true)
+          setRevision(payload.revision ?? null)
+          setForm(nextForm)
+          setSavedForm(nextForm)
+          setFieldErrors({})
+          safeStorageSet(LAST_PROJECT_KEY, payload.projectRoot)
+          setSaveNotice({ kind: 'success', text: t('saved') })
+        } catch (error) {
+          const message = error?.code === 'config-conflict'
+            ? t('configConflict')
+            : `${t('saveFailed')}: ${messageOf(error)}`
+          setSaveNotice({ kind: 'error', text: message })
+        } finally {
+          setBusy('')
+        }
+      }
+
+      React.useEffect(() => {
+        const remembered = safeStorageGet(LAST_PROJECT_KEY)
+        if (remembered !== '') void load(remembered)
+      }, [])
+
+      const isLoaded = loadedRoot !== '' && projectRoot.trim() === loadedRoot
+      const fieldsDisabled = busy !== '' || !isLoaded
+      const dirty = !sameForm(form, savedForm)
+      const pathMismatch = loadedRoot !== '' && projectRoot.trim() !== loadedRoot
+
+      const requestLoad = () => {
+        if (busy !== '') return
+        if (dirty) {
+          setPendingDiscard({ action: 'read' })
+          return
+        }
+        void load(projectRoot)
+      }
+
+      const requestPick = () => {
+        if (busy !== '' || typeof pickDirectory !== 'function') return
+        if (dirty) {
+          setPendingDiscard({ action: 'pick' })
+          return
+        }
+        void pick()
+      }
+
+      const requestWorkspace = (root) => {
+        if (busy !== '') return
+        const target = String(root ?? '').trim()
+        if (target === '') return
+        if (dirty) {
+          setPendingDiscard({ action: 'workspace', root: target })
+          return
+        }
+        setProjectRoot(target)
+        void load(target)
+      }
+
+      const confirmDiscard = () => {
+        const action = pendingDiscard
+        setPendingDiscard(null)
+        if (action?.action === 'read') void load(projectRoot)
+        else if (action?.action === 'pick') void pick()
+        else if (action?.action === 'workspace') {
+          setProjectRoot(action.root)
+          void load(action.root)
+        }
+      }
+
+      const setField = (key) => (event) => {
+        const value = event.target.value
+        setForm((previous) => ({ ...previous, [key]: value }))
+        setFieldErrors((previous) => {
+          if (!(key in previous)) return previous
+          const next = { ...previous }
+          delete next[key]
+          return next
+        })
+        setLoadNotice(null)
+        setSaveNotice(null)
+        setPendingDiscard(null)
+      }
+
+      const loadNoticeView = loadNotice
+        ? h('p', {
+          className: `dsh-df-notice${loadNotice.kind === 'error' ? ' is-error' : ''}`,
+          role: loadNotice.kind === 'error' ? 'alert' : 'status',
+          'aria-live': 'polite',
+        }, loadNotice.text)
+        : null
+      const gateText = projectRoot.trim() === ''
+        ? t('notLoaded')
+        : pathMismatch
+          ? t('switchHint')
+          : t('chosenNotLoaded')
+      const gateView = !isLoaded && loadNotice === null && busy !== 'loading'
+        ? h('p', { className: 'dsh-df-gate' }, gateText)
+        : null
+      const discardTarget = pendingDiscard === null
+        ? ''
+        : pendingDiscard.action === 'workspace'
+          ? pendingDiscard.root
+          : pendingDiscard.action === 'read'
+            ? projectRoot.trim()
+            : ''
+      const discardView = pendingDiscard === null
+        ? null
+        : h('div', { className: 'dsh-df-confirm', role: 'alert' },
+          h('p', { className: 'dsh-df-confirm-copy' }, t('discardBody')),
+          discardTarget !== ''
+            ? h('p', { className: 'dsh-df-confirm-target' },
+              h('span', null, `${t('projectLabel')} · `),
+              h('code', { className: 'dsh-df-path' }, discardTarget))
+            : null,
+          h('div', { className: 'dsh-df-confirm-actions' },
+            h(Button, { onClick: () => setPendingDiscard(null) }, t('discardCancel')),
+            h(Button, { onClick: confirmDiscard, danger: true }, t('discardContinue'))))
+      const saveStatus = saveNotice
+        ? {
+          text: saveNotice.text,
+          className: saveNotice.kind === 'error' ? ' is-error' : saveNotice.kind === 'success' ? ' is-success' : '',
+          role: saveNotice.kind === 'error' ? 'alert' : 'status',
+        }
+        : dirty
+          ? { text: t('unsaved'), className: ' is-warn', role: 'status' }
+          : { text: '', className: '', role: 'status' }
+
+      return h('div', { className: 'dsh-df-page' },
+        h('style', null, CSS),
+        h('div', { className: 'dsh-df-inner' },
+          h('header', { className: 'dsh-df-header' },
+            h('p', { className: 'dsh-df-eyebrow' }, t('eyebrow')),
+            h('h1', { className: 'dsh-df-title' }, t('title')),
+            h('p', { className: 'dsh-df-subtitle' }, t('subtitle'))),
+
+          h('ol', { className: 'dsh-df-steps', 'aria-label': t('flowLabel') },
+            STEPS.map((step, index) => h('li', {
+              key: step.key,
+              className: `dsh-df-step${index === 0 ? ' is-current' : ''}`,
+              'aria-current': index === 0 ? 'step' : undefined,
+            },
+            h('span', { className: 'dsh-df-step-no' }, String(index + 1)),
+            h('span', null, t(step.key)),
+            index === 0
+              ? null
+              : h('span', { className: 'dsh-df-step-soon' }, t('stepSoon'))))),
+
+          h('section', { className: 'dsh-df-card', 'aria-busy': busy !== '' },
+            h('div', { className: 'dsh-df-card-head' },
+              h('h2', { className: 'dsh-df-card-title' }, t('projectTitle')),
+              h('span', { className: 'dsh-df-card-index' }, '01 / 04')),
+            h('p', { className: 'dsh-df-copy' }, t('projectIntro')),
+
+            h('div', { className: 'dsh-df-group' },
+              h('div', { className: 'dsh-df-row dsh-df-project-row' },
+                h('div', { className: 'dsh-df-project-field' },
+                  h('label', { className: 'dsh-df-label', htmlFor: 'dsh-df-project-root' }, t('projectLabel')),
+                  h('input', {
+                    id: 'dsh-df-project-root',
+                    className: 'dsh-df-input dsh-df-project-input',
+                    type: 'text',
+                    value: projectRoot,
+                    placeholder: t('projectPlaceholder'),
+                    disabled: busy !== '',
+                    spellCheck: false,
+                    autoComplete: 'off',
+                    required: true,
+                    'aria-required': true,
+                    onChange: (event) => {
+                      setProjectRoot(event.target.value)
+                      setFieldErrors({})
+                      setLoadNotice(null)
+                      setSaveNotice(null)
+                      setPendingDiscard(null)
+                    },
+                    onKeyDown: (event) => {
+                      if (event.key === 'Enter' && busy === '') {
+                        event.preventDefault()
+                        requestLoad()
+                      }
+                    },
+                  })),
+                h('div', { className: 'dsh-df-project-actions' },
+                  h(Button, {
+                    onClick: requestPick,
+                    disabled: busy !== '' || typeof pickDirectory !== 'function',
+                    primary: !isLoaded && projectRoot.trim() === '',
+                  }, t('pickDirectory')),
+                  h(Button, {
+                    onClick: requestLoad,
+                    disabled: busy !== '' || projectRoot.trim() === '',
+                    primary: !isLoaded && projectRoot.trim() !== '',
+                  }, busy === 'loading' ? t('reading') : t('readConfig')))),
+
+              workspaceHook
+                ? h(WorkspaceChooser, {
+                  useWorkspaces: workspaceHook,
+                  t,
+                  projectRoot,
+                  busy,
+                  autoSeed: !hadRememberedProject.current,
+                  onSelect: requestWorkspace,
+                  onSeed: setProjectRoot,
+                })
+                : null,
+
+              h('div', { className: 'dsh-df-file-row' },
+                h('span', null, t('configFile')),
+                configPath && isLoaded
+                  ? h('code', { className: 'dsh-df-path' }, configPath)
+                  : h('span', { className: 'dsh-df-hint' }, t('configFileUnloaded')),
+                configPath && isLoaded
+                  ? h('span', { className: `dsh-df-badge${exists ? '' : ' is-new'}` },
+                    exists ? t('configFileExists') : t('configFileNew'))
+                  : null),
+              loadNoticeView,
+              gateView,
+              discardView),
+
+            h('div', { className: 'dsh-df-group' },
+              h('h3', { className: 'dsh-df-group-title' }, t('entryTitle')),
+              h('p', { className: 'dsh-df-copy' }, t('entryIntro')),
+              h('div', { className: 'dsh-df-grid' },
+                h(Field, {
+                  id: 'dsh-df-design-url',
+                  label: t('designLabel'),
+                  help: t('designHelp'),
+                  error: fieldErrors.designUrl,
+                  wide: true,
+                }, h('input', {
+                  id: 'dsh-df-design-url',
+                  className: 'dsh-df-input',
+                  type: 'text',
+                  value: form.designUrl,
+                  placeholder: t('designPlaceholder'),
+                  disabled: fieldsDisabled,
+                  required: true,
+                  'aria-required': true,
+                  inputMode: 'url',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: setField('designUrl'),
+                })),
+                h(Field, {
+                  id: 'dsh-df-app-url',
+                  label: t('appLabel'),
+                  help: t('appHelp'),
+                  error: fieldErrors.appUrl,
+                  wide: true,
+                }, h('input', {
+                  id: 'dsh-df-app-url',
+                  className: 'dsh-df-input',
+                  type: 'text',
+                  value: form.appUrl,
+                  placeholder: t('appPlaceholder'),
+                  disabled: fieldsDisabled,
+                  required: true,
+                  'aria-required': true,
+                  inputMode: 'url',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: setField('appUrl'),
+                })))),
+
+            h('div', { className: 'dsh-df-group' },
+              h('h3', { className: 'dsh-df-group-title' }, t('captureTitle')),
+              h('p', { className: 'dsh-df-copy' }, t('captureIntro')),
+              h('div', { className: 'dsh-df-grid' },
+                h(Field, {
+                  id: 'dsh-df-width',
+                  label: t('widthLabel'),
+                  help: '320–3840',
+                  error: fieldErrors.width,
+                }, h('input', {
+                  id: 'dsh-df-width',
+                  className: 'dsh-df-input',
+                  type: 'number',
+                  min: 320,
+                  max: 3840,
+                  step: 1,
+                  value: form.width,
+                  disabled: fieldsDisabled,
+                  required: true,
+                  'aria-required': true,
+                  onChange: setField('width'),
+                })),
+                h(Field, {
+                  id: 'dsh-df-height',
+                  label: t('heightLabel'),
+                  help: '240–3000',
+                  error: fieldErrors.height,
+                }, h('input', {
+                  id: 'dsh-df-height',
+                  className: 'dsh-df-input',
+                  type: 'number',
+                  min: 240,
+                  max: 3000,
+                  step: 1,
+                  value: form.height,
+                  disabled: fieldsDisabled,
+                  required: true,
+                  'aria-required': true,
+                  onChange: setField('height'),
+                })),
+                h(Field, {
+                  id: 'dsh-df-locale',
+                  label: t('localeLabel'),
+                  error: fieldErrors.locale,
+                }, h('input', {
+                  id: 'dsh-df-locale',
+                  className: 'dsh-df-input',
+                  type: 'text',
+                  value: form.locale,
+                  disabled: fieldsDisabled,
+                  required: true,
+                  'aria-required': true,
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: setField('locale'),
+                })),
+                h(Field, {
+                  id: 'dsh-df-color-scheme',
+                  label: t('colorSchemeLabel'),
+                }, h('select', {
+                  id: 'dsh-df-color-scheme',
+                  className: 'dsh-df-select',
+                  value: form.colorScheme,
+                  disabled: fieldsDisabled,
+                  onChange: setField('colorScheme'),
+                },
+                h('option', { value: 'light' }, t('lightLabel')),
+                h('option', { value: 'dark' }, t('darkLabel')))))),
+
+            h('div', { className: 'dsh-df-actions' },
+              h('span', {
+                className: `dsh-df-status${saveStatus.className}`,
+                role: saveStatus.role,
+                'aria-live': 'polite',
+              }, saveStatus.text),
+              h(Button, {
+                onClick: save,
+                disabled: busy !== '' || !isLoaded,
+                primary: true,
+              }, busy === 'saving' ? t('saving') : t('saveButton')))) ,
+
+          h('aside', { className: 'dsh-df-next' },
+            h('h2', { className: 'dsh-df-next-title' }, t('nextTitle')),
+            h('p', { className: 'dsh-df-next-copy' }, t('nextBody')))))
+    }
+
+    function apply(ctx) {
+      const t = ctx.locale.bind(NS)
+      ctx.effect(
+        () => ctx.locale.register(NS, { zh, en }),
+        'design-fidelity: client dictionaries',
+      )
+      ctx.slots.inject('main', () => ctx.slots.register({
+        name: 'main',
+        key: PANEL_ID,
+        locale: NS,
+        inject: () => ({
+          pickDirectory: () => ctx.get('uiWorkspace')?.pickDirectory?.() ?? Promise.resolve(null),
+        }),
+      }, DesignFidelityPage))
+      ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+        name: 'sidebar.panellist',
+        id: PANEL_ID,
+        order: 20,
+        label: () => t('sidebarLabel'),
+        locale: NS,
+      }, PanelIcon))
+    }
+
+    return {
+      inject: ['slots', 'locale'],
+      apply,
+    }
+  },
+})

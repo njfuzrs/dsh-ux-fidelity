@@ -1,0 +1,126 @@
+# 设计还原度检查
+
+这是一个 DeepSeek Harness（DSH）Host 插件。它把一个设计 HTML 原型和一个正在运行的实现页面放进同一个无头 Chrome 里截图，生成本地差异报告；在每个差异区域上给出候选 DOM 元素，并对两边具有相同唯一可见文本的元素比较浏览器计算样式。
+
+它是“发现并解释差异”的工具，不是自动判定最终结论的审核器。报告中的候选元素是按位置选出的，不一定就是设计稿和实现中的同一个语义组件。
+
+## 安装与依赖
+
+- 插件依赖 `playwright-core`，使用本机已经安装的 Google Chrome（`browserChannel: chrome`）。
+- 安装后会多出 `design_fidelity_check` 和 `design_fidelity_setup` 两个工具。当前版本没有独立的 DSH 报告页面。
+- 安装后左侧边栏会出现“设计还原度”入口，点开是一个逐步准备的页面。
+- 如果要从本地目录重新安装，在 DSH 的 Plugins 页面选择本目录，或使用 `plugin_manager` 的 `install_bundle`，target 指向本目录。
+- 截图和报告留在本机，工具只把摘要、警告、候选选择器和同名元素的计算样式差异返回给模型。
+- 浏览器执行层使用 Playwright 和系统 Chrome，不依赖 DSH computer-use，也不需要 macOS 辅助功能或屏幕录制权限。
+
+## 页面入口与前置步骤
+
+当前版本先完成第 1 步：**入口配置**。
+
+1. 确定项目根目录。它是 `design-fidelity.config.json` 的读写位置，不会启动服务。页面默认带出上次使用的项目；首次使用时，如果 DSH 里只有一个工作区会自动填入；有多个工作区时从“DSH 工作区”列表选择；也可以点“选择目录”或输入绝对路径。monorepo 里的子项目请选择到具体项目目录。
+2. 点“读取配置”，页面从项目根目录的 `design-fidelity.config.json` 读取已有值；文件不存在时显示默认值。
+3. 填写设计稿地址、实现页面地址和截图条件并保存。两个地址都是必填项，必须是绝对路径、`file://` URL 或 `http(s)` URL。
+
+页面顶部会标明后续步骤：**页面与状态 → 就绪检查 → 对比分析**。当前版本只做到第一步，后续步骤会逐步接入；在此之前，`design_fidelity_check` 仍需要显式传入地址和参数。
+
+配置也可以由 Agent 通过 `design_fidelity_setup` 读写：
+
+- `action: "read"` 读取项目配置。
+- `action: "save"` 合并保存字段；省略字段保留原值。合并后的配置必须同时包含有效的设计稿地址和实现页面地址。
+
+页面和这个工具使用同一份校验和读写逻辑。配置文件位置固定为项目根目录的 `design-fidelity.config.json`。
+
+页面读取配置时会记录文件的 revision，保存时把它带回去；如果配置在此期间被另一个页面或 `design_fidelity_setup` 更新，保存会返回冲突并提示重新读取，避免静默覆盖。页面上有未保存修改时，重新读取或切换项目会先要求确认。
+
+侧边栏入口通过 DSH Client 插槽注册。如果安装后在当前窗口没有看到入口，刷新或重开一次 DSH 窗口。
+
+## 调用示例
+
+先让设计稿和实现页面都在本机可以打开：应用可以启动在本地，也可以是开发环境/线上 URL。插件不负责启动服务，也不负责登录。
+
+整体页面对比：
+
+```json
+{
+  "designUrl": "/absolute/path/to/design.html",
+  "appUrl": "http://localhost:5173/page",
+  "width": 1440,
+  "height": 900
+}
+```
+
+先进入同一个状态，再比较两个区域：
+
+```json
+{
+  "designUrl": "file:///absolute/path/design.html",
+  "appUrl": "http://localhost:5173/page",
+  "designSelector": "main",
+  "appSelector": "[data-page='profile']",
+  "designActions": [
+    { "type": "click", "selector": "button[data-tab='profile']" },
+    { "type": "waitFor", "selector": "[data-screen='profile']" }
+  ],
+  "appActions": [
+    { "type": "click", "selector": "button[role='tab']:has-text('个体分析')" }
+  ]
+}
+```
+
+当前支持的动作：
+
+- `click`：点击元素。
+- `fill`：向输入框填入文本。
+- `press`：向元素或页面发送按键。
+- `waitFor`：等待元素进入 `visible` / `hidden` / `attached` / `detached`。
+- `wait`：等待固定毫秒数。
+
+动作使用的是 Playwright 选择器/定位器语法。工具会在视口截图前把页面滚回顶部；如果指定了 `designSelector` / `appSelector`，则比较该元素的截图。
+
+也可以不经过 DSH，直接运行引擎：
+
+```bash
+node cli.js --design /absolute/path/design.html \
+  --app http://localhost:5173/page \
+  --reports-root ./design-fidelity-reports
+```
+
+本地开发：
+
+- `pnpm install`：安装 `playwright-core`。
+- `npm run check`：对全部 `.js` 文件做语法检查。
+- `npm test`：运行单元测试和基于 `fixtures/` 的 Chrome 冒烟测试（本机没有 Chrome 时冒烟测试自动跳过）。
+- `npm run smoke`：只运行 Chrome 冒烟测试，用 `fixtures/design.html` 和 `fixtures/app.html` 生成临时报告并校验产物。
+
+## 输出
+
+每次检查会生成一个目录，主要包含：
+
+- `report.html`：并排截图、差异图、同名元素的精确样式差异、差异区域、候选元素和候选样式差异。
+- `result.json`：所有结构化结果，包括采集条件、警告、同名元素样式差异和每个区域的候选元素。
+- `design.png`、`app.png`、`diff.png`：原始截图和差异图。
+
+报告会明确列出 4xx/5xx 请求、请求失败、console error 和页面异常。它们不能直接被判定为还原度问题，但在这些问题存在时，截图差异可能来自数据或状态不一致。
+
+## 当前限制
+
+- 两边必须显示相同的数据和业务状态。插件不会自动匹配数据、登录账号、路由或权限。
+- 当前配置只覆盖入口地址和基础截图条件，还没有页面/状态映射、启动命令、登录态和就绪检查；这些准备步骤完成前，不要直接把差异当成最终还原度结论。
+- 保存配置要求两个入口地址都有效，不能只保存半成品；如果目录中选择的配置尚未创建完整，先补全这两个地址再保存。
+- 同名元素样式对比只使用可见文本或 `aria-label` 在两边都唯一出现的元素。重复标签（例如多个“查看详情”）、非文本组件和容器不会自动配对；因此它的结果不是完整的样式差异清单。
+- 第一版只做视口或单个选择器元素截图；没有整页滚动拼接，也没有视觉对齐/搜索最佳偏移。差异从截图左上角开始比较。
+- 像素差异只统计 RGB 最大通道差大于阈值的像素；阈值默认 16。阈值以下的颜色差异只有落在同名文本元素上时才会出现在计算样式对比里。
+- 候选元素通过几何位置选取。它可以帮助定位，但不等同于自动建立设计稿与 DOM 的语义对应关系，也不自动给出 React/Vue 源码位置。
+- 依赖 Google Chrome。没有 Chrome 的环境需要自行接入可用的 Chromium/Chrome channel。
+- 登录态、测试数据、深色主题、多语言、不同 DPR 都需要通过参数或动作显式准备；当前版本只接受统一视口、统一 locale 和 `prefers-color-scheme`。
+
+## 配置
+
+`cordis.patch.yml` 中的 `config` 可以调整：
+
+- `browserChannel`：默认 `chrome`。
+- `threshold`：默认 `16`。
+
+## 下一步方向
+
+先把配置和实际检查流程串起来：让检查读取项目配置，加入页面/状态映射、启动与登录准备、就绪检查和运行状态展示；之后再考虑业务数据归一化、组件级采集入口、DSH 内报告面板、批量页面检查和 CI 集成。
