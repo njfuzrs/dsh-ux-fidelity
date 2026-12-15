@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Design fidelity checks",
-    "description": "Adds a Design fidelity page to the DSH left sidebar: choose a project, save the design source and app URL, and prepare page states and environment step by step. The current page completes entry setup first; the agent can read and write the same project config through design_fidelity_setup. design_fidelity_check still accepts two URLs, compares pixels and computed styles, and writes a local report. It does not sign in, start servers, or decide which differences are intentional. Screenshots and reports stay on this machine."
+    "description": "Adds a Design fidelity page to the DSH left sidebar: choose a project, save the design source and app URL, and check whether playwright-core and a usable browser are available. The page completes entry setup and the runtime environment check; the agent can read and write project config through design_fidelity_setup and inspect the environment through design_fidelity_environment. design_fidelity_check accepts two URLs, compares pixels and computed styles, and writes a local report. It never installs dependencies, signs in, starts servers, or decides which differences are intentional. Screenshots and reports stay on this machine."
   }
 }

@@ -1,10 +1,10 @@
 /**
  * Design fidelity — Client half.
  *
- * One page and its sidebar entry. This first increment covers step 1 of the
- * setup flow: select a project and save its design source and app URL. The
- * later steps (state mapping, environment readiness, comparison) will extend
- * this page without changing the entry point.
+ * One page and its sidebar entry. Opening the page starts with a blocking
+ * runtime environment preflight; after it passes the page covers entry setup.
+ * Later steps (state mapping, comparison) extend this page without changing
+ * the entry point.
  */
 
 window.__ModuleLoader__.load({
@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-ux-fidelity'
     const PANEL_ID = 'dsh-ux-fidelity'
     const CONFIG_ROUTE = '/dsh-ux-fidelity/api/config'
+    const ENVIRONMENT_ROUTE = '/dsh-ux-fidelity/api/environment'
     const LAST_PROJECT_KEY = 'dsh-ux-fidelity.last-project'
     const USE_CONFIG_KEY = 'dsh-ux-fidelity.use-project-config'
 
@@ -31,7 +32,6 @@ window.__ModuleLoader__.load({
     const STEPS = [
       { key: 'stepEntry' },
       { key: 'stepPages' },
-      { key: 'stepReady' },
       { key: 'stepCompare' },
     ]
 
@@ -39,11 +39,10 @@ window.__ModuleLoader__.load({
       sidebarLabel: '设计还原度',
       eyebrow: 'DESIGN FIDELITY',
       title: '设计还原度',
-      subtitle: '先准备好项目、入口和页面状态，再运行对比分析。',
+      subtitle: '打开页面会先自动检查运行环境；准备好项目、入口和截图条件后再运行对比分析。',
       flowLabel: '准备流程',
       stepEntry: '入口配置',
       stepPages: '页面与状态',
-      stepReady: '就绪检查',
       stepCompare: '对比分析',
       stepSoon: '后续',
       projectTitle: '项目与入口',
@@ -105,19 +104,45 @@ window.__ModuleLoader__.load({
       invalidWidth: '宽度必须是 320–3840 之间的整数。',
       invalidHeight: '高度必须是 240–3000 之间的整数。',
       invalidLocale: '语言不能为空。',
+      envIntro: '检查运行对比所需的依赖和浏览器。只做检测，不会自动安装或修改环境。',
+      envChecking: '检查中…',
+      envCheckingTitle: '正在检查运行环境',
+      envCheckingBody: '正在检测 playwright-core 和浏览器，可能需要几秒钟。只做检测，不会自动安装或修改环境。',
+      envBlockedTitle: '运行环境未就绪',
+      envReadySummary: '环境已就绪',
+      envNotReadySummary: '环境未就绪',
+      envRetry: '重新检测',
+      envViewConfig: '查看配置',
+      envDetails: '查看详情',
+      envInvalidResponse: '检测服务返回了无效结果。',
+      envChannel: '浏览器 channel',
+      envNotReady: '环境未就绪，请按下面的提示处理后重新检查。',
+      envCheckFailed: '环境检查失败',
+      envItemPlaywright: 'playwright-core',
+      envItemBrowser: '浏览器',
+      envItemPlaywrightOk: '已安装，可以加载。',
+      envItemPlaywrightMissing: '未安装或无法加载 playwright-core。',
+      envItemBrowserOk: '浏览器可以启动。',
+      envItemBrowserError: '无法启动浏览器。请确认已安装 Google Chrome，或在插件配置中修改 browserChannel。',
+      envItemBrowserSkipped: '缺少 playwright-core，暂未检查浏览器。',
+      envStatusOk: '通过',
+      envStatusFail: '未通过',
+      envStatusSkip: '跳过',
+      envInstallCommand: '安装命令',
+      envDownload: '官方下载',
+      envDetail: '详情',
       nextTitle: '接下来',
-      nextBody: '本页先完成第 1 步。后面会依次接入页面与状态映射、登录与数据准备、就绪检查；这些准备完成后再运行对比分析。',
+      nextBody: '本页已完成入口配置与截图条件。页面与状态映射、登录与数据准备以及对比分析会在后续接入。',
     }
 
     const en = {
       sidebarLabel: 'Design fidelity',
       eyebrow: 'DESIGN FIDELITY',
       title: 'Design fidelity',
-      subtitle: 'Prepare the project, entry points and page states before running a comparison.',
+      subtitle: 'The runtime environment is checked automatically on open. Prepare the project, entry points and capture settings before running a comparison.',
       flowLabel: 'Preparation flow',
       stepEntry: 'Entry setup',
       stepPages: 'Pages & states',
-      stepReady: 'Readiness check',
       stepCompare: 'Comparison',
       stepSoon: 'later',
       projectTitle: 'Project and entry',
@@ -179,8 +204,35 @@ window.__ModuleLoader__.load({
       invalidWidth: 'Width must be an integer between 320 and 3840.',
       invalidHeight: 'Height must be an integer between 240 and 3000.',
       invalidLocale: 'Locale cannot be empty.',
+      envIntro: 'Check the dependencies and browser needed for a comparison. This only probes the environment; it never installs or changes anything.',
+      envChecking: 'Checking…',
+      envCheckingTitle: 'Checking the runtime environment',
+      envCheckingBody: 'Checking playwright-core and the browser. This may take a few seconds. This only probes the environment; it never installs or changes anything.',
+      envBlockedTitle: 'Runtime environment not ready',
+      envReadySummary: 'Environment ready',
+      envNotReadySummary: 'Environment not ready',
+      envRetry: 'Check again',
+      envViewConfig: 'View setup',
+      envDetails: 'View details',
+      envInvalidResponse: 'The environment check returned an invalid result.',
+      envChannel: 'Browser channel',
+      envNotReady: 'Environment is not ready. Follow the guidance below, then check again.',
+      envCheckFailed: 'Environment check failed',
+      envItemPlaywright: 'playwright-core',
+      envItemBrowser: 'Browser',
+      envItemPlaywrightOk: 'Installed and can be loaded.',
+      envItemPlaywrightMissing: 'playwright-core is missing or cannot be loaded.',
+      envItemBrowserOk: 'The browser can start.',
+      envItemBrowserError: 'The browser cannot start. Confirm Google Chrome is installed or change browserChannel in the plugin config.',
+      envItemBrowserSkipped: 'Skipped because playwright-core is missing.',
+      envStatusOk: 'Passed',
+      envStatusFail: 'Failed',
+      envStatusSkip: 'Skipped',
+      envInstallCommand: 'Install command',
+      envDownload: 'Official download',
+      envDetail: 'Details',
       nextTitle: 'Next',
-      nextBody: 'This page currently completes step 1. Page/state mapping, login and data preparation, and readiness checks will be added next; comparison runs only after those are ready.',
+      nextBody: 'This page completes entry setup and capture settings. Page/state mapping, login and data preparation, and comparison will be added next.',
     }
 
     const CSS = `
@@ -459,6 +511,169 @@ window.__ModuleLoader__.load({
   border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
   color: var(--dsw-alias-state-error-primary);
 }
+.dsh-df-env-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-env-summary.is-success {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, transparent);
+}
+.dsh-df-env-summary.is-error {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
+}
+.dsh-df-env-summary-text {
+  flex: 1 1 240px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-env-summary.is-success .dsh-df-env-summary-text { color: var(--dsw-alias-state-success-primary); }
+.dsh-df-env-summary.is-error .dsh-df-env-summary-text { color: var(--dsw-alias-state-error-primary); }
+.dsh-df-env-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(84vh, 760px);
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-overlay);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+  overflow: hidden;
+}
+.dsh-df-env-dialog:not([open]) { display: none; }
+.dsh-df-env-dialog::backdrop { background: rgba(0, 0, 0, .42); }
+.dsh-df-env-dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(84vh, 760px);
+  padding: 20px;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.dsh-df-env-dialog-head { display: flex; align-items: flex-start; gap: 12px; }
+.dsh-df-env-dialog-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
+.dsh-df-env-dialog-copy {
+  margin: 6px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.dsh-df-env-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dsh-df-env-dialog-note {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.dsh-df-env-meta {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-env-spinner {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border: 2px solid var(--dsw-alias-border-l2);
+  border-top-color: var(--dsw-alias-brand-primary);
+  border-radius: 50%;
+  animation: dsh-df-env-spin .9s linear infinite;
+}
+@keyframes dsh-df-env-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .dsh-df-env-spinner { animation: none; }
+}
+.dsh-df-env-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dsh-df-env-item {
+  padding: 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-env-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dsh-df-env-item-title { font-size: 12.5px; font-weight: 600; }
+.dsh-df-env-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 999px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.dsh-df-env-badge.is-ok {
+  border-color: var(--dsw-alias-state-success-primary);
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsh-df-env-badge.is-error {
+  border-color: var(--dsw-alias-state-error-primary);
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsh-df-env-message {
+  margin: 4px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-env-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-env-command, .dsh-df-env-detail {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.dsh-df-env-command {
+  padding: 2px 6px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  user-select: all;
+}
+.dsh-df-env-link {
+  color: var(--dsw-alias-brand-primary);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
 .dsh-df-confirm {
   margin-top: 10px;
   padding: 12px;
@@ -650,6 +865,57 @@ window.__ModuleLoader__.load({
       return payload
     }
 
+    async function requestEnvironment() {
+      const response = await fetch(ENVIRONMENT_ROUTE, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { accept: 'application/json' },
+      })
+      const text = await response.text()
+      let payload
+      try {
+        payload = text === '' ? undefined : JSON.parse(text)
+      } catch {
+        payload = undefined
+      }
+      if (!response.ok) {
+        const error = new Error(payload?.message || `${response.status} ${response.statusText}`)
+        if (typeof payload?.code === 'string') error.code = payload.code
+        throw error
+      }
+      return payload
+    }
+
+    function environmentItemLabel(check, t) {
+      if (check.id === 'playwright-core') return t('envItemPlaywright')
+      if (check.id === 'browser') return t('envItemBrowser')
+      return String(check.id ?? '')
+    }
+
+    function environmentItemMessage(check, t) {
+      if (check.id === 'playwright-core') {
+        return check.status === 'ok' ? t('envItemPlaywrightOk') : t('envItemPlaywrightMissing')
+      }
+      if (check.id === 'browser') {
+        if (check.status === 'ok') return t('envItemBrowserOk')
+        if (check.status === 'skipped') return t('envItemBrowserSkipped')
+        return t('envItemBrowserError')
+      }
+      return typeof check.message === 'string' ? check.message : ''
+    }
+
+    function environmentStatusClass(status) {
+      if (status === 'ok') return 'is-ok'
+      if (status === 'skipped') return ''
+      return 'is-error'
+    }
+
+    function environmentStatusLabel(status, t) {
+      if (status === 'ok') return t('envStatusOk')
+      if (status === 'skipped') return t('envStatusSkip')
+      return t('envStatusFail')
+    }
+
     function Field({ id, label, help, error, wide = false, children }) {
       const helpId = help ? `${id}-help` : null
       const errorId = error ? `${id}-error` : null
@@ -668,13 +934,133 @@ window.__ModuleLoader__.load({
         error ? h('p', { className: 'dsh-df-field-error', id: errorId, role: 'alert' }, error) : null)
     }
 
-    function Button({ children, onClick, disabled = false, primary = false, danger = false }) {
+    function Button({ children, onClick, disabled = false, primary = false, danger = false, autoFocus = false }) {
       return h('button', {
         type: 'button',
         className: `dsh-df-button${primary ? ' dsh-df-button-primary' : ''}${danger ? ' dsh-df-button-danger' : ''}`,
         onClick,
         disabled,
+        autoFocus,
       }, children)
+    }
+
+    function environmentReportIsValid(report) {
+      return report !== null
+        && typeof report === 'object'
+        && typeof report.ok === 'boolean'
+        && typeof report.browserChannel === 'string'
+        && Array.isArray(report.checks)
+    }
+
+    function EnvironmentCheckList({ report, t }) {
+      if (!report || !Array.isArray(report.checks)) return null
+      return h(React.Fragment, null,
+        h('p', { className: 'dsh-df-env-meta' }, `${t('envChannel')}: ${report.browserChannel}`),
+        h('ul', { className: 'dsh-df-env-list' },
+          report.checks.map((check) => h('li', {
+            key: check.id,
+            className: 'dsh-df-env-item',
+          },
+          h('div', { className: 'dsh-df-env-item-head' },
+            h('span', { className: 'dsh-df-env-item-title' }, environmentItemLabel(check, t)),
+            h('span', { className: `dsh-df-env-badge ${environmentStatusClass(check.status)}` },
+              environmentStatusLabel(check.status, t))),
+          h('p', { className: 'dsh-df-env-message' }, environmentItemMessage(check, t)),
+          check.detail
+            ? h('div', { className: 'dsh-df-env-line' },
+              h('span', null, `${t('envDetail')}:`),
+              h('code', { className: 'dsh-df-env-detail' }, check.detail))
+            : null,
+          check.installCommand
+            ? h('div', { className: 'dsh-df-env-line' },
+              h('span', null, `${t('envInstallCommand')}:`),
+              h('code', { className: 'dsh-df-env-command' }, check.installCommand))
+            : null,
+          check.downloadUrl
+            ? h('div', { className: 'dsh-df-env-line' },
+              h('a', {
+                className: 'dsh-df-env-link',
+                href: check.downloadUrl,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+              }, t('envDownload')))
+            : null))))
+    }
+
+    function EnvironmentGate({ open, phase, report, error, t, onRetry, onClose }) {
+      const dialogRef = React.useRef(null)
+      const checking = phase === 'checking'
+      const blocked = phase === 'blocked'
+      const failed = phase === 'error'
+      const titleId = 'dsh-df-env-dialog-title'
+      const copyId = 'dsh-df-env-dialog-copy'
+
+      React.useEffect(() => {
+        const dialog = dialogRef.current
+        if (!dialog) return
+        if (open) {
+          if (!dialog.open) {
+            if (typeof dialog.showModal === 'function') {
+              try {
+                dialog.showModal()
+              } catch {
+                dialog.setAttribute('open', '')
+              }
+            } else {
+              dialog.setAttribute('open', '')
+            }
+          }
+        } else if (dialog.open) {
+          if (typeof dialog.close === 'function') dialog.close()
+          else dialog.removeAttribute('open')
+        }
+      }, [open])
+
+      const title = checking
+        ? t('envCheckingTitle')
+        : blocked
+          ? t('envBlockedTitle')
+          : failed
+            ? t('envCheckFailed')
+            : t('envReadySummary')
+      const copy = checking
+        ? t('envCheckingBody')
+        : blocked
+          ? t('envNotReady')
+          : failed
+            ? error
+            : ''
+
+      return h('dialog', {
+        ref: dialogRef,
+        className: 'dsh-df-env-dialog',
+        'aria-labelledby': titleId,
+        'aria-describedby': copy === '' ? undefined : copyId,
+        'aria-busy': checking ? true : undefined,
+        onCancel: (event) => {
+          event.preventDefault()
+          if (!checking) onClose()
+        },
+      },
+      h('div', { className: 'dsh-df-env-dialog-content' },
+        h('div', { className: 'dsh-df-env-dialog-head' },
+          checking
+            ? h('span', { className: 'dsh-df-env-spinner', 'aria-hidden': true })
+            : null,
+          h('div', null,
+            h('h2', { className: 'dsh-df-env-dialog-title', id: titleId }, title),
+            copy
+              ? h('p', { className: 'dsh-df-env-dialog-copy', id: copyId }, copy)
+              : null)),
+        blocked ? h(EnvironmentCheckList, { report, t }) : null,
+        blocked || failed
+          ? h('div', { className: 'dsh-df-env-dialog-actions' },
+            h(Button, { onClick: onClose }, t('envViewConfig')),
+            h(Button, { onClick: onRetry, primary: true, autoFocus: true }, t('envRetry')))
+          : null,
+        blocked || failed
+          ? h('p', { className: 'dsh-df-env-dialog-note' }, t('envIntro'))
+          : null))
     }
 
     function PanelIcon({ size = 18 }) {
@@ -767,6 +1153,40 @@ window.__ModuleLoader__.load({
       const [fieldErrors, setFieldErrors] = React.useState({})
       const [pendingDiscard, setPendingDiscard] = React.useState(null)
       const requestSequence = React.useRef(0)
+      const [envPhase, setEnvPhase] = React.useState('checking')
+      const [envReport, setEnvReport] = React.useState(null)
+      const [envError, setEnvError] = React.useState('')
+      const [envGateOpen, setEnvGateOpen] = React.useState(true)
+      const envSequence = React.useRef(0)
+      const envStarted = React.useRef(false)
+
+      const checkEnvironment = async () => {
+        const sequence = envSequence.current + 1
+        envSequence.current = sequence
+        setEnvGateOpen(true)
+        setEnvPhase('checking')
+        setEnvReport(null)
+        setEnvError('')
+        try {
+          const payload = await requestEnvironment()
+          if (envSequence.current !== sequence) return
+          if (!environmentReportIsValid(payload)) {
+            throw new Error(t('envInvalidResponse'))
+          }
+          setEnvReport(payload)
+          if (payload.ok) {
+            setEnvPhase('ready')
+            setEnvGateOpen(false)
+          } else {
+            setEnvPhase('blocked')
+          }
+        } catch (error) {
+          if (envSequence.current !== sequence) return
+          setEnvReport(null)
+          setEnvError(messageOf(error))
+          setEnvPhase('error')
+        }
+      }
 
       const load = async (rootInput) => {
         const root = String(rootInput ?? '').trim()
@@ -865,6 +1285,12 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         const remembered = safeStorageGet(LAST_PROJECT_KEY)
         if (remembered !== '' && storedUseConfig()) void load(remembered)
+      }, [])
+
+      React.useEffect(() => {
+        if (envStarted.current) return
+        envStarted.current = true
+        void checkEnvironment()
       }, [])
 
       const rootFilled = projectRoot.trim() !== ''
@@ -984,31 +1410,70 @@ window.__ModuleLoader__.load({
             ? { text: t('unsaved'), className: ' is-warn', role: 'status' }
             : { text: '', className: '', role: 'status' }
         : { text: '', className: '', role: 'status' }
+      const envStatusText = envPhase === 'ready'
+        ? `${t('envReadySummary')}${envReport && typeof envReport.browserChannel === 'string'
+          ? ` · ${t('envChannel')}: ${envReport.browserChannel}`
+          : ''}`
+        : envPhase === 'blocked'
+          ? t('envNotReadySummary')
+          : envPhase === 'error'
+            ? t('envCheckFailed')
+            : t('envChecking')
+      const envSummaryClass = envPhase === 'ready'
+        ? ' is-success'
+        : envPhase === 'blocked' || envPhase === 'error'
+          ? ' is-error'
+          : ''
+      const envSummary = h('div', { className: `dsh-df-env-summary${envSummaryClass}` },
+        h('span', {
+          className: 'dsh-df-env-summary-text',
+          role: 'status',
+          'aria-live': 'polite',
+        }, envStatusText),
+        envPhase === 'blocked' || envPhase === 'error'
+          ? h(Button, { onClick: () => setEnvGateOpen(true) }, t('envDetails'))
+          : null,
+        envPhase === 'checking'
+          ? null
+          : h(Button, { onClick: () => { void checkEnvironment() } }, t('envRetry')))
 
       return h('div', { className: 'dsh-df-page' },
         h('style', null, CSS),
+        h(EnvironmentGate, {
+          open: envGateOpen,
+          phase: envPhase,
+          report: envReport,
+          error: envError,
+          t,
+          onRetry: () => { void checkEnvironment() },
+          onClose: () => setEnvGateOpen(false),
+        }),
         h('div', { className: 'dsh-df-inner' },
           h('header', { className: 'dsh-df-header' },
             h('p', { className: 'dsh-df-eyebrow' }, t('eyebrow')),
             h('h1', { className: 'dsh-df-title' }, t('title')),
             h('p', { className: 'dsh-df-subtitle' }, t('subtitle'))),
+          envSummary,
 
           h('ol', { className: 'dsh-df-steps', 'aria-label': t('flowLabel') },
-            STEPS.map((step, index) => h('li', {
-              key: step.key,
-              className: `dsh-df-step${index === 0 ? ' is-current' : ''}`,
-              'aria-current': index === 0 ? 'step' : undefined,
-            },
-            h('span', { className: 'dsh-df-step-no' }, String(index + 1)),
-            h('span', null, t(step.key)),
-            index === 0
-              ? null
-              : h('span', { className: 'dsh-df-step-soon' }, t('stepSoon'))))),
+            STEPS.map((step, index) => {
+              const available = step.key === 'stepEntry'
+              return h('li', {
+                key: step.key,
+                className: `dsh-df-step${index === 0 ? ' is-current' : ''}`,
+                'aria-current': index === 0 ? 'step' : undefined,
+              },
+              h('span', { className: 'dsh-df-step-no' }, String(index + 1)),
+              h('span', null, t(step.key)),
+              available
+                ? null
+                : h('span', { className: 'dsh-df-step-soon' }, t('stepSoon')))
+            })),
 
           h('section', { className: 'dsh-df-card', 'aria-busy': busy !== '' },
             h('div', { className: 'dsh-df-card-head' },
               h('h2', { className: 'dsh-df-card-title' }, t('projectTitle')),
-              h('span', { className: 'dsh-df-card-index' }, '01 / 04')),
+              h('span', { className: 'dsh-df-card-index' }, '01 / 03')),
             h('p', { className: 'dsh-df-copy' }, t('projectIntro')),
 
             h('div', { className: 'dsh-df-group' },

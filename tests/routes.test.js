@@ -147,6 +147,44 @@ test('GET and POST round-trip config with revision checks', async () => {
   })
 })
 
+test('GET environment runs the injected probe and rejects other methods', async () => {
+  let seen = null
+  const report = {
+    ok: true,
+    browserChannel: 'chrome-test',
+    checks: [{
+      id: 'playwright-core',
+      status: 'ok',
+      message: 'ok',
+      detail: '',
+      installCommand: '',
+      downloadUrl: '',
+    }],
+  }
+  const [route] = registerRoutes({
+    browserChannel: 'chrome-test',
+    checkEnvironment: async (options) => {
+      seen = options
+      return report
+    },
+  })
+
+  const forbidden = await request(route, {
+    url: `${ROUTE_PREFIX}/environment`,
+    peer: { principal: { kind: 'guest' } },
+  })
+  assert.equal(forbidden.status, 403)
+
+  const result = await request(route, { url: `${ROUTE_PREFIX}/environment` })
+  assert.equal(result.status, 200)
+  assert.deepEqual(result.json, report)
+  assert.deepEqual(seen, { browserChannel: 'chrome-test' })
+
+  const wrongMethod = await request(route, { method: 'POST', url: `${ROUTE_PREFIX}/environment` })
+  assert.equal(wrongMethod.status, 405)
+  assert.equal(wrongMethod.headers.allow, 'GET')
+})
+
 test('POST rejects malformed JSON and invalid body shapes', async () => {
   const [route] = registerRoutes()
 

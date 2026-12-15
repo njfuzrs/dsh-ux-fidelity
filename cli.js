@@ -9,6 +9,7 @@ import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { comparePages } from './engine.js'
+import { assertEnvironmentReady } from './environment.js'
 
 const { values } = parseArgs({
   options: {
@@ -50,6 +51,9 @@ const controller = new AbortController()
 process.on('SIGINT', () => controller.abort())
 
 try {
+  await assertEnvironmentReady({
+    browserChannel: values['browser-channel'] || 'chrome',
+  })
   const result = await comparePages({
     designUrl: values.design,
     appUrl: values.app,

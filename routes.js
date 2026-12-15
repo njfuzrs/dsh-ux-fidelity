@@ -9,14 +9,20 @@ import {
   saveProjectConfig,
   SetupError,
 } from './project-config.js'
+import { checkEnvironment } from './environment.js'
 
 export const ROUTE_PREFIX = '/dsh-ux-fidelity/api'
 const CONFIG_ROUTE = `${ROUTE_PREFIX}/config`
+const ENVIRONMENT_ROUTE = `${ROUTE_PREFIX}/environment`
 const BODY_LIMIT_BYTES = 64 * 1024
 
 /**
  * @param {import('@deepseek-ai/cordis').Context} ctx
- * @param {{ threshold?: number }} options
+ * @param {{
+ *   threshold?: number,
+ *   browserChannel?: string,
+ *   checkEnvironment?: typeof checkEnvironment,
+ * }} options
  */
 export function registerProjectRoutes(ctx, options = {}) {
   ctx.inject(['webServer'], (webCtx) => {
@@ -36,6 +42,23 @@ async function handleRequest(req, res, peer, options) {
       return
     }
     const pathname = new URL(String(req.url), 'http://localhost').pathname.replace(/\/+$/, '')
+
+    if (pathname === ENVIRONMENT_ROUTE) {
+      if (req.method !== 'GET') {
+        res.writeHead(405, { allow: 'GET', 'content-type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 GET。' }))
+        return
+      }
+      const probe = typeof options.checkEnvironment === 'function' ? options.checkEnvironment : checkEnvironment
+      const report = await probe({
+        browserChannel: typeof options.browserChannel === 'string' && options.browserChannel.trim() !== ''
+          ? options.browserChannel.trim()
+          : 'chrome',
+      })
+      sendJson(res, 200, report)
+      return
+    }
+
     if (pathname !== CONFIG_ROUTE) {
       sendJson(res, 404, { code: 'not-found', message: 'unknown dsh-ux-fidelity endpoint' })
       return

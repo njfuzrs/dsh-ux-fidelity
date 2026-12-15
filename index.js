@@ -7,6 +7,7 @@
 import { isAbsolute, join, resolve } from 'node:path'
 
 import { comparePages } from './engine.js'
+import { assertEnvironmentReady, checkEnvironment, renderEnvironmentResult } from './environment.js'
 import { readProjectConfig, saveProjectConfig } from './project-config.js'
 import { registerProjectRoutes } from './routes.js'
 
@@ -298,10 +299,42 @@ const SETUP_RESULT_SCHEMA = {
   },
 }
 
+const ENVIRONMENT_PARAMETERS = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {},
+}
+
+const ENVIRONMENT_RESULT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['ok', 'browserChannel', 'checks'],
+  properties: {
+    ok: { type: 'boolean' },
+    browserChannel: { type: 'string' },
+    checks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'status', 'message', 'detail', 'installCommand', 'downloadUrl'],
+        properties: {
+          id: { type: 'string', enum: ['playwright-core', 'browser'] },
+          status: { type: 'string', enum: ['ok', 'missing', 'error', 'skipped'] },
+          message: { type: 'string' },
+          detail: { type: 'string' },
+          installCommand: { type: 'string' },
+          downloadUrl: { type: 'string' },
+        },
+      },
+    },
+  },
+}
+
 export function apply(ctx, rawConfig) {
   const config = resolveConfig(rawConfig)
   const active = new Set()
-  registerProjectRoutes(ctx, { threshold: config.threshold })
+  registerProjectRoutes(ctx, { threshold: config.threshold, browserChannel: config.browserChannel })
 
   ctx.effect(() => {
     return () => {
@@ -319,6 +352,11 @@ export function apply(ctx, rawConfig) {
     () => ctx.tools.register(createSetupTool(config)),
     'dsh-ux-fidelity: design_fidelity_setup tool',
   )
+
+  ctx.effect(
+    () => ctx.tools.register(createEnvironmentTool(config)),
+    'dsh-ux-fidelity: design_fidelity_environment tool',
+  )
 }
 
 function createTool(ctx, config, active) {
@@ -331,7 +369,9 @@ function createTool(ctx, config, active) {
       + 'Use width/height/selector/actions to reach the same viewport and state. It returns pixel-difference regions, '
       + 'candidate app selectors, computed-style differences for uniquely matched text elements, warnings, and the report path. '
       + 'Browser pages should show the same data and state; '
-      + 'otherwise findings may be caused by content differences. Requires Google Chrome installed on this machine. '
+      + 'otherwise findings may be caused by content differences. Requires Google Chrome installed on this machine; '
+      + 'the tool checks the runtime environment first and returns an actionable error when playwright-core or the browser is missing '
+      + '(use design_fidelity_environment to inspect the environment separately). '
       + 'Screenshots and reports stay local; only the summary, warnings, candidate selectors and computed-style differences are returned to the model.',
     parameters: PARAMETERS,
     output: {
@@ -340,6 +380,7 @@ function createTool(ctx, config, active) {
     },
     async execute(args, exec) {
       const input = args && typeof args === 'object' ? args : {}
+      await assertEnvironmentReady({ browserChannel: config.browserChannel })
       const workspace = workspaceFor(ctx, exec)
       const reportRoot = resolveReportRoot(input, workspace)
       const controller = new AbortController()
@@ -413,6 +454,25 @@ function createSetupTool(config) {
         exists: result.exists,
         config: result.config,
       }
+    },
+  }
+}
+
+function createEnvironmentTool(config) {
+  return {
+    name: 'design_fidelity_environment',
+    description:
+      'Check whether the Design fidelity runtime is ready on this machine: whether playwright-core can be loaded '
+      + 'and whether the configured browser channel can launch headless. Read-only: it does not install dependencies or browsers, '
+      + 'and it does not run a comparison. Returns each check status plus a copyable install command or download link when missing. '
+      + 'Use it when a fidelity check fails to start or the user asks what must be installed.',
+    parameters: ENVIRONMENT_PARAMETERS,
+    output: {
+      schema: ENVIRONMENT_RESULT_SCHEMA,
+      render: renderEnvironmentResult,
+    },
+    async execute() {
+      return await checkEnvironment({ browserChannel: config.browserChannel })
     },
   }
 }
