@@ -57,7 +57,7 @@ export function renderReport(result) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>设计还原度检查 · ${esc(stateLabel(result))}</title>
+  <title>UX还原度检查 · ${esc(stateLabel(result))}</title>
   <style>
     :root {
       color-scheme: light;
@@ -169,8 +169,8 @@ export function renderReport(result) {
 </head>
 <body>
 <main>
-  <p class="eyebrow">Design fidelity</p>
-  <h1>设计还原度检查</h1>
+  <p class="eyebrow">UX FIDELITY</p>
+  <h1>UX还原度检查</h1>
   <p class="lead">${esc(result.summary || '')}</p>
 
   <div class="meta-grid">

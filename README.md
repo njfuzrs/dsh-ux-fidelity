@@ -1,4 +1,4 @@
-# dsh-ux-fidelity（设计还原度检查）
+# dsh-ux-fidelity（UX还原度检查）
 
 这是一个 DeepSeek Harness（DSH）Host 插件。它把一个设计 HTML 原型和一个正在运行的实现页面放进同一个无头 Chrome 里截图，生成本地差异报告；在每个差异区域上给出候选 DOM 元素，并对两边具有相同唯一可见文本的元素比较浏览器计算样式。
 
@@ -9,7 +9,7 @@
 - 插件依赖 `playwright-core`，使用本机已经安装的 Google Chrome（`browserChannel: chrome`）。
 - 插件可以检测运行环境：`playwright-core` 是否可加载、配置的浏览器 channel 是否能启动。缺少依赖时会显示可复制的安装命令；缺少浏览器时显示下载地址和修改 `browserChannel` 的提示。检测只读，不会自动安装。
 - 安装后会多出 `design_fidelity_check`、`design_fidelity_setup` 和 `design_fidelity_environment` 三个工具。当前版本没有独立的 DSH 报告页面。
-- 安装后左侧边栏会出现“设计还原度”入口，点开是一个逐步准备的页面。
+- 安装后左侧边栏会出现“UX还原度检查”入口，点开是一个逐步准备的页面。
 - 如果要从本地目录重新安装，在 DSH 的 Plugins 页面选择本目录，或使用 `plugin_manager` 的 `install_bundle`，target 指向本目录。
 - 在另一台机器上使用前，在插件目录执行 `pnpm install`（安装 `playwright-core`），并确认本机有可用的 Google Chrome（或配置其他已安装的 `browserChannel`）。
 - 截图和报告留在本机，工具只把摘要、警告、候选选择器和同名元素的计算样式差异返回给模型。

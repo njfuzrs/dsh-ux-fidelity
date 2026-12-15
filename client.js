@@ -1,5 +1,5 @@
 /**
- * Design fidelity — Client half.
+ * UX fidelity — Client half.
  *
  * One page and its sidebar entry. Opening the page starts with a blocking
  * runtime environment preflight; after it passes the page covers entry setup.
@@ -61,9 +61,9 @@ window.__ModuleLoader__.load({
     }
 
     const zh = {
-      sidebarLabel: '设计还原度',
-      eyebrow: 'DESIGN FIDELITY',
-      title: '设计还原度',
+      sidebarLabel: 'UX还原度检查',
+      eyebrow: 'UX FIDELITY',
+      title: 'UX还原度检查',
       subtitle: '打开页面会先自动检查运行环境；准备好项目、入口和截图条件后再运行对比分析。',
       flowLabel: '准备流程',
       flowActionsLabel: '流程操作',
@@ -206,9 +206,9 @@ window.__ModuleLoader__.load({
     }
 
     const en = {
-      sidebarLabel: 'Design fidelity',
-      eyebrow: 'DESIGN FIDELITY',
-      title: 'Design fidelity',
+      sidebarLabel: 'UX fidelity check',
+      eyebrow: 'UX FIDELITY',
+      title: 'UX fidelity check',
       subtitle: 'The runtime environment is checked automatically on open. Prepare the project, entry points and capture settings before running a comparison.',
       flowLabel: 'Preparation flow',
       flowActionsLabel: 'Flow actions',

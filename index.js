@@ -424,7 +424,7 @@ function createSetupTool(config) {
   return {
     name: 'design_fidelity_setup',
     description:
-      'Read or save the project-level setup for design fidelity checks. The same configuration is edited by the Design fidelity page. '
+      'Read or save the project-level setup for UX fidelity checks. The same configuration is edited by the UX fidelity check page. '
       + 'Use it only when the user asks to inspect or change project setup; do not guess a design source or app URL. '
       + 'save merges the supplied fields with the current config; omitting a field keeps its existing value. '
       + 'A saved config must contain both designUrl and appUrl, as an absolute path, file URL, or http(s) URL. '
@@ -467,7 +467,7 @@ function createEnvironmentTool(config) {
   return {
     name: 'design_fidelity_environment',
     description:
-      'Check whether the Design fidelity runtime is ready on this machine: whether playwright-core can be loaded '
+      'Check whether the UX fidelity check runtime is ready on this machine: whether playwright-core can be loaded '
       + 'and whether the configured browser channel can launch headless. Read-only: it does not install dependencies or browsers, '
       + 'and it does not run a comparison. Returns each check status plus a copyable install command or download link when missing. '
       + 'Use it when a fidelity check fails to start or the user asks what must be installed.',
@@ -484,7 +484,7 @@ function createEnvironmentTool(config) {
 
 function renderResult(_args, value) {
   const lines = [
-    '**还原度检查完成**',
+    '**UX还原度检查完成**',
     '',
     value.summary,
     '',
@@ -532,8 +532,8 @@ function renderSetupResult(_args, value) {
   const config = value.config
   const lines = [
     value.action === 'save'
-      ? '**设计还原度配置已保存**'
-      : value.exists ? '**设计还原度配置**' : '**设计还原度配置尚未创建**',
+      ? '**UX还原度检查配置已保存**'
+      : value.exists ? '**UX还原度检查配置**' : '**UX还原度检查配置尚未创建**',
     '',
     `- 项目：${value.projectRoot}`,
     `- 配置文件：${value.configPath}${value.exists ? '' : '（不存在，以下为默认值）'}`,

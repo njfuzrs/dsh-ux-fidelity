@@ -1,5 +1,5 @@
 /**
- * Runtime environment checks for the Design fidelity tooling. Both checks are
+ * Runtime environment checks for the UX fidelity tooling. Both checks are
  * read-only probes: load the npm dependency and launch a headless browser once,
  * then report what is missing and how to fix it. Nothing is installed here.
  */
@@ -160,7 +160,7 @@ export async function assertEnvironmentReady(options = {}) {
   if (report.ok) return report
 
   const failed = report.checks.filter((check) => check.status === 'missing' || check.status === 'error')
-  const lines = ['环境未就绪，无法运行设计还原度检查：']
+  const lines = ['环境未就绪，无法运行UX还原度检查：']
   for (const check of failed) {
     lines.push(`- ${check.message}${check.detail ? `（${check.detail}）` : ''}`)
     if (check.installCommand) lines.push(`  安装命令：${check.installCommand}`)

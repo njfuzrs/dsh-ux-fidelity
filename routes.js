@@ -1,5 +1,5 @@
 /**
- * Authenticated Host routes used by the Design fidelity page. Browser callers
+ * Authenticated Host routes used by the UX fidelity check page. Browser callers
  * and the setup tool share project-config.js, so the page does not own a
  * second copy of the config rules.
  */
