@@ -92,7 +92,6 @@ window.__ModuleLoader__.load({
       loadedDefaults: '还没有配置文件，已显示默认值；填写后保存即可创建。',
       entryTitle: '设计稿与实现页面',
       entryIntro: '两个地址都是必填项：设计稿是用于对照的原型，实现页面是实际运行中的前端页面，请区分并注意不要填反。',
-      entryConfigHint: '截图条件、分析范围与模型辅助配对在页面右上角的“配置中心”统一设置；项目默认配置也在那里读取和保存。',
       designLabel: '设计稿地址',
       designRole: '原型 · 对照参照',
       designHelp: '本地 HTML 路径、file:// URL 或可访问的设计页面地址。',
@@ -226,7 +225,7 @@ window.__ModuleLoader__.load({
       envCheckingTitle: '正在检查运行环境',
       envCheckingBody: '正在检测 playwright-core 和浏览器，可能需要几秒钟。只做检测，不会自动安装或修改环境。',
       envBlockedTitle: '运行环境未就绪',
-      envReadySummary: '环境已就绪',
+      envReadySummary: '环境就绪',
       envNotReadySummary: '环境未就绪',
       envRetry: '重新检测',
       envViewConfig: '查看配置',
@@ -498,7 +497,6 @@ window.__ModuleLoader__.load({
       loadedDefaults: 'No config file yet; defaults are shown. Fill in the fields and save to create it.',
       entryTitle: 'Design source and app',
       entryIntro: 'Both fields are required: the design source is the prototype to compare against, and the app URL is the running frontend page. Keep them distinct and do not swap them.',
-      entryConfigHint: 'Capture settings, exploration limits, model-assisted pairing, and project defaults are all in the Settings dialog at the top right.',
       designLabel: 'Design source',
       designRole: 'Prototype · reference',
       designHelp: 'Local HTML path, file:// URL, or an accessible design page.',
@@ -898,13 +896,6 @@ window.__ModuleLoader__.load({
   gap: 10px 20px;
 }
 .dsh-df-header-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.dsh-df-eyebrow {
-  margin: 0;
-  color: var(--dsw-alias-brand-primary);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .14em;
-}
 .dsh-df-title { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; }
 .dsh-df-subtitle {
   max-width: 760px;
@@ -1356,10 +1347,6 @@ window.__ModuleLoader__.load({
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 8px;
-  padding: 5px 7px 5px 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-1);
 }
 .dsh-df-env-summary::before {
   content: '';
@@ -1369,13 +1356,7 @@ window.__ModuleLoader__.load({
   border-radius: 50%;
   background: var(--dsw-alias-label-secondary);
 }
-.dsh-df-env-summary.is-success {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, transparent);
-}
 .dsh-df-env-summary.is-success::before { background: var(--dsw-alias-state-success-primary); }
-.dsh-df-env-summary.is-error {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
-}
 .dsh-df-env-summary.is-error::before { background: var(--dsw-alias-state-error-primary); }
 .dsh-df-env-summary-text {
   flex: 0 1 auto;
@@ -1385,15 +1366,6 @@ window.__ModuleLoader__.load({
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.dsh-df-env-summary .dsh-df-button {
-  min-height: 26px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  line-height: 16px;
-}
-.dsh-df-env-summary.is-success .dsh-df-env-summary-text { color: var(--dsw-alias-state-success-primary); }
-.dsh-df-env-summary.is-error .dsh-df-env-summary-text { color: var(--dsw-alias-state-error-primary); }
 .dsh-df-env-dialog {
   width: min(560px, calc(100vw - 32px));
   max-height: min(84vh, 760px);
@@ -6644,14 +6616,17 @@ button.dsh-df-link {
           }, t('configOpen')))
         : null
       const envStatusText = envPhase === 'ready'
-        ? `${t('envReadySummary')}${envReport && typeof envReport.browserChannel === 'string'
-          ? ` · ${t('envChannel')}: ${envReport.browserChannel}`
-          : ''}`
+        ? t('envReadySummary')
         : envPhase === 'blocked'
           ? t('envNotReadySummary')
           : envPhase === 'error'
             ? t('envCheckFailed')
             : t('envChecking')
+      const envStatusDetail = envPhase === 'ready'
+        && envReport
+        && typeof envReport.browserChannel === 'string'
+        ? `${envStatusText} · ${t('envChannel')}: ${envReport.browserChannel}`
+        : envStatusText
       const envSummaryClass = envPhase === 'ready'
         ? ' is-success'
         : envPhase === 'blocked' || envPhase === 'error'
@@ -6662,6 +6637,7 @@ button.dsh-df-link {
           className: 'dsh-df-env-summary-text',
           role: 'status',
           'aria-live': 'polite',
+          title: envStatusDetail,
         }, envStatusText),
         envPhase === 'blocked' || envPhase === 'error'
           ? h(Button, { onClick: () => setEnvGateOpen(true) }, t('envDetails'))
@@ -6835,7 +6811,6 @@ button.dsh-df-link {
           h('header', { className: 'dsh-df-header' },
             h('div', { className: 'dsh-df-header-row' },
               h('div', { className: 'dsh-df-header-main' },
-                h('p', { className: 'dsh-df-eyebrow' }, t('eyebrow')),
                 h('h1', { className: 'dsh-df-title' }, t('title'))),
               h('div', { className: 'dsh-df-header-tools' },
                 envSummary,
@@ -6943,10 +6918,9 @@ button.dsh-df-link {
                   autoComplete: 'off',
                   onChange: setField('appUrl'),
                 })))),
-            h('div', { className: 'dsh-df-group' },
-              h('p', { className: 'dsh-df-hint' }, t('entryConfigHint')),
-              loadNoticeView,
-              gateView)
+            loadNoticeView !== null || gateView !== null
+              ? h('div', { className: 'dsh-df-group' }, loadNoticeView, gateView)
+              : null
           ) : null,
 
           step === 2 ? pagesView : null,
