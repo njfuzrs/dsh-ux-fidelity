@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -8,6 +8,7 @@ import { Readable } from 'node:stream'
 import { ROUTE_PREFIX, registerProjectRoutes } from '../routes.js'
 
 const CONFIG_URL = `${ROUTE_PREFIX}/config`
+const CHECK_URL = `${ROUTE_PREFIX}/check`
 const OWNER = { principal: { kind: 'owner' } }
 
 function registerRoutes(options = {}) {
@@ -53,10 +54,19 @@ async function request(route, { method = 'GET', url = CONFIG_URL, body, peer = O
   req.url = url
   const res = createResponse()
   await route.handler(req, res, peer)
+  let json = null
+  if (res.body !== '') {
+    try {
+      json = JSON.parse(res.body)
+    } catch {
+      json = null
+    }
+  }
   return {
     status: res.statusCode,
     headers: res.headers,
-    json: res.body ? JSON.parse(res.body) : null,
+    json,
+    text: res.body,
   }
 }
 
@@ -202,4 +212,179 @@ test('POST rejects malformed JSON and invalid body shapes', async () => {
   })
   assert.equal(missingConfig.status, 400)
   assert.equal(missingConfig.json.code, 'invalid-config')
+})
+
+function fakeCheckResult(reportPath) {
+  return {
+    reportPath,
+    resultPath: join(reportPath, '..', 'result.json'),
+    reportUrl: 'unused',
+    summary: 'fake summary',
+    diff: {
+      differencePercent: 1.5,
+      changedPixels: 10,
+      totalPixels: 1000,
+      regionCount: 2,
+      shownRegionCount: 1,
+    },
+    regions: [{
+      id: 'r1',
+      bbox: { x: 1, y: 2, width: 3, height: 4 },
+      changedPixels: 5,
+      appCandidates: [{ selector: '#app' }],
+      designCandidates: [{ selector: '#design' }],
+    }],
+    styleFindingCount: 1,
+    styleFindings: [{
+      text: 'Hello',
+      app: { selector: '#app' },
+      design: { selector: '#design' },
+      styleDiffs: [{ property: 'color', design: '#000', app: '#fff' }],
+    }],
+    warnings: ['fake warning'],
+  }
+}
+
+test('POST check runs the injected comparison and serves the generated report', async () => {
+  await withTempDir(async (root) => {
+    const runDir = join(root, 'dsh-ux-fidelity-reports', 'run-1')
+    await mkdir(runDir, { recursive: true })
+    const reportPath = join(runDir, 'report.html')
+    await writeFile(reportPath, '<!doctype html><title>report</title>')
+    await writeFile(join(runDir, 'design.png'), Buffer.from('png'))
+
+    let seen = null
+    let envSeen = null
+    const [route] = registerRoutes({
+      threshold: 9,
+      browserChannel: 'chrome-test',
+      defaultReportRoot: join(root, 'fallback'),
+      assertEnvironment: async (options) => {
+        envSeen = options
+      },
+      runCheck: async (input) => {
+        seen = input
+        return fakeCheckResult(reportPath)
+      },
+    })
+
+    const response = await request(route, {
+      method: 'POST',
+      url: CHECK_URL,
+      body: JSON.stringify({
+        projectRoot: root,
+        config: {
+          designUrl: 'http://design.test',
+          appUrl: 'http://app.test',
+          width: 1280,
+          height: 720,
+          locale: 'en-US',
+          colorScheme: 'dark',
+        },
+        designSelector: 'main',
+        appSelector: ' #app ',
+        designActions: [{ type: 'wait', ms: 5 }],
+        appActions: [],
+      }),
+    })
+    assert.equal(response.status, 200)
+    assert.equal(response.json.summary, 'fake summary')
+    assert.equal(response.json.differencePercent, 1.5)
+    assert.equal(response.json.topRegions[0].appSelector, '#app')
+    assert.equal(response.json.topRegions[0].designSelector, '#design')
+    assert.equal(response.json.styleFindings[0].differences[0].app, '#fff')
+    assert.match(response.json.reportUrl, new RegExp(`^${ROUTE_PREFIX}/report/`))
+    assert.deepEqual(envSeen, { browserChannel: 'chrome-test' })
+    assert.equal(seen.designUrl, 'http://design.test')
+    assert.equal(seen.appUrl, 'http://app.test')
+    assert.equal(seen.width, 1280)
+    assert.equal(seen.height, 720)
+    assert.equal(seen.locale, 'en-US')
+    assert.equal(seen.colorScheme, 'dark')
+    assert.equal(seen.threshold, 9)
+    assert.equal(seen.browserChannel, 'chrome-test')
+    assert.equal(seen.reportRoot, join(root, 'dsh-ux-fidelity-reports'))
+    assert.equal(seen.designSelector, 'main')
+    assert.equal(seen.appSelector, '#app')
+    assert.equal(seen.designActions[0].type, 'wait')
+    assert.equal(seen.designActions[0].ms, 5)
+    assert.ok(seen.signal instanceof AbortSignal)
+
+    const report = await request(route, { url: response.json.reportUrl })
+    assert.equal(report.status, 200)
+    assert.equal(report.headers['content-type'], 'text/html; charset=utf-8')
+    assert.match(report.text, /<title>report<\/title>/)
+    assert.match(report.headers['content-security-policy'], /default-src 'none'/)
+
+    const asset = await request(route, {
+      url: response.json.reportUrl.replace('report.html', 'design.png'),
+    })
+    assert.equal(asset.status, 200)
+    assert.equal(asset.headers['content-type'], 'image/png')
+
+    const notAllowed = await request(route, {
+      url: response.json.reportUrl.replace('report.html', 'secret.txt'),
+    })
+    assert.equal(notAllowed.status, 404)
+
+    const badDirToken = Buffer.from(join(root, 'elsewhere')).toString('base64url')
+    const badDir = await request(route, {
+      url: `${ROUTE_PREFIX}/report/${badDirToken}/report.html`,
+    })
+    assert.equal(badDir.status, 404)
+  })
+})
+
+test('POST check rejects invalid input and an unavailable environment', async () => {
+  const [route] = registerRoutes({
+    assertEnvironment: async () => {
+      const error = new Error('environment missing')
+      error.code = 'environment-not-ready'
+      throw error
+    },
+  })
+
+  const notReady = await request(route, { method: 'GET', url: CHECK_URL })
+  assert.equal(notReady.status, 405)
+  assert.equal(notReady.headers.allow, 'POST')
+
+  const noEntries = await request(route, {
+    method: 'POST',
+    url: CHECK_URL,
+    body: JSON.stringify({ config: {} }),
+  })
+  assert.equal(noEntries.status, 400)
+  assert.equal(noEntries.json.code, 'entry-required')
+
+  const badActions = await request(route, {
+    method: 'POST',
+    url: CHECK_URL,
+    body: JSON.stringify({
+      config: { designUrl: 'http://design.test', appUrl: 'http://app.test' },
+      designActions: 'not-an-array',
+    }),
+  })
+  assert.equal(badActions.status, 400)
+  assert.equal(badActions.json.code, 'actions-invalid')
+
+  const badSelector = await request(route, {
+    method: 'POST',
+    url: CHECK_URL,
+    body: JSON.stringify({
+      config: { designUrl: 'http://design.test', appUrl: 'http://app.test' },
+      appSelector: 42,
+    }),
+  })
+  assert.equal(badSelector.status, 400)
+  assert.equal(badSelector.json.code, 'check-invalid')
+
+  const envBlocked = await request(route, {
+    method: 'POST',
+    url: CHECK_URL,
+    body: JSON.stringify({
+      config: { designUrl: 'http://design.test', appUrl: 'http://app.test' },
+    }),
+  })
+  assert.equal(envBlocked.status, 503)
+  assert.equal(envBlocked.json.code, 'environment-not-ready')
 })

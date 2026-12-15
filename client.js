@@ -17,6 +17,7 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'dsh-ux-fidelity'
     const CONFIG_ROUTE = '/dsh-ux-fidelity/api/config'
     const ENVIRONMENT_ROUTE = '/dsh-ux-fidelity/api/environment'
+    const CHECK_ROUTE = '/dsh-ux-fidelity/api/check'
     const LAST_PROJECT_KEY = 'dsh-ux-fidelity.last-project'
     const USE_CONFIG_KEY = 'dsh-ux-fidelity.use-project-config'
 
@@ -35,6 +36,22 @@ window.__ModuleLoader__.load({
       { key: 'stepCompare' },
     ]
 
+    const ACTION_TYPES = new Set(['click', 'fill', 'press', 'waitFor', 'wait'])
+    const ACTION_STATES = new Set(['attached', 'detached', 'hidden', 'visible'])
+    const ENTRY_FIELD_IDS = {
+      designUrl: 'dsh-df-design-url',
+      appUrl: 'dsh-df-app-url',
+      width: 'dsh-df-width',
+      height: 'dsh-df-height',
+      locale: 'dsh-df-locale',
+    }
+    const MAPPING_FIELD_IDS = {
+      designSelector: 'dsh-df-design-selector',
+      appSelector: 'dsh-df-app-selector',
+      designActions: 'dsh-df-design-actions',
+      appActions: 'dsh-df-app-actions',
+    }
+
     const zh = {
       sidebarLabel: '设计还原度',
       eyebrow: 'DESIGN FIDELITY',
@@ -44,7 +61,7 @@ window.__ModuleLoader__.load({
       stepEntry: '入口配置',
       stepPages: '页面与状态',
       stepCompare: '对比分析',
-      stepSoon: '后续',
+      stepDone: '已完成',
       projectTitle: '项目与入口',
       projectIntro: '选择实际的前端项目。项目配置不是必填项，下面的入口和截图条件可以直接填写。',
       projectConfigSwitch: '使用项目配置（可选）',
@@ -131,8 +148,50 @@ window.__ModuleLoader__.load({
       envInstallCommand: '安装命令',
       envDownload: '官方下载',
       envDetail: '详情',
-      nextTitle: '接下来',
-      nextBody: '本页已完成入口配置与截图条件。页面与状态映射、登录与数据准备以及对比分析会在后续接入。',
+      nextPages: '下一步：页面与状态',
+      nextCompare: '下一步：对比分析',
+      previousStep: '上一步',
+      pagesTitle: '页面与状态',
+      pagesIntro: '可选：限定要比较的页面区域，或在截图前执行动作，让两边进入同一个状态。留空时比较整个视口，不执行动作。',
+      designSelectorLabel: '设计稿选择器（可选）',
+      appSelectorLabel: '实现页面选择器（可选）',
+      selectorHelp: '只比较该选择器匹配的元素；建议设计稿和实现两侧同时填写或同时留空。',
+      selectorPlaceholder: 'main',
+      designActionsLabel: '设计稿动作（可选，JSON 数组）',
+      appActionsLabel: '实现页面动作（可选，JSON 数组）',
+      actionsHelp: '截图前依次执行。支持 click、fill、press、waitFor、wait；留空表示不执行动作。',
+      actionsPlaceholder: '[{"type":"click","selector":"[data-tab=\\"profile\\"]"}]',
+      invalidJson: '不是有效的 JSON',
+      actionsMustBeArray: '动作必须是 JSON 数组。',
+      actionsInvalid: '动作格式不正确，请检查 type、selector、key 和 state。',
+      compareTitle: '对比分析',
+      compareIntro: '确认入口与截图条件后运行对比。检查会在本机启动无头 Chrome，分别截图并生成报告。',
+      compareDesign: '设计稿',
+      compareApp: '实现页面',
+      compareCapture: '截图条件',
+      compareSelectors: '比较区域',
+      compareActions: '页面动作',
+      compareWholePage: '整个视口',
+      compareNoActions: '无',
+      runButton: '开始对比',
+      rerunButton: '重新对比',
+      runningButton: '正在对比…',
+      runStarting: '正在启动浏览器并截图对比，请稍候…',
+      runEnvNotReady: '运行环境未就绪，暂时不能对比；请打开上方的“查看详情”处理后再重新检测。',
+      runEnvChecking: '正在检查运行环境，通过后才能运行对比。',
+      runUnsavedHint: '当前填写有未保存的修改；本次对比会直接使用当前页面填写的值，不会写入配置文件。',
+      runInlineHint: '未使用项目配置：本次对比会直接使用当前页面填写的值，不会写入配置文件。',
+      runFailed: '对比失败',
+      runInvalidResponse: '对比服务返回了无效结果。',
+      runDone: '对比完成。',
+      resultTitle: '对比结果',
+      resultDifference: '差异像素',
+      resultRegions: '差异区域',
+      resultStyleFindings: '样式差异',
+      resultWarnings: '注意',
+      resultReport: '报告',
+      viewReport: '查看报告',
+      regionsTitle: '主要差异区域',
     }
 
     const en = {
@@ -144,7 +203,7 @@ window.__ModuleLoader__.load({
       stepEntry: 'Entry setup',
       stepPages: 'Pages & states',
       stepCompare: 'Comparison',
-      stepSoon: 'later',
+      stepDone: 'done',
       projectTitle: 'Project and entry',
       projectIntro: 'Choose the actual frontend project. Project config is not required, so the entry and capture fields below can be filled in directly.',
       projectConfigSwitch: 'Use project config (optional)',
@@ -231,8 +290,50 @@ window.__ModuleLoader__.load({
       envInstallCommand: 'Install command',
       envDownload: 'Official download',
       envDetail: 'Details',
-      nextTitle: 'Next',
-      nextBody: 'This page completes entry setup and capture settings. Page/state mapping, login and data preparation, and comparison will be added next.',
+      nextPages: 'Next: Pages & states',
+      nextCompare: 'Next: Comparison',
+      previousStep: 'Back',
+      pagesTitle: 'Pages & states',
+      pagesIntro: 'Optional: limit the compared region, or run actions before capture so both sides reach the same state. Leave empty to compare the whole viewport with no actions.',
+      designSelectorLabel: 'Design selector (optional)',
+      appSelectorLabel: 'App selector (optional)',
+      selectorHelp: 'Compare only the element this selector matches; fill both sides or leave both empty.',
+      selectorPlaceholder: 'main',
+      designActionsLabel: 'Design actions (optional, JSON array)',
+      appActionsLabel: 'App actions (optional, JSON array)',
+      actionsHelp: 'Run in order before capture. Supports click, fill, press, waitFor, wait; leave empty for no actions.',
+      actionsPlaceholder: '[{"type":"click","selector":"[data-tab=\\"profile\\"]"}]',
+      invalidJson: 'Not valid JSON',
+      actionsMustBeArray: 'Actions must be a JSON array.',
+      actionsInvalid: 'Invalid action: check type, selector, key and state.',
+      compareTitle: 'Comparison',
+      compareIntro: 'Confirm the entry points and capture settings, then run the comparison. A headless Chrome captures both sides locally and writes a report.',
+      compareDesign: 'Design',
+      compareApp: 'App',
+      compareCapture: 'Capture settings',
+      compareSelectors: 'Compared region',
+      compareActions: 'Page actions',
+      compareWholePage: 'Whole viewport',
+      compareNoActions: 'None',
+      runButton: 'Run comparison',
+      rerunButton: 'Run again',
+      runningButton: 'Comparing…',
+      runStarting: 'Starting the browser, capturing and comparing. This can take a few seconds to half a minute…',
+      runEnvNotReady: 'The runtime environment is not ready, so a comparison cannot run yet. Open "View details" above, resolve it, then check again.',
+      runEnvChecking: 'The runtime environment is still being checked. A comparison can run after it passes.',
+      runUnsavedHint: 'The current fields have unsaved changes. This run uses the current values and does not write the config file.',
+      runInlineHint: 'Project config is off. This run uses the values on this page and does not write the config file.',
+      runFailed: 'Comparison failed',
+      runInvalidResponse: 'The comparison service returned an invalid result.',
+      runDone: 'Comparison complete.',
+      resultTitle: 'Result',
+      resultDifference: 'Changed pixels',
+      resultRegions: 'Difference regions',
+      resultStyleFindings: 'Style findings',
+      resultWarnings: 'Notes',
+      resultReport: 'Report',
+      viewReport: 'View report',
+      regionsTitle: 'Top difference regions',
     }
 
     const CSS = `
@@ -288,6 +389,17 @@ window.__ModuleLoader__.load({
   border-color: var(--dsw-alias-brand-primary);
   color: var(--dsw-alias-label-primary);
 }
+.dsh-df-step.is-done {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-border-l1));
+}
+.dsh-df-step.is-done .dsh-df-step-no {
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsh-df-step-done {
+  color: var(--dsw-alias-state-success-primary);
+  font-size: 11px;
+  line-height: 1;
+}
 .dsh-df-step-no {
   display: inline-flex;
   align-items: center;
@@ -298,11 +410,6 @@ window.__ModuleLoader__.load({
   border-radius: 50%;
   font-size: 11px;
   line-height: 1;
-}
-.dsh-df-step-soon {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 10.5px;
-  opacity: .8;
 }
 .dsh-df-card {
   padding: 20px;
@@ -418,6 +525,13 @@ window.__ModuleLoader__.load({
   border-color: var(--dsw-alias-state-error-primary);
 }
 .dsh-df-input:disabled, .dsh-df-select:disabled { opacity: .5; cursor: not-allowed; }
+.dsh-df-textarea {
+  min-height: 92px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
 .dsh-df-button {
   display: inline-flex;
   align-items: center;
@@ -727,16 +841,126 @@ window.__ModuleLoader__.load({
   font-size: 12px;
   line-height: 1.55;
 }
-.dsh-df-next {
-  padding: 14px 16px;
-  border: 1px dashed var(--dsw-alias-border-l2);
-  border-radius: 12px;
+.dsh-df-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-summary-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.dsh-df-summary-label {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.dsh-df-summary-value {
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.dsh-df-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.dsh-df-result-title { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; }
+.dsh-df-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.dsh-df-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-metric-label {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-metric-value {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.dsh-df-metric-sub {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-result-summary {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.dsh-df-result-group { display: flex; flex-direction: column; gap: 6px; }
+.dsh-df-result-subtitle { margin: 0; font-size: 12.5px; font-weight: 600; }
+.dsh-df-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
-  line-height: 1.65;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
-.dsh-df-next-title { margin: 0 0 3px; color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 600; }
-.dsh-df-next-copy { margin: 0; }
+.dsh-df-result-region {
+  color: var(--dsw-alias-label-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+}
+.dsh-df-result-candidates {
+  display: block;
+  margin-top: 2px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.dsh-df-report-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dsh-df-result-label {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+}
+.dsh-df-link {
+  color: var(--dsw-alias-brand-primary);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dsh-df-link:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 @media (prefers-reduced-motion: reduce) {
   .dsh-df-switch, .dsh-df-switch-thumb { transition: none; }
 }
@@ -748,11 +972,30 @@ window.__ModuleLoader__.load({
   .dsh-df-wide { grid-column: auto; }
   .dsh-df-project-actions { width: 100%; }
   .dsh-df-project-actions .dsh-df-button { flex: 1 1 auto; }
+  .dsh-df-metrics { grid-template-columns: 1fr; }
+  .dsh-df-summary-row { grid-template-columns: 1fr; gap: 2px; }
 }
 `
 
     function messageOf(error) {
       return error instanceof Error ? error.message : String(error)
+    }
+
+    function formatCount(value) {
+      return Number(value || 0).toLocaleString()
+    }
+
+    function focusFirstError(errors, ids) {
+      if (typeof document === 'undefined') return
+      for (const key of Object.keys(errors)) {
+        const id = ids[key]
+        if (!id) continue
+        const node = document.getElementById(id)
+        if (node && typeof node.focus === 'function') {
+          node.focus()
+          return
+        }
+      }
     }
 
     function safeStorageGet(key) {
@@ -835,6 +1078,82 @@ window.__ModuleLoader__.load({
           colorScheme: form.colorScheme === 'dark' ? 'dark' : 'light',
         },
       }
+    }
+
+    function parseMappingInput(mapping, t) {
+      const errors = {}
+      const parseActions = (field) => {
+        const text = mapping[field].trim()
+        if (text === '') return undefined
+        let value
+        try {
+          value = JSON.parse(text)
+        } catch (error) {
+          errors[field] = `${t('invalidJson')}: ${messageOf(error)}`
+          return undefined
+        }
+        if (!Array.isArray(value)) {
+          errors[field] = t('actionsMustBeArray')
+          return undefined
+        }
+        const valid = value.every((item) => {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return false
+          if (!ACTION_TYPES.has(item.type)) return false
+          const hasSelector = typeof item.selector === 'string' && item.selector.trim() !== ''
+          if (['click', 'fill', 'waitFor'].includes(item.type) && !hasSelector) return false
+          if (item.type === 'press' && (typeof item.key !== 'string' || item.key === '')) return false
+          if (item.type === 'waitFor' && item.state !== undefined && !ACTION_STATES.has(item.state)) return false
+          return true
+        })
+        if (!valid) {
+          errors[field] = t('actionsInvalid')
+          return undefined
+        }
+        return value
+      }
+      const designActions = parseActions('designActions')
+      const appActions = parseActions('appActions')
+      return {
+        errors,
+        values: {
+          designSelector: mapping.designSelector.trim(),
+          appSelector: mapping.appSelector.trim(),
+          designActions,
+          appActions,
+        },
+      }
+    }
+
+    function checkResultIsValid(payload) {
+      return payload !== null
+        && typeof payload === 'object'
+        && typeof payload.reportPath === 'string'
+        && typeof payload.reportUrl === 'string'
+        && typeof payload.summary === 'string'
+        && typeof payload.differencePercent === 'number'
+        && Array.isArray(payload.warnings)
+    }
+
+    async function requestCheck(payload) {
+      const response = await fetch(CHECK_ROUTE, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const text = await response.text()
+      let parsed
+      try {
+        parsed = text === '' ? undefined : JSON.parse(text)
+      } catch {
+        parsed = undefined
+      }
+      if (!response.ok) {
+        const error = new Error(parsed?.message || `${response.status} ${response.statusText}`)
+        if (typeof parsed?.code === 'string') error.code = parsed.code
+        throw error
+      }
+      return parsed
     }
 
     async function requestConfig(method, projectRoot, config, revision) {
@@ -934,13 +1253,14 @@ window.__ModuleLoader__.load({
         error ? h('p', { className: 'dsh-df-field-error', id: errorId, role: 'alert' }, error) : null)
     }
 
-    function Button({ children, onClick, disabled = false, primary = false, danger = false, autoFocus = false }) {
+    function Button({ children, onClick, disabled = false, primary = false, danger = false, autoFocus = false, ...rest }) {
       return h('button', {
         type: 'button',
         className: `dsh-df-button${primary ? ' dsh-df-button-primary' : ''}${danger ? ' dsh-df-button-danger' : ''}`,
         onClick,
         disabled,
         autoFocus,
+        ...rest,
       }, children)
     }
 
@@ -1159,6 +1479,25 @@ window.__ModuleLoader__.load({
       const [envGateOpen, setEnvGateOpen] = React.useState(true)
       const envSequence = React.useRef(0)
       const envStarted = React.useRef(false)
+      const [step, setStep] = React.useState(1)
+      const [mapping, setMapping] = React.useState({
+        designSelector: '',
+        appSelector: '',
+        designActions: '',
+        appActions: '',
+      })
+      const [mappingErrors, setMappingErrors] = React.useState({})
+      const [runPhase, setRunPhase] = React.useState('idle')
+      const [runResult, setRunResult] = React.useState(null)
+      const [runError, setRunError] = React.useState('')
+      const pageRef = React.useRef(null)
+      const previousStep = React.useRef(1)
+
+      const resetRun = () => {
+        setRunPhase('idle')
+        setRunResult(null)
+        setRunError('')
+      }
 
       const checkEnvironment = async () => {
         const sequence = envSequence.current + 1
@@ -1197,6 +1536,7 @@ window.__ModuleLoader__.load({
         const sequence = requestSequence.current + 1
         requestSequence.current = sequence
         setBusy('loading')
+        resetRun()
         setPendingDiscard(null)
         setLoadNotice(null)
         setSaveNotice(null)
@@ -1254,6 +1594,7 @@ window.__ModuleLoader__.load({
         setPendingDiscard(null)
         if (Object.keys(validation.errors).length > 0) {
           setSaveNotice({ kind: 'error', text: t('fixFields') })
+          focusFirstError(validation.errors, ENTRY_FIELD_IDS)
           return
         }
         setBusy('saving')
@@ -1292,6 +1633,24 @@ window.__ModuleLoader__.load({
         envStarted.current = true
         void checkEnvironment()
       }, [])
+
+      React.useEffect(() => {
+        const node = pageRef.current
+        if (node && typeof node.scrollTo === 'function') node.scrollTo({ top: 0 })
+        if (previousStep.current !== step && typeof document !== 'undefined') {
+          const title = document.getElementById(`dsh-df-step-title-${step}`)
+          if (title && typeof title.focus === 'function') title.focus({ preventScroll: true })
+        }
+        previousStep.current = step
+      }, [step])
+
+      React.useEffect(() => {
+        if (runPhase !== 'done' || typeof document === 'undefined') return
+        const title = document.getElementById('dsh-df-result-title')
+        if (!title) return
+        if (typeof title.scrollIntoView === 'function') title.scrollIntoView({ block: 'nearest' })
+        if (typeof title.focus === 'function') title.focus({ preventScroll: true })
+      }, [runPhase])
 
       const rootFilled = projectRoot.trim() !== ''
       const configActive = useConfig && rootFilled
@@ -1353,6 +1712,7 @@ window.__ModuleLoader__.load({
         setLoadNotice(null)
         setSaveNotice(null)
         setPendingDiscard(null)
+        resetRun()
       }
 
       const toggleConfig = (next) => {
@@ -1363,6 +1723,83 @@ window.__ModuleLoader__.load({
         setLoadNotice(null)
         setSaveNotice(null)
         setFieldErrors({})
+        resetRun()
+      }
+
+      const setMappingField = (key) => (event) => {
+        const value = event.target.value
+        setMapping((previous) => ({ ...previous, [key]: value }))
+        setMappingErrors((previous) => {
+          if (!(key in previous)) return previous
+          const next = { ...previous }
+          delete next[key]
+          return next
+        })
+        resetRun()
+      }
+
+      const goToPages = () => {
+        if (busy !== '' || (configActive && !isLoaded)) return
+        const validation = validateForm(form, t)
+        setFieldErrors(validation.errors)
+        setPendingDiscard(null)
+        if (Object.keys(validation.errors).length > 0) {
+          setSaveNotice({ kind: 'error', text: t('fixFields') })
+          focusFirstError(validation.errors, ENTRY_FIELD_IDS)
+          return
+        }
+        setSaveNotice(null)
+        setStep(2)
+      }
+
+      const goToEntry = () => {
+        if (runPhase === 'running') return
+        setStep(1)
+      }
+
+      const goToCompare = () => {
+        if (runPhase === 'running') return
+        const parsed = parseMappingInput(mapping, t)
+        setMappingErrors(parsed.errors)
+        if (Object.keys(parsed.errors).length > 0) {
+          focusFirstError(parsed.errors, MAPPING_FIELD_IDS)
+          return
+        }
+        setStep(3)
+      }
+
+      const runCheck = async () => {
+        if (runPhase === 'running' || busy !== '' || envPhase !== 'ready') return
+        const validation = validateForm(form, t)
+        setFieldErrors(validation.errors)
+        const parsed = parseMappingInput(mapping, t)
+        setMappingErrors(parsed.errors)
+        if (Object.keys(validation.errors).length > 0 || Object.keys(parsed.errors).length > 0) {
+          setRunResult(null)
+          setRunError(t('fixFields'))
+          setRunPhase('error')
+          return
+        }
+        setRunPhase('running')
+        setRunError('')
+        setRunResult(null)
+        try {
+          const payload = await requestCheck({
+            projectRoot: configActive ? projectRoot.trim() : '',
+            config: validation.patch,
+            designSelector: parsed.values.designSelector,
+            appSelector: parsed.values.appSelector,
+            designActions: parsed.values.designActions,
+            appActions: parsed.values.appActions,
+          })
+          if (!checkResultIsValid(payload)) throw new Error(t('runInvalidResponse'))
+          setRunResult(payload)
+          setRunPhase('done')
+        } catch (error) {
+          setRunResult(null)
+          setRunError(`${t('runFailed')}: ${messageOf(error)}`)
+          setRunPhase('error')
+        }
       }
 
       const loadNoticeView = loadNotice
@@ -1378,7 +1815,7 @@ window.__ModuleLoader__.load({
           ? t('switchHint')
           : t('chosenNotLoaded')
       const gateView = useConfig && !isLoaded && loadNotice === null && busy !== 'loading'
-        ? h('p', { className: 'dsh-df-gate' }, gateText)
+        ? h('p', { className: 'dsh-df-gate', id: 'dsh-df-entry-gate' }, gateText)
         : null
       const discardTarget = pendingDiscard === null
         ? ''
@@ -1399,17 +1836,15 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-df-confirm-actions' },
             h(Button, { onClick: () => setPendingDiscard(null) }, t('discardCancel')),
             h(Button, { onClick: confirmDiscard, danger: true }, t('discardContinue'))))
-      const saveStatus = configActive
-        ? saveNotice
-          ? {
-            text: saveNotice.text,
-            className: saveNotice.kind === 'error' ? ' is-error' : saveNotice.kind === 'success' ? ' is-success' : '',
-            role: saveNotice.kind === 'error' ? 'alert' : 'status',
-          }
-          : dirty
-            ? { text: t('unsaved'), className: ' is-warn', role: 'status' }
-            : { text: '', className: '', role: 'status' }
-        : { text: '', className: '', role: 'status' }
+      const saveStatus = saveNotice
+        ? {
+          text: saveNotice.text,
+          className: saveNotice.kind === 'error' ? ' is-error' : saveNotice.kind === 'success' ? ' is-success' : '',
+          role: saveNotice.kind === 'error' ? 'alert' : 'status',
+        }
+        : configActive && dirty
+          ? { text: t('unsaved'), className: ' is-warn', role: 'status' }
+          : { text: '', className: '', role: 'status' }
       const envStatusText = envPhase === 'ready'
         ? `${t('envReadySummary')}${envReport && typeof envReport.browserChannel === 'string'
           ? ` · ${t('envChannel')}: ${envReport.browserChannel}`
@@ -1437,7 +1872,24 @@ window.__ModuleLoader__.load({
           ? null
           : h(Button, { onClick: () => { void checkEnvironment() } }, t('envRetry')))
 
-      return h('div', { className: 'dsh-df-page' },
+      const mappingPreview = parseMappingInput(mapping, t)
+      const designActionCount = Array.isArray(mappingPreview.values.designActions)
+        ? mappingPreview.values.designActions.length
+        : 0
+      const appActionCount = Array.isArray(mappingPreview.values.appActions)
+        ? mappingPreview.values.appActions.length
+        : 0
+      const selectorSummary = `${t('compareDesign')}: ${mappingPreview.values.designSelector || t('compareWholePage')} · ${t('compareApp')}: ${mappingPreview.values.appSelector || t('compareWholePage')}`
+      const actionsSummary = designActionCount === 0 && appActionCount === 0
+        ? t('compareNoActions')
+        : `${t('compareDesign')}: ${designActionCount} · ${t('compareApp')}: ${appActionCount}`
+      const resultWarnings = runResult && Array.isArray(runResult.warnings) ? runResult.warnings : []
+      const resultRegions = runResult && Array.isArray(runResult.topRegions) ? runResult.topRegions : []
+      const summaryRow = (label, value) => h('div', { className: 'dsh-df-summary-row', key: label },
+        h('span', { className: 'dsh-df-summary-label' }, label),
+        h('span', { className: 'dsh-df-summary-value' }, value))
+
+      return h('div', { className: 'dsh-df-page', ref: pageRef },
         h('style', null, CSS),
         h(EnvironmentGate, {
           open: envGateOpen,
@@ -1456,23 +1908,31 @@ window.__ModuleLoader__.load({
           envSummary,
 
           h('ol', { className: 'dsh-df-steps', 'aria-label': t('flowLabel') },
-            STEPS.map((step, index) => {
-              const available = step.key === 'stepEntry'
+            STEPS.map((stepDef, index) => {
+              const current = step === index + 1
+              const done = step > index + 1
               return h('li', {
-                key: step.key,
-                className: `dsh-df-step${index === 0 ? ' is-current' : ''}`,
-                'aria-current': index === 0 ? 'step' : undefined,
+                key: stepDef.key,
+                className: `dsh-df-step${current ? ' is-current' : ''}${done ? ' is-done' : ''}`,
+                'aria-current': current ? 'step' : undefined,
               },
               h('span', { className: 'dsh-df-step-no' }, String(index + 1)),
-              h('span', null, t(step.key)),
-              available
-                ? null
-                : h('span', { className: 'dsh-df-step-soon' }, t('stepSoon')))
+              h('span', null, t(stepDef.key)),
+              done
+                ? h('span', {
+                  className: 'dsh-df-step-done',
+                  'aria-label': t('stepDone'),
+                }, '✓')
+                : null)
             })),
 
-          h('section', { className: 'dsh-df-card', 'aria-busy': busy !== '' },
+          step === 1 ? h('section', { className: 'dsh-df-card', 'aria-busy': busy !== '' },
             h('div', { className: 'dsh-df-card-head' },
-              h('h2', { className: 'dsh-df-card-title' }, t('projectTitle')),
+              h('h2', {
+                id: 'dsh-df-step-title-1',
+                className: 'dsh-df-card-title',
+                tabIndex: -1,
+              }, t('projectTitle')),
               h('span', { className: 'dsh-df-card-index' }, '01 / 03')),
             h('p', { className: 'dsh-df-copy' }, t('projectIntro')),
 
@@ -1521,6 +1981,7 @@ window.__ModuleLoader__.load({
                         'aria-required': true,
                         onChange: (event) => {
                           setProjectRoot(event.target.value)
+                          resetRun()
                           setFieldErrors({})
                           setLoadNotice(null)
                           setSaveNotice(null)
@@ -1685,23 +2146,213 @@ window.__ModuleLoader__.load({
                 h('option', { value: 'light' }, t('lightLabel')),
                 h('option', { value: 'dark' }, t('darkLabel')))))),
 
-            useConfig
-              ? h('div', { className: 'dsh-df-actions' },
-                h('span', {
-                  className: `dsh-df-status${saveStatus.className}`,
-                  role: saveStatus.role,
-                  'aria-live': 'polite',
-                }, saveStatus.text),
-                h(Button, {
+            h('div', { className: 'dsh-df-actions' },
+              h('span', {
+                className: `dsh-df-status${saveStatus.className}`,
+                role: saveStatus.role,
+                'aria-live': 'polite',
+              }, saveStatus.text),
+              useConfig
+                ? h(Button, {
                   onClick: save,
                   disabled: busy !== '' || !isLoaded,
-                  primary: true,
-                }, busy === 'saving' ? t('saving') : t('saveButton')))
-              : null),
+                }, busy === 'saving' ? t('saving') : t('saveButton'))
+                : null,
+              h(Button, {
+                onClick: goToPages,
+                disabled: busy !== '' || (configActive && !isLoaded),
+                primary: true,
+                'aria-describedby': gateView ? 'dsh-df-entry-gate' : undefined,
+              }, t('nextPages'))))
+          : null,
 
-          h('aside', { className: 'dsh-df-next' },
-            h('h2', { className: 'dsh-df-next-title' }, t('nextTitle')),
-            h('p', { className: 'dsh-df-next-copy' }, t('nextBody')))))
+          step === 2 ? h('section', { className: 'dsh-df-card', 'aria-busy': runPhase === 'running' },
+            h('div', { className: 'dsh-df-card-head' },
+              h('h2', {
+                id: 'dsh-df-step-title-2',
+                className: 'dsh-df-card-title',
+                tabIndex: -1,
+              }, t('pagesTitle')),
+              h('span', { className: 'dsh-df-card-index' }, '02 / 03')),
+            h('p', { className: 'dsh-df-copy' }, t('pagesIntro')),
+            h('div', { className: 'dsh-df-group' },
+              h('div', { className: 'dsh-df-grid' },
+                h(Field, {
+                  id: 'dsh-df-design-selector',
+                  label: t('designSelectorLabel'),
+                  help: t('selectorHelp'),
+                  error: mappingErrors.designSelector,
+                  wide: true,
+                }, h('input', {
+                  id: 'dsh-df-design-selector',
+                  className: 'dsh-df-input',
+                  type: 'text',
+                  value: mapping.designSelector,
+                  placeholder: t('selectorPlaceholder'),
+                  disabled: runPhase === 'running',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: setMappingField('designSelector'),
+                })),
+                h(Field, {
+                  id: 'dsh-df-app-selector',
+                  label: t('appSelectorLabel'),
+                  help: t('selectorHelp'),
+                  error: mappingErrors.appSelector,
+                  wide: true,
+                }, h('input', {
+                  id: 'dsh-df-app-selector',
+                  className: 'dsh-df-input',
+                  type: 'text',
+                  value: mapping.appSelector,
+                  placeholder: t('selectorPlaceholder'),
+                  disabled: runPhase === 'running',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: setMappingField('appSelector'),
+                })),
+                h(Field, {
+                  id: 'dsh-df-design-actions',
+                  label: t('designActionsLabel'),
+                  help: t('actionsHelp'),
+                  error: mappingErrors.designActions,
+                  wide: true,
+                }, h('textarea', {
+                  id: 'dsh-df-design-actions',
+                  className: 'dsh-df-input dsh-df-textarea',
+                  rows: 4,
+                  value: mapping.designActions,
+                  placeholder: t('actionsPlaceholder'),
+                  disabled: runPhase === 'running',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: setMappingField('designActions'),
+                })),
+                h(Field, {
+                  id: 'dsh-df-app-actions',
+                  label: t('appActionsLabel'),
+                  help: t('actionsHelp'),
+                  error: mappingErrors.appActions,
+                  wide: true,
+                }, h('textarea', {
+                  id: 'dsh-df-app-actions',
+                  className: 'dsh-df-input dsh-df-textarea',
+                  rows: 4,
+                  value: mapping.appActions,
+                  placeholder: t('actionsPlaceholder'),
+                  disabled: runPhase === 'running',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: setMappingField('appActions'),
+                })))),
+            h('div', { className: 'dsh-df-actions' },
+              h(Button, {
+                onClick: goToEntry,
+                disabled: runPhase === 'running',
+              }, t('previousStep')),
+              h(Button, {
+                onClick: goToCompare,
+                disabled: runPhase === 'running',
+                primary: true,
+              }, t('nextCompare'))))
+          : null,
+
+          step === 3 ? h('section', { className: 'dsh-df-card', 'aria-busy': runPhase === 'running' },
+            h('div', { className: 'dsh-df-card-head' },
+              h('h2', {
+                id: 'dsh-df-step-title-3',
+                className: 'dsh-df-card-title',
+                tabIndex: -1,
+              }, t('compareTitle')),
+              h('span', { className: 'dsh-df-card-index' }, '03 / 03')),
+            h('p', { className: 'dsh-df-copy' }, t('compareIntro')),
+            h('div', { className: 'dsh-df-summary' },
+              summaryRow(t('compareDesign'), form.designUrl.trim()),
+              summaryRow(t('compareApp'), form.appUrl.trim()),
+              summaryRow(t('compareCapture'), `${form.width} × ${form.height} · ${form.locale.trim()} · ${form.colorScheme === 'dark' ? t('darkLabel') : t('lightLabel')}`),
+              summaryRow(t('compareSelectors'), selectorSummary),
+              summaryRow(t('compareActions'), actionsSummary)),
+            !configActive
+              ? h('p', { className: 'dsh-df-notice' }, t('runInlineHint'))
+              : isLoaded && dirty
+                ? h('p', { className: 'dsh-df-notice' }, t('runUnsavedHint'))
+                : null,
+            envPhase !== 'ready'
+              ? h('p', { className: 'dsh-df-notice is-error' }, envPhase === 'checking' ? t('runEnvChecking') : t('runEnvNotReady'))
+              : null,
+            h('div', { className: 'dsh-df-actions' },
+              h('span', {
+                className: `dsh-df-status${runPhase === 'error' ? ' is-error' : runPhase === 'done' ? ' is-success' : ''}`,
+                role: runPhase === 'error' ? 'alert' : 'status',
+                'aria-live': 'polite',
+              }, runPhase === 'running'
+                ? t('runStarting')
+                : runPhase === 'error'
+                  ? runError
+                  : runPhase === 'done'
+                    ? t('runDone')
+                    : ''),
+              h(Button, {
+                onClick: goToPages,
+                disabled: runPhase === 'running',
+              }, t('previousStep')),
+              h(Button, {
+                onClick: runCheck,
+                disabled: runPhase === 'running' || envPhase !== 'ready' || busy !== '',
+                primary: true,
+              }, runPhase === 'running' ? t('runningButton') : runPhase === 'done' ? t('rerunButton') : t('runButton'))),
+            runPhase === 'done' && runResult !== null
+              ? h('div', { className: 'dsh-df-result' },
+                h('h3', {
+                  id: 'dsh-df-result-title',
+                  className: 'dsh-df-result-title',
+                  tabIndex: -1,
+                }, t('resultTitle')),
+                h('div', { className: 'dsh-df-metrics' },
+                  h('div', { className: 'dsh-df-metric' },
+                    h('span', { className: 'dsh-df-metric-label' }, t('resultDifference')),
+                    h('strong', { className: 'dsh-df-metric-value' },
+                      `${formatCount(runResult.changedPixels)} / ${formatCount(runResult.totalPixels)}`),
+                    h('span', { className: 'dsh-df-metric-sub' }, `${runResult.differencePercent}%`)),
+                  h('div', { className: 'dsh-df-metric' },
+                    h('span', { className: 'dsh-df-metric-label' }, t('resultRegions')),
+                    h('strong', { className: 'dsh-df-metric-value' }, formatCount(runResult.regionCount))),
+                  h('div', { className: 'dsh-df-metric' },
+                    h('span', { className: 'dsh-df-metric-label' }, t('resultStyleFindings')),
+                    h('strong', { className: 'dsh-df-metric-value' }, formatCount(runResult.styleFindingCount)))),
+                h('p', { className: 'dsh-df-result-summary' }, runResult.summary),
+                resultWarnings.length > 0
+                  ? h('div', { className: 'dsh-df-result-group' },
+                    h('h4', { className: 'dsh-df-result-subtitle' }, t('resultWarnings')),
+                    h('ul', { className: 'dsh-df-result-list' },
+                      resultWarnings.map((warning, index) => h('li', { key: `warning-${index}` }, warning))))
+                  : null,
+                resultRegions.length > 0
+                  ? h('div', { className: 'dsh-df-result-group' },
+                    h('h4', { className: 'dsh-df-result-subtitle' }, t('regionsTitle')),
+                    h('ul', { className: 'dsh-df-result-list' },
+                      resultRegions.map((region) => h('li', { key: String(region.id) },
+                        h('code', { className: 'dsh-df-result-region' },
+                          `#${region.id} · (${region.x}, ${region.y}) · ${region.width}×${region.height} · ${formatCount(region.changedPixels)} px`),
+                        region.appSelector || region.designSelector
+                          ? h('span', { className: 'dsh-df-result-candidates' },
+                            [
+                              region.appSelector ? `${t('compareApp')}: ${region.appSelector}` : '',
+                              region.designSelector ? `${t('compareDesign')}: ${region.designSelector}` : '',
+                            ].filter(Boolean).join(' · '))
+                          : null))))
+                  : null,
+                h('div', { className: 'dsh-df-report-row' },
+                  h('span', { className: 'dsh-df-result-label' }, t('resultReport')),
+                  h('code', { className: 'dsh-df-path' }, runResult.reportPath),
+                  h('a', {
+                    className: 'dsh-df-link',
+                    href: runResult.reportUrl,
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                  }, t('viewReport'))))
+              : null)
+          : null))
     }
 
     function apply(ctx) {

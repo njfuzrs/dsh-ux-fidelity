@@ -10,6 +10,7 @@ import { comparePages } from './engine.js'
 import { assertEnvironmentReady, checkEnvironment, renderEnvironmentResult } from './environment.js'
 import { readProjectConfig, saveProjectConfig } from './project-config.js'
 import { registerProjectRoutes } from './routes.js'
+import { summarizeCheckResult } from './summarize-result.js'
 
 export const name = 'dsh-ux-fidelity'
 export const inject = ['tools']
@@ -334,7 +335,11 @@ const ENVIRONMENT_RESULT_SCHEMA = {
 export function apply(ctx, rawConfig) {
   const config = resolveConfig(rawConfig)
   const active = new Set()
-  registerProjectRoutes(ctx, { threshold: config.threshold, browserChannel: config.browserChannel })
+  registerProjectRoutes(ctx, {
+    threshold: config.threshold,
+    browserChannel: config.browserChannel,
+    defaultReportRoot: () => workspaceFor(ctx),
+  })
 
   ctx.effect(() => {
     return () => {
@@ -407,7 +412,7 @@ function createTool(ctx, config, active) {
       const entry = { controller, done }
       active.add(entry)
       try {
-        return toOutput(await done)
+        return summarizeCheckResult(await done)
       } finally {
         active.delete(entry)
       }
@@ -474,40 +479,6 @@ function createEnvironmentTool(config) {
     async execute() {
       return await checkEnvironment({ browserChannel: config.browserChannel })
     },
-  }
-}
-
-function toOutput(result) {
-  return {
-    reportPath: result.reportPath,
-    differencePercent: result.diff.differencePercent,
-    changedPixels: result.diff.changedPixels,
-    totalPixels: result.diff.totalPixels,
-    regionCount: result.diff.regionCount,
-    shownRegionCount: result.diff.shownRegionCount,
-    styleFindingCount: result.styleFindingCount,
-    summary: result.summary,
-    warnings: result.warnings,
-    styleFindings: result.styleFindings.slice(0, 5).map((finding) => ({
-      text: finding.text,
-      appSelector: finding.app.selector,
-      designSelector: finding.design.selector,
-      differences: finding.styleDiffs.slice(0, 5).map((difference) => ({
-        property: difference.property,
-        design: displayStyleValue(difference.design),
-        app: displayStyleValue(difference.app),
-      })),
-    })),
-    topRegions: result.regions.slice(0, 5).map((region) => ({
-      id: region.id,
-      x: region.bbox.x,
-      y: region.bbox.y,
-      width: region.bbox.width,
-      height: region.bbox.height,
-      changedPixels: region.changedPixels,
-      appSelector: region.appCandidates?.[0]?.selector || '',
-      designSelector: region.designCandidates?.[0]?.selector || '',
-    })),
   }
 }
 
@@ -578,10 +549,6 @@ function renderSetupResult(_args, value) {
 
 function inlineCode(value) {
   return String(value).replace(/`/g, "'")
-}
-
-function displayStyleValue(value) {
-  return value === null || value === undefined ? '' : String(value)
 }
 
 function formatNumber(value) {

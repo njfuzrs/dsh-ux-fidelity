@@ -4,17 +4,34 @@
  * second copy of the config rules.
  */
 
+import { readFile } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+
+import { comparePages, normalizeActions } from './engine.js'
 import {
+  assertEntryAddresses,
+  normalizeConfig,
   readProjectConfig,
+  resolveProjectRoot,
   saveProjectConfig,
   SetupError,
 } from './project-config.js'
-import { checkEnvironment } from './environment.js'
+import { assertEnvironmentReady, checkEnvironment } from './environment.js'
+import { summarizeCheckResult } from './summarize-result.js'
 
 export const ROUTE_PREFIX = '/dsh-ux-fidelity/api'
 const CONFIG_ROUTE = `${ROUTE_PREFIX}/config`
 const ENVIRONMENT_ROUTE = `${ROUTE_PREFIX}/environment`
+const CHECK_ROUTE = `${ROUTE_PREFIX}/check`
+const REPORT_ROUTE_PREFIX = `${ROUTE_PREFIX}/report/`
 const BODY_LIMIT_BYTES = 64 * 1024
+const REPORT_FILES = new Map([
+  ['report.html', 'text/html; charset=utf-8'],
+  ['result.json', 'application/json; charset=utf-8'],
+  ['design.png', 'image/png'],
+  ['app.png', 'image/png'],
+  ['diff.png', 'image/png'],
+])
 
 /**
  * @param {import('@deepseek-ai/cordis').Context} ctx
@@ -22,6 +39,9 @@ const BODY_LIMIT_BYTES = 64 * 1024
  *   threshold?: number,
  *   browserChannel?: string,
  *   checkEnvironment?: typeof checkEnvironment,
+ *   assertEnvironment?: (options: { browserChannel: string }) => Promise<void>,
+ *   runCheck?: typeof comparePages,
+ *   defaultReportRoot?: string | (() => string | Promise<string>),
  * }} options
  */
 export function registerProjectRoutes(ctx, options = {}) {
@@ -56,6 +76,21 @@ async function handleRequest(req, res, peer, options) {
           : 'chrome',
       })
       sendJson(res, 200, report)
+      return
+    }
+
+    if (pathname === CHECK_ROUTE) {
+      if (req.method !== 'POST') {
+        res.writeHead(405, { allow: 'POST', 'content-type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 POST。' }))
+        return
+      }
+      await handleCheck(req, res, options)
+      return
+    }
+
+    if (pathname.startsWith(REPORT_ROUTE_PREFIX)) {
+      await handleReport(req, res, pathname)
       return
     }
 
@@ -105,12 +140,168 @@ async function handleRequest(req, res, peer, options) {
     res.writeHead(405, { allow: 'GET, POST', 'content-type': 'application/json; charset=utf-8' })
     res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 GET 和 POST。' }))
   } catch (error) {
+    if (error?.code === 'environment-not-ready') {
+      sendJson(res, 503, { code: 'environment-not-ready', message: errorMessage(error) })
+      return
+    }
     const status = error instanceof SetupError ? error.status : 500
     sendJson(res, status, {
       code: error instanceof SetupError ? error.code : 'internal-error',
       message: errorMessage(error),
     })
   }
+}
+
+async function handleCheck(req, res, options) {
+  const body = await readJsonBody(req)
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new SetupError('invalid-body', '请求体必须是一个对象。')
+  }
+  const config = normalizeConfig(body.config, { threshold: options.threshold })
+  assertEntryAddresses(config)
+  let designActions
+  let appActions
+  try {
+    designActions = normalizeActions(body.designActions, 'designActions')
+    appActions = normalizeActions(body.appActions, 'appActions')
+  } catch (error) {
+    throw new SetupError('actions-invalid', errorMessage(error), 400)
+  }
+  const designSelector = readSelector(body.designSelector, 'designSelector')
+  const appSelector = readSelector(body.appSelector, 'appSelector')
+  const reportRoot = await resolveReportRoot(body.projectRoot, options)
+  const browserChannel = channelOf(options)
+  const assertEnvironment = typeof options.assertEnvironment === 'function'
+    ? options.assertEnvironment
+    : assertEnvironmentReady
+  const runCheck = typeof options.runCheck === 'function' ? options.runCheck : comparePages
+
+  await assertEnvironment({ browserChannel })
+
+  const controller = new AbortController()
+  const canAbort = typeof res.on === 'function' && typeof res.off === 'function'
+  const onClose = () => {
+    if (!res.writableEnded) controller.abort()
+  }
+  if (canAbort) res.on('close', onClose)
+  let result
+  try {
+    result = await runCheck({
+      designUrl: config.designUrl,
+      appUrl: config.appUrl,
+      designSelector,
+      appSelector,
+      designActions,
+      appActions,
+      width: config.width,
+      height: config.height,
+      threshold: config.threshold,
+      locale: config.locale,
+      colorScheme: config.colorScheme,
+      browserChannel,
+      reportRoot,
+      signal: controller.signal,
+    })
+  } finally {
+    if (canAbort) res.off('close', onClose)
+  }
+
+  const reportDir = dirname(String(result.reportPath))
+  const reportUrl = `${REPORT_ROUTE_PREFIX}${Buffer.from(reportDir).toString('base64url')}/report.html`
+  sendJson(res, 200, { ...summarizeCheckResult(result), reportUrl })
+}
+
+async function handleReport(req, res, pathname) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { allow: 'GET', 'content-type': 'application/json; charset=utf-8' })
+    res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 GET。' }))
+    return
+  }
+  const rest = pathname.slice(REPORT_ROUTE_PREFIX.length)
+  const slash = rest.indexOf('/')
+  if (slash <= 0) {
+    sendJson(res, 404, { code: 'not-found', message: '报告文件不存在。' })
+    return
+  }
+  const token = rest.slice(0, slash)
+  const file = rest.slice(slash + 1)
+  const contentType = REPORT_FILES.get(file)
+  if (contentType === undefined) {
+    sendJson(res, 404, { code: 'not-found', message: '报告文件不存在。' })
+    return
+  }
+  const runDir = decodeReportToken(token)
+  if (runDir === null) {
+    sendJson(res, 404, { code: 'not-found', message: '报告文件不存在。' })
+    return
+  }
+  const reportDir = resolve(runDir)
+  if (basename(dirname(reportDir)) !== 'dsh-ux-fidelity-reports') {
+    sendJson(res, 404, { code: 'not-found', message: '报告文件不存在。' })
+    return
+  }
+
+  let data
+  try {
+    data = await readFile(join(reportDir, file))
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
+      sendJson(res, 404, { code: 'not-found', message: '报告文件不存在。' })
+      return
+    }
+    throw new SetupError('report-read-failed', `读取报告失败：${errorMessage(error)}`, 500)
+  }
+  const headers = {
+    'content-type': contentType,
+    'cache-control': 'no-store',
+    'content-length': data.length,
+    'x-content-type-options': 'nosniff',
+  }
+  if (file === 'report.html') {
+    headers['content-security-policy'] = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"
+  }
+  res.writeHead(200, headers)
+  res.end(data)
+}
+
+function decodeReportToken(token) {
+  if (token.length === 0 || token.length > 4096) return null
+  const value = Buffer.from(token, 'base64url').toString('utf8')
+  if (value === '' || !isAbsolute(value)) return null
+  return value
+}
+
+function readSelector(value, field) {
+  if (value === undefined || value === null) return ''
+  if (typeof value !== 'string') {
+    throw new SetupError('check-invalid', `${field} 必须是字符串。`)
+  }
+  return value.trim()
+}
+
+async function resolveReportRoot(projectRootValue, options) {
+  let fallbackInput = options.defaultReportRoot
+  if (typeof fallbackInput === 'function') {
+    try {
+      fallbackInput = await fallbackInput()
+    } catch {
+      fallbackInput = ''
+    }
+  }
+  const fallback = typeof fallbackInput === 'string' && fallbackInput.trim() !== ''
+    ? resolve(fallbackInput)
+    : process.cwd()
+  if (typeof projectRootValue !== 'string' || projectRootValue.trim() === '') {
+    return join(fallback, 'dsh-ux-fidelity-reports')
+  }
+  const root = await resolveProjectRoot(projectRootValue)
+  return join(root, 'dsh-ux-fidelity-reports')
+}
+
+function channelOf(options) {
+  return typeof options.browserChannel === 'string' && options.browserChannel.trim() !== ''
+    ? options.browserChannel.trim()
+    : 'chrome'
 }
 
 async function readJsonBody(req) {

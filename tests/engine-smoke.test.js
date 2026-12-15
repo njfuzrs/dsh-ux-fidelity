@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { comparePages } from '../engine.js'
+import { summarizeCheckResult } from '../summarize-result.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const designUrl = join(root, 'fixtures/design.html')
@@ -50,6 +51,12 @@ test('comparePages writes a report for the fixture pages', { skip: !hasChrome &&
     const report = await readFile(result.reportPath, 'utf8')
     assert.ok(report.includes('样例标题'))
     assert.ok(report.includes('body'))
+
+    const summary = summarizeCheckResult(result)
+    assert.equal(summary.reportPath, result.reportPath)
+    assert.equal(summary.changedPixels, result.diff.changedPixels)
+    assert.equal(summary.topRegions.length, Math.min(5, result.regions.length))
+    assert.equal(summary.styleFindings.length, Math.min(5, result.styleFindings.length))
   } finally {
     await rm(reportRoot, { recursive: true, force: true })
   }

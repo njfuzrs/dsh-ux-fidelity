@@ -158,7 +158,7 @@ export async function saveProjectConfig(projectRoot, patch, options = {}) {
  * and must name an HTTP(S), file, or absolute-path resource.
  * @param {{ designUrl: string, appUrl: string }} config
  */
-function assertEntryAddresses(config) {
+export function assertEntryAddresses(config) {
   if (config.designUrl === '') {
     throw new SetupError('entry-required', '请先配置设计稿地址。')
   }

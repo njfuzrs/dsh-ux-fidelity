@@ -617,7 +617,7 @@ function pushIssueWarnings(warnings, label, issues) {
   }
 }
 
-function normalizeActions(value, key) {
+export function normalizeActions(value, key) {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) throw new Error(`${key} 必须是数组`)
   return value.map((raw, index) => {

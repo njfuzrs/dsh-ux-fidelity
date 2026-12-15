@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "设计还原度检查",
-    "description": "在 DSH 左侧边栏提供“设计还原度”页面：选择项目，保存设计稿和实现页面地址，并检查运行环境是否已安装 playwright-core 和可用浏览器。当前页面完成入口配置和环境就绪检查；Agent 可以用 design_fidelity_setup 读写项目配置，用 design_fidelity_environment 检查环境。design_fidelity_check 可传入两个地址做像素和计算样式对比并生成本地报告。它不会自动安装依赖、登录、启动服务或判断哪些差异是有意保留的。截图和报告保留在本机。"
+    "description": "在 DSH 左侧边栏提供“设计还原度”页面：选择项目，保存设计稿和实现页面地址，填写可选的比较区域与页面动作，运行像素和计算样式对比并查看本地报告。页面会先检查运行环境；Agent 可以用 design_fidelity_setup 读写项目配置，用 design_fidelity_environment 检查环境，用 design_fidelity_check 直接运行对比。它不会自动安装依赖、登录、启动服务或判断哪些差异是有意保留的。截图和报告保留在本机。"
   }
 }
