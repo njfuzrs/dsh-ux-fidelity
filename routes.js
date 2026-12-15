@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
 import { comparePages, normalizeActions } from './engine.js'
+import { checkEntryAddresses } from './entry-check.js'
 import { exploreDesign, normalizeExploreOptions, summarizeExploreResult } from './explore.js'
 import {
   assertEntryAddresses,
@@ -23,6 +24,7 @@ import { summarizeCheckResult } from './summarize-result.js'
 export const ROUTE_PREFIX = '/dsh-ux-fidelity/api'
 const CONFIG_ROUTE = `${ROUTE_PREFIX}/config`
 const ENVIRONMENT_ROUTE = `${ROUTE_PREFIX}/environment`
+const ENTRY_CHECK_ROUTE = `${ROUTE_PREFIX}/entry-check`
 const CHECK_ROUTE = `${ROUTE_PREFIX}/check`
 const EXPLORE_ROUTE = `${ROUTE_PREFIX}/explore`
 const REPORT_ROUTE_PREFIX = `${ROUTE_PREFIX}/report/`
@@ -41,6 +43,7 @@ const REPORT_FILES = new Map([
  *   threshold?: number,
  *   browserChannel?: string,
  *   checkEnvironment?: typeof checkEnvironment,
+ *   checkEntries?: typeof checkEntryAddresses,
  *   assertEnvironment?: (options: { browserChannel: string }) => Promise<void>,
  *   runCheck?: typeof comparePages,
  *   runExplore?: typeof exploreDesign,
@@ -89,6 +92,16 @@ async function handleRequest(req, res, peer, options) {
         return
       }
       await handleCheck(req, res, options)
+      return
+    }
+
+    if (pathname === ENTRY_CHECK_ROUTE) {
+      if (req.method !== 'POST') {
+        res.writeHead(405, { allow: 'POST', 'content-type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 POST。' }))
+        return
+      }
+      await handleEntryCheck(req, res, options)
       return
     }
 
@@ -163,6 +176,24 @@ async function handleRequest(req, res, peer, options) {
       message: errorMessage(error),
     })
   }
+}
+
+async function handleEntryCheck(req, res, options) {
+  const body = await readJsonBody(req)
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new SetupError('invalid-body', '请求体必须是一个对象。')
+  }
+  if (typeof body.designUrl !== 'string' || typeof body.appUrl !== 'string') {
+    throw new SetupError('entry-check-invalid', 'designUrl 和 appUrl 必须是字符串。')
+  }
+  const checkEntries = typeof options.checkEntries === 'function'
+    ? options.checkEntries
+    : checkEntryAddresses
+  const result = await checkEntries({
+    designUrl: body.designUrl,
+    appUrl: body.appUrl,
+  })
+  sendJson(res, 200, result)
 }
 
 async function handleCheck(req, res, options) {

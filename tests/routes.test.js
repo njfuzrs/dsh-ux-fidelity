@@ -8,6 +8,7 @@ import { Readable } from 'node:stream'
 import { ROUTE_PREFIX, registerProjectRoutes } from '../routes.js'
 
 const CONFIG_URL = `${ROUTE_PREFIX}/config`
+const ENTRY_CHECK_URL = `${ROUTE_PREFIX}/entry-check`
 const CHECK_URL = `${ROUTE_PREFIX}/check`
 const EXPLORE_URL = `${ROUTE_PREFIX}/explore`
 const OWNER = { principal: { kind: 'owner' } }
@@ -94,6 +95,50 @@ test('routes enforce owner access, path, and method', async () => {
   const wrongMethod = await request(route, { method: 'DELETE' })
   assert.equal(wrongMethod.status, 405)
   assert.equal(wrongMethod.headers.allow, 'GET, POST')
+})
+
+test('POST entry-check returns checker results and rejects other methods', async () => {
+  const calls = []
+  const [route] = registerRoutes({
+    checkEntries: async (input) => {
+      calls.push(input)
+      return {
+        ok: false,
+        entries: {
+          design: { ok: false, reason: 'file-missing' },
+          app: { ok: true, reason: 'ok' },
+        },
+      }
+    },
+  })
+
+  const wrongMethod = await request(route, { url: ENTRY_CHECK_URL })
+  assert.equal(wrongMethod.status, 405)
+  assert.equal(wrongMethod.headers.allow, 'POST')
+
+  const checked = await request(route, {
+    method: 'POST',
+    url: ENTRY_CHECK_URL,
+    body: JSON.stringify({
+      designUrl: '/tmp/missing.html',
+      appUrl: 'http://127.0.0.1:5173/page',
+    }),
+  })
+  assert.equal(checked.status, 200)
+  assert.equal(checked.json.ok, false)
+  assert.equal(checked.json.entries.design.reason, 'file-missing')
+  assert.deepEqual(calls, [{
+    designUrl: '/tmp/missing.html',
+    appUrl: 'http://127.0.0.1:5173/page',
+  }])
+
+  const invalid = await request(route, {
+    method: 'POST',
+    url: ENTRY_CHECK_URL,
+    body: JSON.stringify({ designUrl: 1, appUrl: 'http://127.0.0.1:5173/page' }),
+  })
+  assert.equal(invalid.status, 400)
+  assert.equal(invalid.json.code, 'entry-check-invalid')
 })
 
 test('GET and POST round-trip config with revision checks', async () => {
