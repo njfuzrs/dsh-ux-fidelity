@@ -25,18 +25,64 @@ export async function analysisOptions(input, { browserChannel, reportRoot, thres
   return { ...limits, appUrl: config.appUrl, browserChannel, reportRoot, threshold: config.threshold, modelAssist, pairingModel }
 }
 
+function countOf(value) {
+  return Number.isInteger(value) && value >= 0 ? value : 0
+}
+
 function sideResult(result) {
   const limits = result.truncated || {}
+  const stats = result.stats || {}
+  const issues = result.issues || {}
   const states = result.states.map((state) => ({
     ...state,
     replayable: state.replayable !== false && !!state.screenshot && !state.semantic?.loadError,
   }))
+  const loadErrorCount = states.filter((state) => state.semantic?.loadError).length
   const incomplete = limits.timedOut || limits.reachedMaxDepth || limits.reachedMaxStates || limits.reachedActionLimit || limits.reachedScanLimit
-    || states.some((state) => !state.replayable) || result.stats?.clickFailureCount > 0 || result.stats?.pathReplayFailureCount > 0
+    || states.some((state) => !state.replayable) || stats.clickFailureCount > 0 || stats.pathReplayFailureCount > 0
   const warnings = (result.warnings || []).map((text) => text.replace(/失败：.*$/s, '失败。'))
-  if (states.some((state) => state.semantic?.loadError)) warnings.push('部分画面显示加载错误，请检查服务和测试数据后重新分析。')
-  const { elapsedMs, probeCount } = result.stats || {}
-  return { status: incomplete ? 'partial' : 'done', states, warnings, elapsedMs, probeCount }
+  if (loadErrorCount > 0) warnings.push('部分画面显示加载错误，请检查服务和测试数据后重新分析。')
+  const { elapsedMs, probeCount } = stats
+  const structured = [result.truncated, result.stats, result.issues]
+    .some((value) => value !== null && typeof value === 'object')
+  return {
+    status: incomplete ? 'partial' : 'done', states, warnings, elapsedMs, probeCount,
+    ...(structured ? {
+      limits: {
+        ...(Number.isInteger(limits.maxDepth) ? { maxDepth: limits.maxDepth } : {}),
+        ...(Number.isInteger(limits.maxStates) ? { maxStates: limits.maxStates } : {}),
+        ...(Number.isInteger(limits.maxActionsPerState) ? { maxActionsPerState: limits.maxActionsPerState } : {}),
+        ...(Number.isInteger(limits.maxDurationMs) ? { maxDurationMs: limits.maxDurationMs } : {}),
+        ...(Number.isInteger(limits.maxScanElements) ? { maxScanElements: limits.maxScanElements } : {}),
+        reachedMaxDepth: limits.reachedMaxDepth === true,
+        reachedMaxStates: limits.reachedMaxStates === true,
+        reachedActionLimit: limits.reachedActionLimit === true,
+        reachedScanLimit: limits.reachedScanLimit === true,
+        timedOut: limits.timedOut === true,
+        unexpandedStateCount: countOf(limits.unexpandedStateCount),
+      },
+      stats: {
+        edgeCount: countOf(stats.edgeCount),
+        transitionCount: countOf(stats.transitionCount),
+        clickFailureCount: countOf(stats.clickFailureCount),
+        pathReplayFailureCount: countOf(stats.pathReplayFailureCount),
+        externalNavigationCount: countOf(stats.externalNavigationCount),
+        blockedCandidateCount: countOf(stats.blockedCandidateCount),
+        dialogCount: countOf(stats.dialogCount),
+        popupCount: countOf(stats.popupCount),
+      },
+      issues: {
+        consoleErrorCount: countOf(issues.consoleErrorCount),
+        pageErrorCount: countOf(issues.pageErrorCount),
+        httpErrorCount: countOf(issues.httpErrorCount),
+        requestFailureCount: countOf(issues.requestFailureCount),
+        dialogCount: countOf(issues.dialogCount),
+        popupCount: countOf(issues.popupCount),
+        crashCount: countOf(issues.crashCount),
+      },
+      loadErrorCount,
+    } : {}),
+  }
 }
 
 function sideFailure(error) {
@@ -50,8 +96,9 @@ function sideFailure(error) {
 }
 
 function presentSide(side) {
-  const states = side.states.map(({ id, name, entry, isOverlay, screenshotPath, replayable, pathSummary, replay }) => ({
+  const states = side.states.map(({ id, name, entry, isOverlay, screenshotPath, replayable, pathSummary, depth, replay }) => ({
     id, name, entry, isOverlay, screenshotPath, replayable,
+    depth: Number.isInteger(depth) ? depth : 0,
     pathSummary: pathSummary.map((step, index) => (replay ? replay.clicks[index]?.label : step) || '打开控件'),
   }))
   return { ...side, states }

@@ -463,7 +463,12 @@ test('paired routes stream both sides, expose only previews and compare exactly 
             replay: { key: `${side}-${id}`, clicks: index ? [{ selector, label: name }] : [] } })
           input.onState(states.length)
         }
-        return { states, warnings: [], truncated: {}, stats: {} }
+        return {
+          states, warnings: [],
+          truncated: { maxDepth: 3, maxStates: 9, reachedMaxDepth: true, unexpandedStateCount: 2 },
+          stats: { probeCount: 4, elapsedMs: 1500, transitionCount: 2, clickFailureCount: 1 },
+          issues: { consoleErrorCount: 2, pageErrorCount: 1, httpErrorCount: 3, requestFailureCount: 1, crashCount: 0 },
+        }
       },
       runCheck: async (input) => {
         comparisons.push(input)
@@ -496,6 +501,15 @@ test('paired routes stream both sides, expose only previews and compare exactly 
     assert.equal('debugUrl' in events.at(-1).result, false)
     assert.equal('debugPath' in events.at(-1).result, false)
     assert.equal(pairs.length, 3)
+    assert.equal(sides.design.limits.reachedMaxDepth, true)
+    assert.equal(sides.design.limits.maxDepth, 3)
+    assert.equal(sides.design.limits.unexpandedStateCount, 2)
+    assert.equal(sides.design.stats.transitionCount, 2)
+    assert.equal(sides.design.stats.clickFailureCount, 1)
+    assert.equal(sides.design.issues.consoleErrorCount, 2)
+    assert.equal(sides.design.issues.pageErrorCount, 1)
+    assert.equal(sides.design.loadErrorCount, 0)
+    assert.equal(sides.design.states[1].depth, 1)
     assert.equal(basename(calls[0].runDir), 'design')
     assert.equal(basename(calls[1].runDir), 'app')
     assert.equal(dirname(calls[0].runDir), dirname(calls[1].runDir))

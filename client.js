@@ -203,6 +203,91 @@ window.__ModuleLoader__.load({
       pagesNone: '没有找到页面。请检查入口或查看分析详情后重试。',
       pagesDetails: '分析详情',
       pagesDebugStored: '对比完成后，调试 JSON 会随报告保存在同一目录（debug.json）。可能包含页面文字和本机路径，分享前请脱敏。',
+      analysisEyebrow: 'ANALYSIS REPORT',
+      analysisDialogSubtitle: '本次探索的条件、范围与结果',
+      analysisBodyLabel: '分析详情内容',
+      analysisClose: '关闭',
+      analysisVerdictDoneTitle: '两侧探索均在设定范围内完成',
+      analysisVerdictDoneText: '可以继续核对截图并选择需要对比的画面。',
+      analysisVerdictPartialTitle: '部分页面可能未被发现',
+      analysisVerdictOneSideErrorTitle: '有一侧分析失败',
+      analysisVerdictOneSideErrorText: '另一侧结果仍可查看；请检查失败侧的入口后重试。',
+      analysisVerdictErrorTitle: '两侧分析均失败',
+      analysisVerdictErrorText: '请检查入口和运行环境后重新分析。',
+      analysisKpiStates: '发现画面',
+      analysisKpiPairs: '可对比配对',
+      analysisKpiProbes: '探索尝试',
+      analysisKpiTime: '最长耗时',
+      analysisKpiErrors: '页面错误',
+      analysisKpiSidesSub: '设计稿 {design} · 实现页面 {app}',
+      analysisKpiPairsSub: '共 {total} 组 · 待确认 {review}',
+      analysisKpiErrorsSub: 'console {console} · 未捕获 {page}',
+      analysisTimeValue: '{value} 秒',
+      analysisUnitSeconds: '秒',
+      analysisSectionFindings: '关键发现',
+      analysisSectionConditions: '分析条件',
+      analysisSectionSides: '两侧探索',
+      analysisSectionPairs: '配对结果',
+      analysisNoFindings: '本次没有触达上限，也没有发现页面级异常。',
+      analysisFindingDepth: '深度上限',
+      analysisFindingDepthDetail: '更深的界面状态没有继续展开。',
+      analysisFindingStates: '画面数量上限',
+      analysisFindingStatesDetail: '达到画面数量上限，已停止继续探索。',
+      analysisFindingActions: '控件数量上限',
+      analysisFindingActionsDetail: '部分状态的可点击元素超过上限，只探索了优先级最高的动作。',
+      analysisFindingScan: 'DOM 扫描上限',
+      analysisFindingScanDetail: '部分状态的 DOM 扫描达到元素数量上限，可能遗漏可点击元素。',
+      analysisFindingTime: '时间上限',
+      analysisFindingTimeDetail: '探索达到时间上限，结果是部分结果。',
+      analysisFindingClicks: '点击失败',
+      analysisFindingClicksDetail: '有 {count} 个动作未能在当前截图中点击成功，已记录但未继续执行。',
+      analysisFindingPathReplay: '路径重放失败',
+      analysisFindingPathReplayDetail: '有 {count} 次路径重放失败，相关分支已停止继续探索。',
+      analysisFindingLoadErrors: '画面加载失败',
+      analysisFindingLoadErrorsDetail: '部分画面显示加载错误，请检查服务和测试数据后重新分析。',
+      analysisFindingPageErrors: '页面报错',
+      analysisFindingPageErrorsDetail: '{console} 条 console error、{page} 个未捕获异常。',
+      analysisFindingNetwork: '网络请求异常',
+      analysisFindingNetworkDetail: '{http} 个 4xx/5xx 响应、{request} 个请求失败。',
+      analysisFindingDialogs: '浏览器对话框',
+      analysisFindingDialogsDetail: '探索期间处理了 {count} 个浏览器原生对话框（已自动取消）。',
+      analysisFindingPopups: '新窗口',
+      analysisFindingPopupsDetail: '探索期间拦截并关闭了 {count} 个新窗口。',
+      analysisFindingCrashes: '页面崩溃',
+      analysisFindingCrashesDetail: '探索期间页面发生 {count} 次崩溃。',
+      analysisFindingNote: '提示',
+      analysisLimitDepth: '点击深度',
+      analysisLimitActions: '界面控件',
+      analysisLimitStates: '画面数量',
+      analysisLimitTime: '探索时长',
+      analysisLimitDepthValue: '{value} 步',
+      analysisLimitActionsValue: '{value} 个/界面',
+      analysisLimitStatesValue: '{value} 个',
+      analysisLimitScanValue: '{value} 个元素',
+      analysisLimitMode: '范围预设',
+      analysisViewport: '视口',
+      analysisEntries: '分析对象',
+      analysisModelTitle: '模型辅助配对',
+      analysisModelOff: '本次未启用',
+      analysisStatesTitle: '发现的画面',
+      analysisStateEntryTag: '入口',
+      analysisStateOverlayTag: '弹层',
+      analysisStateDepth: '深度 {depth}',
+      analysisStateUnreplayable: '不可重放',
+      analysisUsageStates: '画面',
+      analysisUsageAttempts: '尝试点击',
+      analysisUsageTime: '用时',
+      analysisUsageLimit: '上限 {value}',
+      analysisUsageTransitions: '状态跳转 {count}',
+      analysisRawNotes: '原始提示',
+      analysisNoStates: '没有发现画面。',
+      analysisPairReady: '可对比',
+      analysisPairReview: '待确认',
+      analysisPairUnmatched: '未配对',
+      analysisCandidates: '候选 {count}',
+      analysisPairCount: '共 {count} 组',
+      analysisNoPairs: '没有可展示的配对。',
+      analysisNotDiscovered: '未发现',
       pagesModelAssist: '用 DSH 模型辅助配对（仅本次）',
       pagesModelLabel: '本次配对模型',
       pagesModelDefault: 'DSH 默认',
@@ -223,7 +308,6 @@ window.__ModuleLoader__.load({
       pagesModelAbstained: '模型没有给出有效建议，已保留规则排序',
       pagesCoverageLimited: '对侧探索未完成',
       pagesNoRuleCandidate: '没有通过规则筛选的候选',
-      pagesProbeStats: '尝试 {count} 次 · {seconds} 秒',
       pagesExpired: '本次分析已过期，请重新分析并勾选需要对比的页面。',
       pagesNext: '下一步 · 已选 {count} 对',
       pagesHint: '勾选需要对比的页面。点击任一截图，可放大查看两侧画面。',
@@ -451,6 +535,91 @@ window.__ModuleLoader__.load({
       pagesNone: 'No views found. Check the entries or analysis details and try again.',
       pagesDetails: 'Analysis details',
       pagesDebugStored: 'After a comparison, the debug JSON is saved next to its report as debug.json. It may include page text and local paths; review before sharing.',
+      analysisEyebrow: 'ANALYSIS REPORT',
+      analysisDialogSubtitle: 'Conditions, scope and results of this run',
+      analysisBodyLabel: 'Analysis details content',
+      analysisClose: 'Close',
+      analysisVerdictDoneTitle: 'Both sides finished within the configured limits',
+      analysisVerdictDoneText: 'Review the screenshots and choose the pairs to compare.',
+      analysisVerdictPartialTitle: 'Some views may be missing',
+      analysisVerdictOneSideErrorTitle: 'One side failed',
+      analysisVerdictOneSideErrorText: 'The other side is still available. Check the failed entry and try again.',
+      analysisVerdictErrorTitle: 'Both sides failed',
+      analysisVerdictErrorText: 'Check the entries and runtime environment, then analyze again.',
+      analysisKpiStates: 'Views found',
+      analysisKpiPairs: 'Ready pairs',
+      analysisKpiProbes: 'Exploration attempts',
+      analysisKpiTime: 'Longest run',
+      analysisKpiErrors: 'Page errors',
+      analysisKpiSidesSub: 'Design {design} · App {app}',
+      analysisKpiPairsSub: '{total} pairs · {review} to review',
+      analysisKpiErrorsSub: 'console {console} · uncaught {page}',
+      analysisTimeValue: '{value} s',
+      analysisUnitSeconds: 's',
+      analysisSectionFindings: 'Key findings',
+      analysisSectionConditions: 'Run settings',
+      analysisSectionSides: 'Exploration by side',
+      analysisSectionPairs: 'Pairing results',
+      analysisNoFindings: 'No limits were reached and no page-level issues were found.',
+      analysisFindingDepth: 'Depth limit',
+      analysisFindingDepthDetail: 'Deeper views were not expanded.',
+      analysisFindingStates: 'View limit',
+      analysisFindingStatesDetail: 'The view limit was reached and exploration stopped.',
+      analysisFindingActions: 'Control limit',
+      analysisFindingActionsDetail: 'Some views had more controls than the limit; only the highest-priority actions were tried.',
+      analysisFindingScan: 'DOM scan limit',
+      analysisFindingScanDetail: 'Some views hit the DOM element scan limit; clickable elements may be missing.',
+      analysisFindingTime: 'Time limit',
+      analysisFindingTimeDetail: 'The exploration time limit was reached; results are partial.',
+      analysisFindingClicks: 'Click failures',
+      analysisFindingClicksDetail: '{count} actions could not be clicked in the current view; they were recorded but not continued.',
+      analysisFindingPathReplay: 'Path replay failures',
+      analysisFindingPathReplayDetail: '{count} path replays failed; affected branches stopped exploring.',
+      analysisFindingLoadErrors: 'View load errors',
+      analysisFindingLoadErrorsDetail: 'Some views reported load errors. Check the service and test data, then analyze again.',
+      analysisFindingPageErrors: 'Page errors',
+      analysisFindingPageErrorsDetail: '{console} console errors and {page} uncaught exceptions.',
+      analysisFindingNetwork: 'Network errors',
+      analysisFindingNetworkDetail: '{http} 4xx/5xx responses and {request} failed requests.',
+      analysisFindingDialogs: 'Browser dialogs',
+      analysisFindingDialogsDetail: '{count} native browser dialogs were handled and dismissed.',
+      analysisFindingPopups: 'Popups',
+      analysisFindingPopupsDetail: '{count} popup windows were intercepted and closed.',
+      analysisFindingCrashes: 'Page crashes',
+      analysisFindingCrashesDetail: 'The page crashed {count} times during exploration.',
+      analysisFindingNote: 'Note',
+      analysisLimitDepth: 'Click depth',
+      analysisLimitActions: 'Controls per view',
+      analysisLimitStates: 'Views',
+      analysisLimitTime: 'Exploration time',
+      analysisLimitDepthValue: '{value} steps',
+      analysisLimitActionsValue: '{value} per view',
+      analysisLimitStatesValue: '{value}',
+      analysisLimitScanValue: '{value} elements',
+      analysisLimitMode: 'Scope preset',
+      analysisViewport: 'Viewport',
+      analysisEntries: 'Analyzed entries',
+      analysisModelTitle: 'Model-assisted pairing',
+      analysisModelOff: 'Not enabled for this run',
+      analysisStatesTitle: 'Views found',
+      analysisStateEntryTag: 'Entry',
+      analysisStateOverlayTag: 'Overlay',
+      analysisStateDepth: 'Depth {depth}',
+      analysisStateUnreplayable: 'Not replayable',
+      analysisUsageStates: 'Views',
+      analysisUsageAttempts: 'Click attempts',
+      analysisUsageTime: 'Time',
+      analysisUsageLimit: 'Limit {value}',
+      analysisUsageTransitions: '{count} transitions',
+      analysisRawNotes: 'Raw notes',
+      analysisNoStates: 'No views found.',
+      analysisPairReady: 'Ready',
+      analysisPairReview: 'Needs review',
+      analysisPairUnmatched: 'Unpaired',
+      analysisCandidates: '{count} candidates',
+      analysisPairCount: '{count} pairs',
+      analysisNoPairs: 'No pairs to show.',
+      analysisNotDiscovered: 'Not found',
       pagesModelAssist: 'Use a DSH model to suggest pairs (this run only)',
       pagesModelLabel: 'Pairing model for this run',
       pagesModelDefault: 'DSH default',
@@ -471,7 +640,6 @@ window.__ModuleLoader__.load({
       pagesModelAbstained: 'The model returned no valid suggestions. Rule-based ordering is shown.',
       pagesCoverageLimited: 'Exploration is incomplete on this side',
       pagesNoRuleCandidate: 'No candidates passed the matching rules',
-      pagesProbeStats: '{count} attempts · {seconds} s',
       pagesExpired: 'This analysis has expired. Analyze again and select the pairs you want to compare.',
       pagesNext: 'Next · {count} selected',
       pagesHint: 'Select the pairs to compare. Click either screenshot to enlarge both.',
@@ -1053,7 +1221,8 @@ window.__ModuleLoader__.load({
 .dsh-df-env-dialog:not([open]) { display: none; }
 .dsh-df-env-dialog::backdrop,
 .dsh-df-report-dialog::backdrop,
-.dsh-df-pair-dialog::backdrop { background: color-mix(in srgb, var(--dsw-alias-label-secondary) 42%, transparent); }
+.dsh-df-pair-dialog::backdrop,
+.dsh-df-analysis-dialog::backdrop { background: color-mix(in srgb, var(--dsw-alias-label-secondary) 42%, transparent); }
 .dsh-df-env-dialog-content {
   display: flex;
   flex-direction: column;
@@ -1453,8 +1622,6 @@ button.dsh-df-link {
 .dsh-df-review-bar { margin-top: 12px; }
 .dsh-df-pair-details { min-width: 0; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .dsh-df-pair-details p { margin: 6px 0; }
-.dsh-df-review-bar .dsh-df-pair-details { margin-left: auto; }
-.dsh-df-review-bar .dsh-df-pair-details[open] { width: 100%; }
 .dsh-df-pair-footer .dsh-df-pair-details { flex: 1 1 150px; }
 .dsh-df-pair {
   display: grid;
@@ -1515,6 +1682,854 @@ button.dsh-df-link {
 }
 .dsh-df-analysis-progress { display: grid; gap: 10px; padding: 22px 0; font-size: 13px; }
 .dsh-df-progress { display: block; width: 100%; height: 8px; margin: 10px 0; accent-color: var(--dsw-alias-brand-primary); }
+.dsh-df-tone-success { --dsh-df-tone: var(--dsw-alias-state-success-primary); }
+.dsh-df-tone-warn { --dsh-df-tone: var(--dsw-alias-state-warn-primary); }
+.dsh-df-tone-error { --dsh-df-tone: var(--dsw-alias-state-error-primary); }
+.dsh-df-tone-brand { --dsh-df-tone: var(--dsw-alias-brand-primary); }
+.dsh-df-tone-neutral { --dsh-df-tone: var(--dsw-alias-label-secondary); }
+.dsh-df-analysis-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 10px 5px 7px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 25%, var(--dsw-alias-border-l1));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.dsh-df-analysis-trigger:hover {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, var(--dsw-alias-bg-layer-1));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+}
+.dsh-df-analysis-trigger:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+}
+.dsh-df-analysis-trigger-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-analysis-trigger-label { white-space: nowrap; }
+.dsh-df-analysis-trigger > svg {
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+  transition: transform .15s ease, color .15s ease;
+}
+.dsh-df-analysis-trigger:hover > svg {
+  color: var(--dsw-alias-brand-primary);
+  transform: translateX(1px);
+}
+.dsh-df-analysis-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--dsh-df-tone) 34%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsh-df-tone) 9%, transparent);
+  color: var(--dsh-df-tone);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dsh-df-analysis-status::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.dsh-df-analysis-dialog {
+  box-sizing: border-box;
+  width: min(1040px, calc(100vw - 40px));
+  max-width: none;
+  max-height: calc(100vh - 40px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 18px;
+  background: var(--dsw-alias-bg-overlay);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 22px 56px var(--dsw-alias-border-l2);
+  overflow: hidden;
+}
+.dsh-df-analysis-dialog:not([open]) { display: none; }
+.dsh-df-analysis-dialog[open] { animation: dsh-df-analysis-in 180ms ease-out; }
+@keyframes dsh-df-analysis-in {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.dsh-df-analysis-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  max-height: calc(100vh - 42px);
+  box-sizing: border-box;
+}
+.dsh-df-analysis-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 18px 16px 22px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-overlay)) 0%, var(--dsw-alias-bg-overlay) 58%);
+}
+.dsh-df-analysis-head-main { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.dsh-df-analysis-head-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-analysis-head-copy { min-width: 0; }
+.dsh-df-analysis-eyebrow {
+  margin: 1px 0 0;
+  color: var(--dsw-alias-brand-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  line-height: 1.4;
+}
+.dsh-df-analysis-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 2px;
+}
+.dsh-df-analysis-title { margin: 0; font-size: 18px; line-height: 1.35; font-weight: 600; }
+.dsh-df-analysis-sub {
+  margin: 4px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.dsh-df-analysis-close:hover {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-df-analysis-close:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 1px;
+}
+.dsh-df-analysis-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dsw-alias-border-l2) transparent;
+}
+.dsh-df-analysis-body:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
+  outline-offset: -2px;
+}
+.dsh-df-analysis-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 13px 18px 14px 22px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-analysis-note {
+  flex: 1 1 320px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.dsh-df-analysis-note-icon { flex: none; margin-top: 1px; color: var(--dsw-alias-label-secondary); }
+.dsh-df-analysis-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 16px 14px;
+  border: 1px solid color-mix(in srgb, var(--dsh-df-tone) 26%, var(--dsw-alias-border-l1));
+  border-radius: 16px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--dsh-df-tone) 11%, var(--dsw-alias-bg-layer-1)) 0%, var(--dsw-alias-bg-layer-1) 58%);
+}
+.dsh-df-analysis-verdict { display: flex; align-items: flex-start; gap: 12px; padding: 0 2px; }
+.dsh-df-analysis-verdict-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dsh-df-tone) 14%, transparent);
+  color: var(--dsh-df-tone);
+}
+.dsh-df-analysis-verdict-main { min-width: 0; }
+.dsh-df-analysis-verdict-title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.dsh-df-analysis-verdict-text {
+  margin: 2px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.dsh-df-analysis-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 11px 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-analysis-kpi-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.dsh-df-analysis-kpi-icon { flex: none; display: inline-flex; color: var(--dsh-df-tone); }
+.dsh-df-analysis-kpi-value {
+  color: var(--dsw-alias-label-primary);
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-kpi-sub {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dsh-df-analysis-section-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dsh-df-analysis-section-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-analysis-section-title { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+.dsh-df-analysis-section-aside {
+  margin-left: auto;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.dsh-df-analysis-findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dsh-df-analysis-finding {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid color-mix(in srgb, var(--dsh-df-tone) 26%, var(--dsw-alias-border-l1));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--dsh-df-tone) 5%, var(--dsw-alias-bg-layer-1));
+}
+.dsh-df-analysis-finding-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--dsh-df-tone) 13%, transparent);
+  color: var(--dsh-df-tone);
+}
+.dsh-df-analysis-finding-body { flex: 1 1 auto; min-width: 0; }
+.dsh-df-analysis-finding-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.dsh-df-analysis-finding-title { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.45; }
+.dsh-df-analysis-finding-value {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsh-df-tone) 12%, transparent);
+  color: var(--dsh-df-tone);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dsh-df-analysis-finding-text {
+  margin: 3px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-finding-sides { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dsh-df-analysis-finding-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dsh-df-analysis-finding-side::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-secondary);
+}
+.dsh-df-analysis-finding-side.is-design::before { background: var(--dsw-alias-brand-primary); }
+.dsh-df-analysis-finding-side.is-app::before { background: var(--dsw-alias-state-success-primary); }
+.dsh-df-analysis-clean {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--dsh-df-tone) 26%, var(--dsw-alias-border-l1));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--dsh-df-tone) 5%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.dsh-df-analysis-clean-icon { flex: none; display: inline-flex; color: var(--dsh-df-tone); }
+.dsh-df-analysis-clean p { margin: 0; }
+.dsh-df-analysis-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dsh-df-analysis-fact-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-analysis-fact-head { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; }
+.dsh-df-analysis-fact-icon { flex: none; display: inline-flex; color: var(--dsw-alias-label-secondary); }
+.dsh-df-analysis-fact-title { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.4; }
+.dsh-df-analysis-fact-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsh-df-analysis-fact {
+  flex: 1 1 128px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 65%, transparent);
+  border-radius: 9px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-df-analysis-fact-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.dsh-df-analysis-fact-value {
+  color: var(--dsw-alias-label-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-entry { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.dsh-df-analysis-entry + .dsh-df-analysis-entry {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--dsw-alias-border-l1);
+}
+.dsh-df-analysis-entry-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+.dsh-df-analysis-entry-icon.is-design {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-analysis-entry-icon.is-app {
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent);
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsh-df-analysis-entry-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dsh-df-analysis-entry-label { color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.4; }
+.dsh-df-analysis-entry-url {
+  display: block;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-df-analysis-model-text {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-model-code {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 2px 7px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.dsh-df-analysis-side {
+  --dsh-df-side: var(--dsw-alias-brand-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-top: 2px solid color-mix(in srgb, var(--dsh-df-side) 45%, var(--dsw-alias-border-l1));
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-analysis-side.is-app { --dsh-df-side: var(--dsw-alias-state-success-primary); }
+.dsh-df-analysis-side-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.dsh-df-analysis-side-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dsh-df-side) 12%, transparent);
+  color: var(--dsh-df-side);
+}
+.dsh-df-analysis-side-title { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+.dsh-df-analysis-side-head .dsh-df-analysis-status { margin-left: auto; }
+.dsh-df-analysis-side-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dsh-df-analysis-side-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-analysis-side-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.dsh-df-analysis-side-stat-label svg { flex: none; }
+.dsh-df-analysis-side-stat-value {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.dsh-df-analysis-side-stat.is-warn .dsh-df-analysis-side-stat-value { color: var(--dsw-alias-state-warn-primary); }
+.dsh-df-analysis-side-stat-unit { color: var(--dsw-alias-label-secondary); font-size: 11px; font-weight: 500; }
+.dsh-df-analysis-side-stat-sub {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-meter {
+  height: 5px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  overflow: hidden;
+}
+.dsh-df-analysis-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dsh-df-side);
+}
+.dsh-df-analysis-side-stat.is-warn .dsh-df-analysis-meter > span {
+  background: var(--dsw-alias-state-warn-primary);
+}
+.dsh-df-analysis-states-head { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.dsh-df-analysis-states-title { color: var(--dsw-alias-label-secondary); font-size: 11px; font-weight: 600; line-height: 1.4; }
+.dsh-df-analysis-states {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dsh-df-analysis-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+}
+.dsh-df-analysis-thumb {
+  flex: none;
+  width: 72px;
+  height: 45px;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 7px;
+  background: var(--dsw-alias-bg-layer-2);
+  object-fit: cover;
+  object-position: top center;
+}
+.dsh-df-analysis-thumb.is-mini { width: 38px; height: 24px; border-radius: 5px; }
+.dsh-df-analysis-thumb.is-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-df-analysis-state-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dsh-df-analysis-state-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+.dsh-df-analysis-state-id {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+.dsh-df-analysis-state-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-df-analysis-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.dsh-df-analysis-tag {
+  display: inline-flex;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.dsh-df-analysis-tag.is-entry {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent);
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-analysis-tag.is-warn {
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 9%, transparent);
+  color: var(--dsw-alias-state-warn-primary);
+}
+.dsh-df-analysis-state-path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.dsh-df-analysis-state-path svg { flex: none; }
+.dsh-df-analysis-state-path span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-df-analysis-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-analysis-side-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.dsh-df-analysis-side-error-icon { flex: none; margin-top: 1px; display: inline-flex; }
+.dsh-df-analysis-side-error p { margin: 0; overflow-wrap: anywhere; }
+.dsh-df-analysis-raw { padding-top: 2px; }
+.dsh-df-analysis-raw summary {
+  width: fit-content;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.dsh-df-analysis-raw summary:hover { color: var(--dsw-alias-label-primary); }
+.dsh-df-analysis-raw ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-analysis-raw li + li { margin-top: 4px; }
+.dsh-df-analysis-pair-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-analysis-pair-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  overflow: hidden;
+}
+.dsh-df-analysis-pair-bar-seg { display: block; height: 100%; flex: none; }
+.dsh-df-analysis-pair-bar-seg.is-ready { background: var(--dsw-alias-state-success-primary); }
+.dsh-df-analysis-pair-bar-seg.is-review { background: var(--dsw-alias-state-warn-primary); }
+.dsh-df-analysis-pair-bar-seg.is-unmatched {
+  background: color-mix(in srgb, var(--dsw-alias-label-secondary) 45%, transparent);
+}
+.dsh-df-analysis-pair-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-analysis-pair-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dsh-df-analysis-pair-legend-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-secondary);
+}
+.dsh-df-analysis-pair-legend-dot.is-ready { background: var(--dsw-alias-state-success-primary); }
+.dsh-df-analysis-pair-legend-dot.is-review { background: var(--dsw-alias-state-warn-primary); }
+.dsh-df-analysis-pair-legend-dot.is-unmatched {
+  background: color-mix(in srgb, var(--dsw-alias-label-secondary) 45%, transparent);
+}
+.dsh-df-analysis-pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dsh-df-analysis-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-analysis-pair-main { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.dsh-df-analysis-pair-names {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.dsh-df-analysis-pair-side { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dsh-df-analysis-pair-name {
+  min-width: 0;
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-df-analysis-pair-side.is-missing .dsh-df-analysis-pair-name {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 400;
+}
+.dsh-df-analysis-pair-arrow { flex: none; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1; }
+.dsh-df-analysis-pair-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--dsh-df-tone) 32%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsh-df-tone) 8%, transparent);
+  color: var(--dsh-df-tone);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dsh-df-analysis-pair-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.dsh-df-analysis-pair-tag {
+  display: inline-flex;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.dsh-df-analysis-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 12px 0 4px;
+}
+.dsh-df-analysis-bar .dsh-df-hint { flex: 1 1 240px; min-width: 0; }
+.dsh-df-review-bar .dsh-df-analysis-trigger { margin-left: auto; }
+@media (max-width: 900px) {
+  .dsh-df-analysis-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dsh-df-analysis-findings,
+  .dsh-df-analysis-facts,
+  .dsh-df-analysis-sides { grid-template-columns: 1fr; }
+}
+@media (max-width: 620px) {
+  .dsh-df-analysis-dialog { width: calc(100vw - 20px); max-height: calc(100vh - 20px); border-radius: 14px; }
+  .dsh-df-analysis-panel { max-height: calc(100vh - 22px); }
+  .dsh-df-analysis-head { padding: 16px 14px 12px; }
+  .dsh-df-analysis-head-icon { width: 36px; height: 36px; border-radius: 11px; }
+  .dsh-df-analysis-title { font-size: 16px; }
+  .dsh-df-analysis-body { padding: 14px; gap: 16px; }
+  .dsh-df-analysis-foot { padding: 12px 14px; }
+  .dsh-df-analysis-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dsh-df-analysis-side-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dsh-df-analysis-pair-names { flex-basis: 100%; }
+  .dsh-df-analysis-pair-name { max-width: 190px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsh-df-analysis-dialog[open],
+  .dsh-df-analysis-trigger,
+  .dsh-df-analysis-trigger > svg { animation: none; transition: none; }
+  .dsh-df-analysis-trigger:hover > svg { transform: none; }
+}
 .dsh-df-pair-dialog {
   width: min(540px, calc(100vw - 28px));
   box-sizing: border-box;
@@ -2638,29 +3653,784 @@ button.dsh-df-link {
         Number.isInteger(count) ? exploreText(t('pagesSideCount'), { count }) : ''].filter(Boolean).join(' · ')
     }
 
-    function AnalysisDetails({ analysis, t }) {
-      const partial = Object.values(analysis.sides).some((side) => side.status === 'partial')
-      const modelMessage = {
+    function DetailIcon({ name, size = 16 }) {
+      const common = {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': true,
+        focusable: false,
+      }
+      switch (name) {
+        case 'report':
+          return h('svg', common, h('path', { d: 'M4.5 19.5v-6M9.8 19.5V7.5M15.1 19.5v-4M20.4 19.5V4.5' }))
+        case 'close':
+          return h('svg', common, h('path', { d: 'M6 6l12 12M18 6 6 18' }))
+        case 'chevron':
+          return h('svg', common, h('path', { d: 'm9 6 6 6-6 6' }))
+        case 'check':
+          return h('svg', common,
+            h('circle', { cx: 12, cy: 12, r: 8.5 }),
+            h('path', { d: 'm8.2 12.2 2.5 2.5 5.1-5.2' }))
+        case 'alert':
+          return h('svg', common,
+            h('path', { d: 'M12 4.2 21 19.5H3L12 4.2Z' }),
+            h('path', { d: 'M12 9.4v4.4' }),
+            h('circle', { cx: 12, cy: 16.8, r: 0.8, fill: 'currentColor', stroke: 'none' }))
+        case 'error':
+          return h('svg', common,
+            h('circle', { cx: 12, cy: 12, r: 8.5 }),
+            h('path', { d: 'm9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6' }))
+        case 'layers':
+          return h('svg', common,
+            h('path', { d: 'm12 3.8 8.4 4.4-8.4 4.4L3.6 8.2 12 3.8Z' }),
+            h('path', { d: 'm4.2 12 7.8 4.1 7.8-4.1' }),
+            h('path', { d: 'm4.2 15.8 7.8 4.1 7.8-4.1' }))
+        case 'link':
+          return h('svg', common,
+            h('path', { d: 'M10.2 13.8a4.2 4.2 0 0 0 5.9 0l2.4-2.4a4.2 4.2 0 0 0-5.9-5.9l-1.2 1.2' }),
+            h('path', { d: 'M13.8 10.2a4.2 4.2 0 0 0-5.9 0l-2.4 2.4a4.2 4.2 0 0 0 5.9 5.9l1.2-1.2' }))
+        case 'cursor':
+          return h('svg', common, h('path', { d: 'm5.6 3.9 11.9 6.7-5 1.5-2.2 4.9L5.6 3.9Z' }))
+        case 'clock':
+          return h('svg', common,
+            h('circle', { cx: 12, cy: 12, r: 8.5 }),
+            h('path', { d: 'M12 7.2v5l3.2 1.9' }))
+        case 'camera':
+          return h('svg', common,
+            h('path', { d: 'M4 8.6h3l1.4-2.1h7.2L17 8.6h3v9.6H4V8.6Z' }),
+            h('circle', { cx: 12, cy: 13.2, r: 2.8 }))
+        case 'sliders':
+          return h('svg', common,
+            h('path', { d: 'M4 7h9M17 7h3M4 17h3M11 17h9M4 12h4M12 12h8' }),
+            h('circle', { cx: 15, cy: 7, r: 2 }),
+            h('circle', { cx: 9, cy: 17, r: 2 }),
+            h('circle', { cx: 10, cy: 12, r: 2 }))
+        case 'route':
+          return h('svg', common,
+            h('circle', { cx: 5.5, cy: 18.5, r: 2 }),
+            h('circle', { cx: 18.5, cy: 5.5, r: 2 }),
+            h('path', { d: 'M7.5 18.5h4a3 3 0 0 0 3-3v-6a3 3 0 0 1 3-3h.9' }))
+        case 'image':
+          return h('svg', common,
+            h('rect', { x: 3.5, y: 4.5, width: 17, height: 15, rx: 2 }),
+            h('circle', { cx: 8.5, cy: 9.5, r: 1.4 }),
+            h('path', { d: 'M4 17.5l4.8-4.8 3.4 3.4 2.6-2.6 4.9 4.9' }))
+        case 'globe':
+          return h('svg', common,
+            h('circle', { cx: 12, cy: 12, r: 8.5 }),
+            h('path', { d: 'M3.5 12h17' }),
+            h('path', { d: 'M12 3.5a13.2 13.2 0 0 1 0 17M12 3.5a13.2 13.2 0 0 0 0 17' }))
+        case 'sun':
+          return h('svg', common,
+            h('circle', { cx: 12, cy: 12, r: 3.8 }),
+            h('path', { d: 'M12 3.3v2.2M12 18.5v2.2M3.3 12h2.2M18.5 12h2.2M5.8 5.8l1.6 1.6M16.6 16.6l1.6 1.6M18.2 5.8l-1.6 1.6M7.4 16.6l-1.6 1.6' }))
+        case 'moon':
+          return h('svg', common, h('path', { d: 'M19.5 14.3A8.2 8.2 0 0 1 9.7 4.5a8.5 8.5 0 1 0 9.8 9.8Z' }))
+        case 'cpu':
+          return h('svg', common,
+            h('rect', { x: 7, y: 7, width: 10, height: 10, rx: 2.2 }),
+            h('path', { d: 'M9.5 3.5v2.2M14.5 3.5v2.2M9.5 18.3v2.2M14.5 18.3v2.2M3.5 9.5h2.2M3.5 14.5h2.2M18.3 9.5h2.2M18.3 14.5h2.2' }))
+        case 'shield':
+          return h('svg', common,
+            h('path', { d: 'M12 3.5 19 6v5.4c0 4.3-2.8 7.3-7 9.1-4.2-1.8-7-4.8-7-9.1V6l7-2.5Z' }),
+            h('path', { d: 'm9 12 2.1 2.1 4-4.2' }))
+        case 'terminal':
+          return h('svg', common,
+            h('rect', { x: 3.5, y: 5, width: 17, height: 14, rx: 2 }),
+            h('path', { d: 'm7.2 9.5 2.7 2.5-2.7 2.5M12.5 15h4' }))
+        case 'search':
+          return h('svg', common,
+            h('circle', { cx: 11, cy: 11, r: 6.8 }),
+            h('path', { d: 'm16 16 4.2 4.2' }))
+        case 'external':
+          return h('svg', common,
+            h('path', { d: 'M13.5 5.5h5v5M18.5 5.5 11 13' }),
+            h('path', { d: 'M18.5 13.5v3.2a1.8 1.8 0 0 1-1.8 1.8H6.8A1.8 1.8 0 0 1 5 16.7V6.8A1.8 1.8 0 0 1 6.8 5h3.2' }))
+        default:
+          return null
+      }
+    }
+
+    function StateThumb({ state, mini = false }) {
+      const [broken, setBroken] = React.useState(false)
+      const src = typeof state?.screenshotUrl === 'string' ? state.screenshotUrl : ''
+      if (!src || broken) {
+        return h('span', {
+          className: `dsh-df-analysis-thumb${mini ? ' is-mini' : ''} is-empty`, 'aria-hidden': true,
+        }, h(DetailIcon, { name: 'image', size: mini ? 14 : 18 }))
+      }
+      return h('img', {
+        className: `dsh-df-analysis-thumb${mini ? ' is-mini' : ''}`,
+        src, alt: '', 'aria-hidden': true, loading: 'lazy', onError: () => setBroken(true),
+      })
+    }
+
+    function sideStatusKey(status) {
+      return {
+        done: 'pagesSideDone', partial: 'pagesSidePartial',
+        error: 'pagesSideError', running: 'pagesSideRunning',
+      }[status] || 'pagesSideRunning'
+    }
+
+    function analysisStatusOf(analysis) {
+      const statuses = ['design', 'app'].map((key) => analysis?.sides?.[key]?.status || 'error')
+      const errors = statuses.filter((status) => status === 'error').length
+      if (errors === 2) return 'error'
+      if (errors > 0 || statuses.some((status) => status !== 'done')) return 'partial'
+      return 'done'
+    }
+
+    function analysisStatusTone(status) {
+      return status === 'done' ? 'success' : status === 'error' ? 'error' : 'warn'
+    }
+
+    function analysisStatusLabel(status, t) {
+      return t(analysisStatusTone(status) === 'success' ? 'pagesSideDone'
+        : analysisStatusTone(status) === 'error' ? 'pagesSideError' : 'pagesSidePartial')
+    }
+
+    function modelStatusKey(status) {
+      return {
         done: 'pagesModelDone', 'no-candidates': 'pagesModelSkipped', 'no-suggestions': 'pagesModelAbstained',
         timeout: 'pagesModelTimeout', unavailable: 'pagesModelUnavailable', error: 'pagesModelFallback',
-      }[analysis.modelStatus]
-      return h(React.Fragment, null,
-        modelMessage ? h('span', { className: 'dsh-df-hint' }, t(modelMessage), analysis.modelSelection
-          ? ` · ${analysis.modelSelection.provider} / ${analysis.modelSelection.model}` : '') : null,
-        h('details', { className: 'dsh-df-pair-details' },
-        h('summary', null, t('pagesDetails'), partial ? ` · ${t('pagesSidePartial')}` : ''),
-        h('p', null, captureSummary(analysis.form, t)),
-        h('p', null, exploreRangeText(analysis.limits, t)),
-        h('p', null, t('pagesDebugStored')),
-        partial ? h('p', null, t('pagesPartialHint')) : null,
-        ['design', 'app'].map((key) => {
-          const side = analysis.sides[key]
-          return h('div', { key },
-            h('strong', null, sideProgress(key, side.status, side.states.length, t)),
-            Number.isInteger(side.probeCount) && Number.isFinite(side.elapsedMs)
-              ? h('p', null, exploreText(t('pagesProbeStats'), { count: side.probeCount, seconds: (side.elapsedMs / 1000).toFixed(1) })) : null,
-            Array.from(new Set([side.error, ...side.warnings].filter(Boolean))).map((warning) => h('p', { key: warning }, warning)))
+        off: 'analysisModelOff',
+      }[status] || ''
+    }
+
+    function pairStatusKey(status) {
+      return status === 'ready' ? 'analysisPairReady'
+        : status === 'review' ? 'analysisPairReview' : 'analysisPairUnmatched'
+    }
+
+    function analysisPairCounts(rows) {
+      const counts = { ready: 0, review: 0, unmatched: 0 }
+      for (const row of Array.isArray(rows) ? rows : []) {
+        if (row?.ready) counts.ready += 1
+        else if (row?.review) counts.review += 1
+        else counts.unmatched += 1
+      }
+      return counts
+    }
+
+    function analysisFindings(analysis, t) {
+      const limits = plainObject(analysis?.limits) ? analysis.limits : {}
+      const groups = new Map()
+      const push = (sideKey, finding) => {
+        const groupKey = [finding.code, finding.value || '', finding.detail || ''].join('|')
+        const existing = groups.get(groupKey)
+        if (existing) {
+          if (sideKey && !existing.sides.includes(sideKey)) existing.sides.push(sideKey)
+          return
+        }
+        groups.set(groupKey, { ...finding, key: groupKey, sides: sideKey ? [sideKey] : [] })
+      }
+      const timeSeconds = (ms) => (Number.isInteger(ms) && ms >= 0 ? Math.round(ms / 1000) : null)
+      for (const sideKey of ['design', 'app']) {
+        const side = analysis?.sides?.[sideKey]
+        if (!plainObject(side) || side.status === 'error') continue
+        const sideLimits = plainObject(side.limits) ? side.limits : null
+        const sideStats = plainObject(side.stats) ? side.stats : null
+        const sideIssues = plainObject(side.issues) ? side.issues : null
+        if (!sideLimits && !sideStats && !sideIssues) {
+          for (const warning of Array.isArray(side.warnings) ? side.warnings : []) {
+            if (typeof warning !== 'string' || warning === '') continue
+            push(sideKey, {
+              code: 'note', order: 250, tone: 'warn', icon: 'alert',
+              title: t('analysisFindingNote'), detail: warning,
+            })
+          }
+          continue
+        }
+        if (sideLimits) {
+          if (sideLimits.reachedMaxDepth) {
+            const value = Number.isInteger(sideLimits.maxDepth) ? sideLimits.maxDepth : limits.maxDepth
+            push(sideKey, {
+              code: 'depth', order: 10, tone: 'warn', icon: 'layers',
+              title: t('analysisFindingDepth'), detail: t('analysisFindingDepthDetail'),
+              value: Number.isInteger(value) ? exploreText(t('analysisLimitDepthValue'), { value }) : '',
+            })
+          }
+          if (sideLimits.reachedMaxStates) {
+            const value = Number.isInteger(sideLimits.maxStates) ? sideLimits.maxStates : limits.maxStates
+            push(sideKey, {
+              code: 'states', order: 20, tone: 'warn', icon: 'image',
+              title: t('analysisFindingStates'), detail: t('analysisFindingStatesDetail'),
+              value: Number.isInteger(value) ? exploreText(t('analysisLimitStatesValue'), { value }) : '',
+            })
+          }
+          if (sideLimits.reachedActionLimit) {
+            const value = Number.isInteger(sideLimits.maxActionsPerState)
+              ? sideLimits.maxActionsPerState : limits.maxActionsPerState
+            push(sideKey, {
+              code: 'actions', order: 30, tone: 'warn', icon: 'cursor',
+              title: t('analysisFindingActions'), detail: t('analysisFindingActionsDetail'),
+              value: Number.isInteger(value) ? exploreText(t('analysisLimitActionsValue'), { value }) : '',
+            })
+          }
+          if (sideLimits.reachedScanLimit) {
+            const value = Number.isInteger(sideLimits.maxScanElements) ? sideLimits.maxScanElements : null
+            push(sideKey, {
+              code: 'scan', order: 35, tone: 'warn', icon: 'search',
+              title: t('analysisFindingScan'), detail: t('analysisFindingScanDetail'),
+              value: value === null ? '' : exploreText(t('analysisLimitScanValue'), { value }),
+            })
+          }
+          if (sideLimits.timedOut) {
+            const value = timeSeconds(Number.isInteger(sideLimits.maxDurationMs)
+              ? sideLimits.maxDurationMs : limits.maxDurationMs)
+            push(sideKey, {
+              code: 'time', order: 40, tone: 'warn', icon: 'clock',
+              title: t('analysisFindingTime'), detail: t('analysisFindingTimeDetail'),
+              value: value === null ? '' : exploreText(t('analysisTimeValue'), { value }),
+            })
+          }
+        }
+        if (sideStats) {
+          if (sideStats.clickFailureCount > 0) {
+            push(sideKey, {
+              code: 'clicks', order: 50, tone: 'warn', icon: 'cursor',
+              title: t('analysisFindingClicks'),
+              detail: exploreText(t('analysisFindingClicksDetail'), { count: sideStats.clickFailureCount }),
+            })
+          }
+          if (sideStats.pathReplayFailureCount > 0) {
+            push(sideKey, {
+              code: 'path-replay', order: 55, tone: 'warn', icon: 'route',
+              title: t('analysisFindingPathReplay'),
+              detail: exploreText(t('analysisFindingPathReplayDetail'), { count: sideStats.pathReplayFailureCount }),
+            })
+          }
+        }
+        if (Number.isInteger(side.loadErrorCount) && side.loadErrorCount > 0) {
+          push(sideKey, {
+            code: 'load-errors', order: 60, tone: 'error', icon: 'alert',
+            title: t('analysisFindingLoadErrors'), detail: t('analysisFindingLoadErrorsDetail'),
+          })
+        }
+        if (sideIssues) {
+          const consoleErrors = Number.isInteger(sideIssues.consoleErrorCount) ? sideIssues.consoleErrorCount : 0
+          const pageErrors = Number.isInteger(sideIssues.pageErrorCount) ? sideIssues.pageErrorCount : 0
+          if (consoleErrors > 0 || pageErrors > 0) {
+            push(sideKey, {
+              code: 'page-errors', order: 70, tone: 'warn', icon: 'terminal',
+              title: t('analysisFindingPageErrors'),
+              detail: exploreText(t('analysisFindingPageErrorsDetail'), { console: consoleErrors, page: pageErrors }),
+            })
+          }
+          const httpErrors = Number.isInteger(sideIssues.httpErrorCount) ? sideIssues.httpErrorCount : 0
+          const requestFailures = Number.isInteger(sideIssues.requestFailureCount) ? sideIssues.requestFailureCount : 0
+          if (httpErrors > 0 || requestFailures > 0) {
+            push(sideKey, {
+              code: 'network', order: 80, tone: 'warn', icon: 'globe',
+              title: t('analysisFindingNetwork'),
+              detail: exploreText(t('analysisFindingNetworkDetail'), { http: httpErrors, request: requestFailures }),
+            })
+          }
+          const dialogs = Number.isInteger(sideIssues.dialogCount) ? sideIssues.dialogCount : 0
+          if (dialogs > 0) {
+            push(sideKey, {
+              code: 'dialogs', order: 90, tone: 'warn', icon: 'alert',
+              title: t('analysisFindingDialogs'),
+              detail: exploreText(t('analysisFindingDialogsDetail'), { count: dialogs }),
+            })
+          }
+          const popups = Number.isInteger(sideIssues.popupCount) ? sideIssues.popupCount : 0
+          if (popups > 0) {
+            push(sideKey, {
+              code: 'popups', order: 92, tone: 'warn', icon: 'external',
+              title: t('analysisFindingPopups'),
+              detail: exploreText(t('analysisFindingPopupsDetail'), { count: popups }),
+            })
+          }
+          const crashes = Number.isInteger(sideIssues.crashCount) ? sideIssues.crashCount : 0
+          if (crashes > 0) {
+            push(sideKey, {
+              code: 'crashes', order: 94, tone: 'error', icon: 'error',
+              title: t('analysisFindingCrashes'),
+              detail: exploreText(t('analysisFindingCrashesDetail'), { count: crashes }),
+            })
+          }
+        }
+      }
+      return Array.from(groups.values()).sort((left, right) => left.order - right.order)
+    }
+
+    function AnalysisTrigger({ analysis, onOpen, t }) {
+      const status = analysisStatusOf(analysis)
+      return h('button', {
+        type: 'button', className: 'dsh-df-analysis-trigger', 'aria-haspopup': 'dialog', onClick: onOpen,
+      },
+      h('span', { className: 'dsh-df-analysis-trigger-icon', 'aria-hidden': true },
+        h(DetailIcon, { name: 'report', size: 15 })),
+      h('span', { className: 'dsh-df-analysis-trigger-label' }, t('pagesDetails')),
+      h('span', { className: `dsh-df-analysis-status dsh-df-tone-${analysisStatusTone(status)}` },
+        analysisStatusLabel(status, t)),
+      h(DetailIcon, { name: 'chevron', size: 14 }))
+    }
+
+    function AnalysisSideCard({ sideKey, side, limits, t }) {
+      const safeSide = plainObject(side) ? side : { status: 'error', states: [], warnings: [] }
+      const states = Array.isArray(safeSide.states) ? safeSide.states : []
+      const status = safeSide.status || 'error'
+      const statusTone = analysisStatusTone(status)
+      const sideName = t(sideKey === 'design' ? 'compareDesign' : 'compareApp')
+      const stateMax = Number.isInteger(limits?.maxStates) ? limits.maxStates : null
+      const timeMax = Number.isInteger(limits?.maxDurationMs) ? limits.maxDurationMs : null
+      const elapsed = Number.isFinite(safeSide.elapsedMs) ? safeSide.elapsedMs : null
+      const probes = Number.isInteger(safeSide.probeCount) ? safeSide.probeCount : null
+      const transitions = Number.isInteger(safeSide.stats?.transitionCount) ? safeSide.stats.transitionCount : null
+      const statePercent = stateMax && stateMax > 0 ? Math.min(100, Math.round((states.length / stateMax) * 100)) : null
+      const timePercent = timeMax && timeMax > 0 && elapsed !== null
+        ? Math.min(100, Math.round((elapsed / timeMax) * 100)) : null
+      const header = h('div', { className: 'dsh-df-analysis-side-head' },
+        h('span', { className: 'dsh-df-analysis-side-icon', 'aria-hidden': true },
+          sideKey === 'design' ? h(DesignSourceIcon) : h(AppPageIcon)),
+        h('h4', { className: 'dsh-df-analysis-side-title' }, sideName),
+        h('span', { className: `dsh-df-analysis-status dsh-df-tone-${statusTone}` }, t(sideStatusKey(status))))
+      if (status === 'error') {
+        return h('div', { className: `dsh-df-analysis-side is-${sideKey}` },
+          header,
+          h('div', { className: 'dsh-df-analysis-side-error' },
+            h('span', { className: 'dsh-df-analysis-side-error-icon' },
+              h(DetailIcon, { name: 'error', size: 16 })),
+            h('p', null, safeSide.error || t('pagesSideError'))))
+      }
+      const stat = (key, icon, label, value, unit, sub, percent, warn) => h('div', {
+        key, className: `dsh-df-analysis-side-stat${warn ? ' is-warn' : ''}`,
+      },
+      h('span', { className: 'dsh-df-analysis-side-stat-label' },
+        h(DetailIcon, { name: icon, size: 12 }), label),
+      h('span', { className: 'dsh-df-analysis-side-stat-value' },
+        value,
+        unit ? h('span', { className: 'dsh-df-analysis-side-stat-unit' }, unit) : null),
+      sub ? h('span', { className: 'dsh-df-analysis-side-stat-sub' }, sub) : null,
+      percent === null ? null : h('div', {
+        className: 'dsh-df-analysis-meter', role: 'progressbar',
+        'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent,
+        'aria-label': `${sideName} · ${label}`,
+      }, h('span', { style: { width: `${percent}%` } })))
+      const stats = h('div', { className: 'dsh-df-analysis-side-stats' },
+        stat('states', 'image', t('analysisUsageStates'), String(states.length), null,
+          stateMax ? exploreText(t('analysisUsageLimit'), { value: stateMax }) : null,
+          statePercent, safeSide.limits?.reachedMaxStates === true),
+        stat('attempts', 'cursor', t('analysisUsageAttempts'), probes === null ? '—' : String(probes), null,
+          transitions === null ? null : exploreText(t('analysisUsageTransitions'), { count: transitions }),
+          null, false),
+        stat('time', 'clock', t('analysisUsageTime'),
+          elapsed === null ? '—' : (elapsed / 1000).toFixed(1),
+          elapsed === null ? null : t('analysisUnitSeconds'),
+          timeMax ? exploreText(t('analysisUsageLimit'), {
+            value: exploreText(t('analysisTimeValue'), { value: Math.round(timeMax / 1000) }),
+          }) : null,
+          timePercent, safeSide.limits?.timedOut === true))
+      const rawWarnings = Array.isArray(safeSide.warnings)
+        ? safeSide.warnings.filter((warning) => typeof warning === 'string' && warning !== '') : []
+      return h('div', { className: `dsh-df-analysis-side is-${sideKey}` },
+        header,
+        stats,
+        h('div', { className: 'dsh-df-analysis-states-head' },
+          h('span', { className: 'dsh-df-analysis-states-title' }, t('analysisStatesTitle'))),
+        states.length === 0
+          ? h('div', { className: 'dsh-df-analysis-empty' },
+            h(DetailIcon, { name: 'image', size: 16 }),
+            h('span', null, t('analysisNoStates')))
+          : h('ul', { className: 'dsh-df-analysis-states' }, states.map((state, index) => {
+            const tags = []
+            if (state.entry) tags.push({ key: 'entry', className: 'is-entry', label: t('analysisStateEntryTag') })
+            if (state.isOverlay) tags.push({ key: 'overlay', className: '', label: t('analysisStateOverlayTag') })
+            if (Number.isInteger(state.depth) && state.depth > 0) {
+              tags.push({
+                key: 'depth', className: '',
+                label: exploreText(t('analysisStateDepth'), { depth: state.depth }),
+              })
+            }
+            if (state.replayable === false) {
+              tags.push({ key: 'unreplayable', className: 'is-warn', label: t('analysisStateUnreplayable') })
+            }
+            const path = Array.isArray(state.pathSummary) ? viewPath(state, t) : t('exploreEntryPath')
+            return h('li', { key: `${state.id || 'state'}-${index}`, className: 'dsh-df-analysis-state' },
+              h(StateThumb, { state }),
+              h('div', { className: 'dsh-df-analysis-state-main' },
+                h('div', { className: 'dsh-df-analysis-state-top' },
+                  h('span', { className: 'dsh-df-analysis-state-id' }, String(state.id || '')),
+                  h('span', { className: 'dsh-df-analysis-state-name', title: state.name || '' },
+                    state.name || ''),
+                  tags.length ? h('span', { className: 'dsh-df-analysis-tags' }, tags.map((tag) =>
+                    h('span', { key: tag.key, className: `dsh-df-analysis-tag${tag.className ? ` ${tag.className}` : ''}` },
+                      tag.label))) : null),
+                h('p', { className: 'dsh-df-analysis-state-path', title: path },
+                  h(DetailIcon, { name: 'route', size: 12 }),
+                  h('span', null, path))))
+          })),
+        rawWarnings.length ? h('details', { className: 'dsh-df-analysis-raw' },
+          h('summary', null, t('analysisRawNotes'), ` · ${rawWarnings.length}`),
+          h('ul', null, rawWarnings.map((warning, index) =>
+            h('li', { key: `${index}-${warning}` }, warning)))) : null)
+    }
+
+    function AnalysisDialog({ analysis, rows, onClose, t }) {
+      const dialogRef = React.useRef(null)
+      const bodyRef = React.useRef(null)
+      const titleId = React.useId()
+      const subtitleId = React.useId()
+      React.useLayoutEffect(() => {
+        const dialog = dialogRef.current
+        if (!dialog) return undefined
+        if (typeof dialog.showModal === 'function') {
+          try {
+            dialog.showModal()
+          } catch {
+            dialog.setAttribute('open', '')
+          }
+        } else {
+          dialog.setAttribute('open', '')
+        }
+        bodyRef.current?.focus({ preventScroll: true })
+        return () => {
+          if (dialog.open) {
+            if (typeof dialog.close === 'function') dialog.close()
+            else dialog.removeAttribute('open')
+          }
+        }
+      }, [])
+      const rawSides = analysis.sides || {}
+      const sides = {
+        design: plainObject(rawSides.design) ? rawSides.design : { status: 'error', states: [], warnings: [] },
+        app: plainObject(rawSides.app) ? rawSides.app : { status: 'error', states: [], warnings: [] },
+      }
+      const designStates = Array.isArray(sides.design.states) ? sides.design.states : []
+      const appStates = Array.isArray(sides.app.states) ? sides.app.states : []
+      const form = plainObject(analysis.form) ? analysis.form : null
+      const limits = plainObject(analysis.limits) ? analysis.limits : {}
+      const pairs = Array.isArray(rows) ? rows : []
+      const pairCounts = analysisPairCounts(pairs)
+      const status = analysisStatusOf(analysis)
+      const statusTone = analysisStatusTone(status)
+      const findings = analysisFindings(analysis, t)
+      const textOrDash = (value) => (typeof value === 'string' && value !== '' ? value : '—')
+      const captureSummaryText = form ? captureSummary(form, t) : ''
+      const subtitle = [t('analysisDialogSubtitle'), captureSummaryText].filter(Boolean).join(' · ')
+      const sideList = ['design', 'app']
+      const sideErrors = sideList.some((key) => sides[key].status === 'error')
+      const verdict = status === 'error'
+        ? { icon: 'error', title: t('analysisVerdictErrorTitle'), text: t('analysisVerdictErrorText') }
+        : sideErrors
+          ? { icon: 'alert', title: t('analysisVerdictOneSideErrorTitle'), text: t('analysisVerdictOneSideErrorText') }
+          : status === 'partial'
+            ? { icon: 'alert', title: t('analysisVerdictPartialTitle'), text: t('pagesPartialHint') }
+            : { icon: 'check', title: t('analysisVerdictDoneTitle'), text: t('analysisVerdictDoneText') }
+      const designProbe = Number.isInteger(sides.design.probeCount) ? sides.design.probeCount : null
+      const appProbe = Number.isInteger(sides.app.probeCount) ? sides.app.probeCount : null
+      const probeValues = [designProbe, appProbe].filter((value) => value !== null)
+      const probeTotal = probeValues.length ? probeValues.reduce((total, value) => total + value, 0) : null
+      const probeSub = exploreText(t('analysisKpiSidesSub'), {
+        design: designProbe === null ? '—' : designProbe,
+        app: appProbe === null ? '—' : appProbe,
+      })
+      const designElapsed = Number.isFinite(sides.design.elapsedMs) ? sides.design.elapsedMs : null
+      const appElapsed = Number.isFinite(sides.app.elapsedMs) ? sides.app.elapsedMs : null
+      const elapsedValues = [designElapsed, appElapsed].filter((value) => value !== null)
+      const maxElapsed = elapsedValues.length ? Math.max(...elapsedValues) : null
+      const timeSub = exploreText(t('analysisKpiSidesSub'), {
+        design: designElapsed === null ? '—' : (designElapsed / 1000).toFixed(1),
+        app: appElapsed === null ? '—' : (appElapsed / 1000).toFixed(1),
+      })
+      const designIssues = plainObject(sides.design.issues) ? sides.design.issues : null
+      const appIssues = plainObject(sides.app.issues) ? sides.app.issues : null
+      const issueSources = [designIssues, appIssues].filter(Boolean)
+      const issueTotals = issueSources.length
+        ? {
+          console: issueSources.reduce((total, issues) => total
+            + (Number.isInteger(issues.consoleErrorCount) ? issues.consoleErrorCount : 0), 0),
+          page: issueSources.reduce((total, issues) => total
+            + (Number.isInteger(issues.pageErrorCount) ? issues.pageErrorCount : 0), 0),
+        }
+        : null
+      const errorTotal = issueTotals ? issueTotals.console + issueTotals.page : null
+      const timedOut = sides.design.limits?.timedOut === true || sides.app.limits?.timedOut === true
+      const designStateCount = sides.design.status === 'error' ? '—' : designStates.length
+      const appStateCount = sides.app.status === 'error' ? '—' : appStates.length
+      const bothStateError = sides.design.status === 'error' && sides.app.status === 'error'
+      const kpis = [
+        {
+          key: 'states', icon: 'image', tone: 'brand', label: t('analysisKpiStates'),
+          value: bothStateError ? '—' : String(designStates.length + appStates.length),
+          sub: exploreText(t('analysisKpiSidesSub'), { design: designStateCount, app: appStateCount }),
+        },
+        {
+          key: 'pairs', icon: 'link',
+          tone: pairCounts.ready > 0 ? 'success' : pairCounts.review > 0 ? 'warn' : 'neutral',
+          label: t('analysisKpiPairs'),
+          value: String(pairCounts.ready),
+          sub: exploreText(t('analysisKpiPairsSub'), { total: pairs.length, review: pairCounts.review }),
+        },
+        {
+          key: 'probes', icon: 'cursor', tone: 'brand', label: t('analysisKpiProbes'),
+          value: probeTotal === null ? '—' : String(probeTotal), sub: probeSub,
+        },
+        {
+          key: 'time', icon: 'clock', tone: timedOut ? 'warn' : 'brand', label: t('analysisKpiTime'),
+          value: maxElapsed === null ? '—' : exploreText(t('analysisTimeValue'), {
+            value: (maxElapsed / 1000).toFixed(1),
+          }),
+          sub: timeSub,
+        },
+        {
+          key: 'errors', icon: 'terminal', tone: errorTotal > 0 ? 'error' : 'neutral', label: t('analysisKpiErrors'),
+          value: errorTotal === null ? '—' : String(errorTotal),
+          sub: issueTotals ? exploreText(t('analysisKpiErrorsSub'), {
+            console: issueTotals.console, page: issueTotals.page,
+          }) : '—',
+        },
+      ]
+      const sectionHead = (icon, title, aside = null) => h('div', { className: 'dsh-df-analysis-section-head' },
+        h('span', { className: 'dsh-df-analysis-section-icon' },
+          h(DetailIcon, { name: icon, size: 15 })),
+        h('h3', { className: 'dsh-df-analysis-section-title' }, title),
+        aside ? h('span', { className: 'dsh-df-analysis-section-aside' }, aside) : null)
+      const summary = h('section', { className: `dsh-df-analysis-summary dsh-df-tone-${statusTone}` },
+        h('div', { className: 'dsh-df-analysis-verdict' },
+          h('span', { className: 'dsh-df-analysis-verdict-icon', 'aria-hidden': true },
+            h(DetailIcon, { name: verdict.icon, size: 18 })),
+          h('div', { className: 'dsh-df-analysis-verdict-main' },
+            h('p', { className: 'dsh-df-analysis-verdict-title' }, verdict.title),
+            h('p', { className: 'dsh-df-analysis-verdict-text' }, verdict.text))),
+        h('div', { className: 'dsh-df-analysis-kpis' }, kpis.map((kpi) => h('div', {
+          key: kpi.key, className: `dsh-df-analysis-kpi dsh-df-tone-${kpi.tone}`,
+        },
+        h('span', { className: 'dsh-df-analysis-kpi-head' },
+          h('span', { className: 'dsh-df-analysis-kpi-icon' },
+            h(DetailIcon, { name: kpi.icon, size: 14 })),
+          kpi.label),
+        h('strong', { className: 'dsh-df-analysis-kpi-value' }, kpi.value),
+        h('span', { className: 'dsh-df-analysis-kpi-sub' }, kpi.sub)))))
+      const findingsSection = findings.length === 0
+        ? (status === 'done' ? h('section', { className: 'dsh-df-analysis-section' },
+          sectionHead('report', t('analysisSectionFindings')),
+          h('div', { className: 'dsh-df-analysis-clean dsh-df-tone-success' },
+            h('span', { className: 'dsh-df-analysis-clean-icon' },
+              h(DetailIcon, { name: 'check', size: 16 })),
+            h('p', null, t('analysisNoFindings')))) : null)
+        : h('section', { className: 'dsh-df-analysis-section' },
+          sectionHead('report', t('analysisSectionFindings')),
+          h('div', { className: 'dsh-df-analysis-findings' }, findings.map((finding) => h('div', {
+            key: finding.key,
+            className: `dsh-df-analysis-finding dsh-df-tone-${finding.tone}`,
+          },
+          h('span', { className: 'dsh-df-analysis-finding-icon', 'aria-hidden': true },
+            h(DetailIcon, { name: finding.icon, size: 16 })),
+          h('div', { className: 'dsh-df-analysis-finding-body' },
+            h('div', { className: 'dsh-df-analysis-finding-head' },
+              h('h4', { className: 'dsh-df-analysis-finding-title' }, finding.title),
+              finding.value
+                ? h('span', { className: 'dsh-df-analysis-finding-value' }, finding.value)
+                : null),
+            h('p', { className: 'dsh-df-analysis-finding-text' }, finding.detail),
+            finding.sides.length
+              ? h('div', { className: 'dsh-df-analysis-finding-sides' },
+                finding.sides.map((sideKey) => h('span', {
+                  key: sideKey, className: `dsh-df-analysis-finding-side is-${sideKey}`,
+                }, t(sideKey === 'design' ? 'compareDesign' : 'compareApp'))))
+              : null)))))
+      const captureItems = form ? [
+        {
+          key: 'viewport', icon: 'camera', label: t('analysisViewport'),
+          value: `${textOrDash(String(form.width ?? ''))} × ${textOrDash(String(form.height ?? ''))}`,
+        },
+        { key: 'locale', icon: 'globe', label: t('localeLabel'), value: textOrDash(form.locale) },
+        {
+          key: 'appearance', icon: form.colorScheme === 'dark' ? 'moon' : 'sun',
+          label: t('colorSchemeLabel'), value: t(form.colorScheme === 'dark' ? 'darkLabel' : 'lightLabel'),
+        },
+      ] : []
+      const limitItems = []
+      if (['common', 'entry', 'custom'].includes(analysis.mode)) {
+        limitItems.push({
+          key: 'mode', icon: 'sliders', label: t('analysisLimitMode'),
+          value: t(analysis.mode === 'common' ? 'pagesCommon'
+            : analysis.mode === 'entry' ? 'pagesEntryOnly' : 'pagesCustom'),
+        })
+      }
+      if (Number.isInteger(limits.maxDepth)) {
+        limitItems.push({
+          key: 'depth', icon: 'layers', label: t('analysisLimitDepth'),
+          value: exploreText(t('analysisLimitDepthValue'), { value: limits.maxDepth }),
+        })
+      }
+      if (Number.isInteger(limits.maxActionsPerState)) {
+        limitItems.push({
+          key: 'actions', icon: 'cursor', label: t('analysisLimitActions'),
+          value: exploreText(t('analysisLimitActionsValue'), { value: limits.maxActionsPerState }),
+        })
+      }
+      if (Number.isInteger(limits.maxStates)) {
+        limitItems.push({
+          key: 'states', icon: 'image', label: t('analysisLimitStates'),
+          value: exploreText(t('analysisLimitStatesValue'), { value: limits.maxStates }),
+        })
+      }
+      if (Number.isInteger(limits.maxDurationMs)) {
+        limitItems.push({
+          key: 'time', icon: 'clock', label: t('analysisLimitTime'),
+          value: exploreText(t('analysisTimeValue'), {
+            value: Math.round(limits.maxDurationMs / 1000),
+          }),
+        })
+      }
+      const factList = (items) => h('div', { className: 'dsh-df-analysis-fact-list' },
+        items.map((item) => h('div', { key: item.key, className: 'dsh-df-analysis-fact' },
+          h('span', { className: 'dsh-df-analysis-fact-label' },
+            h(DetailIcon, { name: item.icon, size: 12 }), item.label),
+          h('strong', { className: 'dsh-df-analysis-fact-value' }, item.value))))
+      const factCard = (key, icon, title, content) => h('div', {
+        key, className: 'dsh-df-analysis-fact-card',
+      },
+      h('div', { className: 'dsh-df-analysis-fact-head' },
+        h('span', { className: 'dsh-df-analysis-fact-icon' },
+          h(DetailIcon, { name: icon, size: 15 })),
+        h('h4', { className: 'dsh-df-analysis-fact-title' }, title)),
+      content)
+      const entriesCard = factCard('entries', 'link', t('analysisEntries'),
+        h('div', null, sideList.map((key) => {
+          const url = form ? textOrDash(key === 'design' ? form.designUrl : form.appUrl) : '—'
+          return h('div', { key, className: 'dsh-df-analysis-entry' },
+            h('span', { className: `dsh-df-analysis-entry-icon is-${key}`, 'aria-hidden': true },
+              key === 'design' ? h(DesignSourceIcon) : h(AppPageIcon)),
+            h('div', { className: 'dsh-df-analysis-entry-main' },
+              h('span', { className: 'dsh-df-analysis-entry-label' },
+                t(key === 'design' ? 'designLabel' : 'appLabel')),
+              h('code', { className: 'dsh-df-analysis-entry-url', title: url }, url)))
         })))
+      const modelKey = modelStatusKey(analysis.modelStatus) || 'analysisModelOff'
+      const modelCard = factCard('model', 'cpu', t('analysisModelTitle'),
+        h(React.Fragment, null,
+          h('p', { className: 'dsh-df-analysis-model-text' }, t(modelKey)),
+          analysis.modelSelection
+            ? h('code', { className: 'dsh-df-analysis-model-code' },
+              `${analysis.modelSelection.provider} / ${analysis.modelSelection.model}`)
+            : null))
+      const conditionsSection = h('section', { className: 'dsh-df-analysis-section' },
+        sectionHead('sliders', t('analysisSectionConditions')),
+        h('div', { className: 'dsh-df-analysis-facts' },
+          form ? factCard('capture', 'camera', t('captureTitle'), factList(captureItems)) : null,
+          limitItems.length ? factCard('limits', 'sliders', t('exploreRange'), factList(limitItems)) : null,
+          entriesCard,
+          modelCard))
+      const sidesSection = h('section', { className: 'dsh-df-analysis-section' },
+        sectionHead('layers', t('analysisSectionSides')),
+        h('div', { className: 'dsh-df-analysis-sides' },
+          sideList.map((key) => h(AnalysisSideCard, {
+            key, sideKey: key, side: sides[key], limits, t,
+          }))))
+      const pairSegments = pairs.length === 0 ? [] : [
+        { key: 'ready', count: pairCounts.ready },
+        { key: 'review', count: pairCounts.review },
+        { key: 'unmatched', count: pairCounts.unmatched },
+      ].filter((segment) => segment.count > 0).map((segment) => h('span', {
+        key: segment.key,
+        className: `dsh-df-analysis-pair-bar-seg is-${segment.key}`,
+        style: { width: `${(segment.count / pairs.length) * 100}%` },
+      }))
+      const legend = [
+        ['ready', 'analysisPairReady'],
+        ['review', 'analysisPairReview'],
+        ['unmatched', 'analysisPairUnmatched'],
+      ].map(([key, labelKey]) => h('span', { key },
+        h('i', { className: `dsh-df-analysis-pair-legend-dot is-${key}`, 'aria-hidden': true }),
+        `${t(labelKey)} ${pairCounts[key]}`))
+      const pairItems = pairs.map((row, index) => {
+        const designState = row?.design || null
+        const appState = row?.app || null
+        const pairState = row?.ready ? 'ready' : row?.review ? 'review' : 'unmatched'
+        const pairTone = pairState === 'ready' ? 'success' : pairState === 'review' ? 'warn' : 'neutral'
+        const reason = rowIssue(row, t)
+        const candidates = Array.isArray(row?.candidates) ? row.candidates.length : 0
+        const showCandidates = candidates > 0 && pairState !== 'ready'
+        const modelSuggested = Boolean(row?.modelSuggestedAppId)
+          && !row?.changed && row?.app?.id === row.modelSuggestedAppId
+        const meta = []
+        if (row?.entry) meta.push(h('span', { key: 'entry', className: 'dsh-df-analysis-pair-tag' }, t('pagesEntry')))
+        if (modelSuggested) {
+          meta.push(h('span', { key: 'model', className: 'dsh-df-analysis-pair-tag' }, t('pagesModelSuggested')))
+        }
+        if (reason) meta.push(h('span', { key: 'reason' }, reason))
+        if (showCandidates) {
+          meta.push(h('span', { key: 'candidates' },
+            exploreText(t('analysisCandidates'), { count: candidates })))
+        }
+        return h('li', { key: row?.id || `pair-${index}`, className: 'dsh-df-analysis-pair' },
+          h('div', { className: 'dsh-df-analysis-pair-main' },
+            h('div', { className: 'dsh-df-analysis-pair-names' },
+              h('div', { className: `dsh-df-analysis-pair-side is-design${designState ? '' : ' is-missing'}` },
+                designState ? h(StateThumb, { state: designState, mini: true }) : null,
+                h('span', {
+                  className: 'dsh-df-analysis-pair-name', title: designState?.name || '',
+                }, designState?.name || t('analysisNotDiscovered'))),
+              h('span', { className: 'dsh-df-analysis-pair-arrow', 'aria-hidden': true }, '→'),
+              h('div', { className: `dsh-df-analysis-pair-side is-app${appState ? '' : ' is-missing'}` },
+                appState ? h(StateThumb, { state: appState, mini: true }) : null,
+                h('span', {
+                  className: 'dsh-df-analysis-pair-name', title: appState?.name || '',
+                }, appState?.name || t('analysisNotDiscovered')))),
+            h('span', {
+              className: `dsh-df-analysis-pair-status dsh-df-tone-${pairTone}`,
+            }, t(pairStatusKey(pairState)))),
+          meta.length ? h('div', { className: 'dsh-df-analysis-pair-meta' }, meta) : null)
+      })
+      const pairsSection = h('section', { className: 'dsh-df-analysis-section' },
+        sectionHead('link', t('analysisSectionPairs'),
+          pairs.length ? exploreText(t('analysisPairCount'), { count: pairs.length }) : null),
+        pairs.length === 0
+          ? h('div', { className: 'dsh-df-analysis-empty' },
+            h(DetailIcon, { name: 'link', size: 16 }),
+            h('span', null, t('analysisNoPairs')))
+          : h(React.Fragment, null,
+            h('div', { className: 'dsh-df-analysis-pair-summary' },
+              h('div', { className: 'dsh-df-analysis-pair-bar', 'aria-hidden': true }, pairSegments),
+              h('div', { className: 'dsh-df-analysis-pair-legend' }, legend)),
+            h('ul', { className: 'dsh-df-analysis-pairs' }, pairItems)))
+      const footer = h('footer', { className: 'dsh-df-analysis-foot' },
+        h('p', { className: 'dsh-df-analysis-note' },
+          h('span', { className: 'dsh-df-analysis-note-icon' },
+            h(DetailIcon, { name: 'shield', size: 16 })),
+          h('span', null, t('pagesDebugStored'))),
+        h(Button, { onClick: onClose, primary: true }, t('analysisClose')))
+      return h('dialog', {
+        ref: dialogRef,
+        className: 'dsh-df-analysis-dialog',
+        'aria-labelledby': titleId,
+        'aria-describedby': subtitleId,
+        onCancel: (event) => { event.preventDefault(); onClose() },
+        onClick: (event) => { if (event.target === event.currentTarget) onClose() },
+      },
+      h('div', { className: 'dsh-df-analysis-panel' },
+        h('header', { className: 'dsh-df-analysis-head' },
+          h('div', { className: 'dsh-df-analysis-head-main' },
+            h('span', { className: 'dsh-df-analysis-head-icon', 'aria-hidden': true },
+              h(DetailIcon, { name: 'report', size: 22 })),
+            h('div', { className: 'dsh-df-analysis-head-copy' },
+              h('p', { className: 'dsh-df-analysis-eyebrow' }, t('analysisEyebrow')),
+              h('div', { className: 'dsh-df-analysis-title-row' },
+                h('h2', { id: titleId, className: 'dsh-df-analysis-title' }, t('pagesDetails')),
+                h('span', { className: `dsh-df-analysis-status dsh-df-tone-${statusTone}` },
+                  analysisStatusLabel(status, t))),
+              h('p', { id: subtitleId, className: 'dsh-df-analysis-sub' }, subtitle))),
+          h('button', {
+            type: 'button', className: 'dsh-df-analysis-close',
+            'aria-label': t('analysisClose'), onClick: onClose,
+          }, h(DetailIcon, { name: 'close', size: 16 }))),
+        h('div', {
+          ref: bodyRef, className: 'dsh-df-analysis-body',
+          tabIndex: 0, role: 'region', 'aria-label': t('analysisBodyLabel'),
+        },
+          summary, findingsSection, sidesSection, pairsSection, conditionsSection),
+        footer))
     }
 
     function BatchResults({ rows, reports, running, stopped, onView, t }) {
@@ -2956,6 +4726,7 @@ button.dsh-df-link {
       const [selections, setSelections] = usePanelState('selections')
       const [report, setReport] = React.useState(null)
       const [modal, setModal] = React.useState(null)
+      const [analysisOpen, setAnalysisOpen] = React.useState(false)
       const [projectExploreLimits, setProjectExploreLimits] = usePanelState('projectExploreLimits')
       const [exploreLimitSpec, setExploreLimitSpec] = React.useState(null)
       const [exploreLimitReadError, setExploreLimitReadError] = React.useState(false)
@@ -3325,6 +5096,9 @@ button.dsh-df-link {
       const working = comparing || analyzing
       const analysisRoot = configActive ? projectRoot.trim() : ''
       const current = analysis && sameForm(form, analysis.form) && analysisRoot === analysis.root ? analysis : null
+      React.useEffect(() => {
+        if (!current) setAnalysisOpen(false)
+      }, [current])
       const rows = React.useMemo(() => buildRows(current, overrides), [current, overrides])
       const ready = rows.filter((row) => row.ready)
       const reviewCount = rows.filter((row) => row.review).length
@@ -3588,7 +5362,7 @@ button.dsh-df-link {
                     type: 'button', className: 'dsh-df-link',
                     onClick: () => chooseRows(selected.length === ready.length ? [] : ready.map((row) => row.id)),
                   }, t(selected.length === ready.length ? 'pagesClear' : 'pagesPickAll')) : null,
-                  h(AnalysisDetails, { analysis: current, t })),
+                  h(AnalysisTrigger, { analysis: current, onOpen: () => setAnalysisOpen(true), t })),
                 rows.map((row) => h(PairRow, {
                   key: `${current.analysisId}:${row.id}`, row, sides: current.sides, checked: row.ready && selections.includes(row.id),
                   onSelect: (checked) => chooseRows(checked ? [...selections, row.id] : selections.filter((id) => id !== row.id)),
@@ -3597,7 +5371,9 @@ button.dsh-df-link {
       const compareView = step === 3 ? h('section', { className: 'dsh-df-card' },
         h('h2', { id: 'dsh-df-step-title-3', className: 'dsh-df-card-title', tabIndex: -1 }, t('compareTitle')),
         environmentMessage,
-        current ? h(AnalysisDetails, { analysis: current, t }) : null,
+        current ? h('div', { className: 'dsh-df-analysis-bar' },
+          h('span', { className: 'dsh-df-hint' }, captureSummary(current.form, t)),
+          h(AnalysisTrigger, { analysis: current, onOpen: () => setAnalysisOpen(true), t })) : null,
         h(BatchResults, { rows: selected, reports, running: comparing, stopped: runPhase === 'stopped', onView: setReport, t })) : null
       const modalRow = modal?.id ? rows.find((row) => row.id === modal.id) : null
       const closeModal = () => setModal(null)
@@ -3632,6 +5408,9 @@ button.dsh-df-link {
         modalRow ? h(PictureDialog, {
           t, row: modalRow, sides: current.sides, choosing: modal.type === 'choose', onClose: closeModal,
           onConfirm: (appId) => changePair(modalRow, appId), onFailure: shotFailed,
+        }) : null,
+        analysisOpen && current ? h(AnalysisDialog, {
+          analysis: current, rows, onClose: () => setAnalysisOpen(false), t,
         }) : null,
         h('div', { className: `dsh-df-inner${step === 2 && current ? ' has-pairs' : ''}` },
           h('header', { className: 'dsh-df-header' },
