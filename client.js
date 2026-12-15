@@ -26,6 +26,12 @@ window.__ModuleLoader__.load({
       maxStates: 'exploreRangeMaxStates',
       maxDurationMs: 'exploreRangeMaxDuration',
     }
+    const EXPLORE_LIMIT_HELP = {
+      maxDepth: 'helpMaxDepth',
+      maxActionsPerState: 'helpMaxActions',
+      maxStates: 'helpMaxStates',
+      maxDurationMs: 'helpMaxDuration',
+    }
     const LAST_PROJECT_KEY = 'dsh-ux-fidelity.last-project'
     const USE_CONFIG_KEY = 'dsh-ux-fidelity.use-project-config'
     const PANEL_SESSION_KEY = 'dsh-ux-fidelity.panel-state.v1'
@@ -39,13 +45,6 @@ window.__ModuleLoader__.load({
       locale: 'zh-CN',
       colorScheme: 'light',
     })
-    // Validation errors used to be stored as an inline notice. Drop those
-    // values when restoring a panel session saved by an older client, so a
-    // refresh does not bring back the old "fix the highlighted fields" text.
-    const LEGACY_FIX_FIELDS = new Set([
-      '请先修正标出的字段。',
-      'Fix the highlighted fields first.',
-    ])
 
     const STEPS = [
       { key: 'stepEntry' },
@@ -74,6 +73,7 @@ window.__ModuleLoader__.load({
       projectTitle: '入口设置',
       projectConfigSwitch: '使用项目配置（可选）',
       projectConfigHelp: '打开并填写项目根目录后，可读取和保存该目录下的 dsh-ux-fidelity.config.json。',
+      projectConfigNeedRoot: '请选择项目根目录并读取配置，开启后才会使用项目默认值。',
       projectConfigOffHint: '当前仅在此标签页使用。开启后可读取和保存项目默认值。',
       projectConfigOffDirtyHint: '项目配置已关闭；当前填写包含未保存的修改，只在当前页面生效。',
       projectLabel: '项目根目录',
@@ -92,6 +92,7 @@ window.__ModuleLoader__.load({
       loadedDefaults: '还没有配置文件，已显示默认值；填写后保存即可创建。',
       entryTitle: '设计稿与实现页面',
       entryIntro: '两个地址都是必填项：设计稿是用于对照的原型，实现页面是实际运行中的前端页面，请区分并注意不要填反。',
+      entryConfigHint: '截图条件、分析范围与模型辅助配对在页面右上角的“配置中心”统一设置；项目默认配置也在那里读取和保存。',
       designLabel: '设计稿地址',
       designRole: '原型 · 对照参照',
       designHelp: '本地 HTML 路径、file:// URL 或可访问的设计页面地址。',
@@ -127,8 +128,79 @@ window.__ModuleLoader__.load({
       colorSchemeLabel: '外观',
       lightLabel: '浅色',
       darkLabel: '深色',
-      notLoaded: '填写项目根目录并读取配置后才能保存项目配置。',
-      chosenNotLoaded: '项目路径已填写；点“读取配置”后即可编辑和保存。',
+      configTitle: '配置中心',
+      configOpen: '配置中心',
+      configClose: '关闭配置中心',
+      configIntro: '统一设置插件的行为和参数。截图条件、分析范围与模型辅助配对都在这里配置，也可以读取或保存项目默认值。',
+      configSummaryTitle: '当前配置',
+      configEdit: '修改',
+      configSectionCapture: '截图条件',
+      configSectionCaptureDesc: '设计稿和实现页面共用同一组视口、语言和外观设置。',
+      configSectionScope: '分析范围',
+      configSectionScopeDesc: '控制自动探索的深度和规模；所有上限由两侧分别计数。',
+      configSectionModel: '模型辅助配对',
+      configSectionModelDesc: '在规则匹配不确定时，让 DSH 模型对候选画面给出排序建议。',
+      configSectionProject: '项目默认',
+      configSectionProjectDesc: '可选：从项目目录读取默认值，或把当前表单保存为项目默认值。',
+      configSummaryCapture: '截图条件',
+      configSummaryScope: '分析范围',
+      configSummaryModel: '模型辅助',
+      configSummaryProject: '项目配置',
+      configModelOff: '未启用',
+      configModelInactive: '当前范围不生效',
+      configProjectStatusOff: '仅当前页面',
+      configProjectStatusNoRoot: '未设置项目目录',
+      configProjectStatusLoaded: '已加载项目默认值',
+      configProjectStatusNotLoaded: '待读取',
+      configApply: '应用',
+      configApplying: '应用中…',
+      configAppliedHint: '点击“应用”后生效；在“项目默认”中保存会立即写入并应用。模型辅助设置只保存在当前页面，不会写入项目配置。',
+      configApplyBlockedProject: '请先在“项目默认”中读取当前项目配置，再点击“应用”。',
+      configApplyBlockedModel: '请选择用于辅助配对的模型，或关闭模型辅助配对。',
+      configReadBeforeSave: '请先读取当前项目配置后再保存。',
+      configReadReplaceTitle: '读取项目配置会替换当前表单',
+      configReadConfirmBody: '读取会替换当前的入口地址、截图条件和分析范围；尚未应用的修改会丢失。',
+      configSavedApplied: '配置已保存并应用到当前页面。',
+      configScopeCommonDesc: '使用项目默认范围；未读取项目配置时使用插件默认值。',
+      configScopeEntryDesc: '只采集两侧入口画面，不点击任何控件。',
+      configScopeCustomDesc: '手动设置点击深度、控件数量、画面数量与时间上限。',
+      configScopeRange: '当前范围：{range}',
+      configScopePreset: '范围预设',
+      configScopeCustomTitle: '自定义上限',
+      configScopeInvalid: '请先修正分析范围中的输入。',
+      configModelInactiveHint: '当前分析范围不点击控件，模型辅助配对不会启用。',
+      configModelPrivacyHint: '只发送脱敏后的界面类别和规则证据，配对仍需你确认。',
+      configProjectNeedsRead: '项目路径已填写，请先读取配置再应用。',
+      configProjectReadHint: '读取配置会把文件中的入口地址、截图条件和分析范围填入当前表单；读取后仍需点击“应用”。',
+      configProjectSaveHint: '保存会写入项目配置文件，并同时应用到当前页面；模型辅助配对不会保存。',
+      configEntryRequiredForSave: '保存项目配置需要有效的设计稿地址和实现页面地址，请返回第一步补全后再试。',
+      configEntryAddresses: '入口地址',
+      helpShow: '查看“{label}”说明',
+      helpDesignUrl: '设计稿是用于对照的原型页面。插件会打开它、点击浏览型控件并生成状态截图。请填写 HTML 文件的绝对路径、file:// URL 或可以直接访问的设计页面地址；登录态、测试数据和路由需要页面本身已经准备好。',
+      helpAppUrl: '实现页面是正在运行、要被检查的前端页面。插件会在相同视口、语言和外观下打开它，与设计稿状态配对并截图对比。请使用可重复访问的隔离测试环境和脱敏测试数据。',
+      helpWidth: '浏览器视口的宽度（像素），默认 1440，范围 320–3840。两侧始终使用相同宽度。宽度会影响响应式布局、换行和元素位置；修改后需要重新分析并重新勾选画面。',
+      helpHeight: '浏览器视口的高度（像素），默认 900，范围 240–3000，决定首屏能显示多少内容。两侧始终使用相同高度；修改后需要重新分析并重新勾选画面。',
+      helpLocale: '浏览器页面使用的语言（locale），例如 zh-CN 或 en-US。它会影响页面语言、日期和数字格式，以及其他依赖语言的文案。两侧始终使用同一个语言，避免语言不同造成假差异。',
+      helpColorScheme: '设置浏览器 prefers-color-scheme，决定页面按浅色还是深色主题渲染。两侧必须一致，否则颜色和对比度差异不能作为还原度依据。',
+      helpScope: '选择自动探索两侧页面的范围。“常用”使用项目配置中的分析范围，没有项目配置时使用插件默认值；“仅入口”只截取两侧首次打开的画面，不点击任何控件；“自定义”可以分别调整下面四项上限。',
+      helpScopeCommon: '常用：沿用项目默认值；尚未读取项目配置时使用插件默认值。',
+      helpScopeEntry: '仅入口：只采集两侧首次打开的画面，不点击控件。',
+      helpScopeCustom: '自定义：使用下面的四项上限，两侧分别计数。',
+      helpMaxDepth: '从入口画面开始，最多连续点击多少步。数值越大，越可能发现深层页面或弹窗，但耗时也越长；设为 0 表示只采集入口画面。超过深度的状态不会继续展开。',
+      helpMaxActions: '在每一个画面中，最多尝试点击多少个可交互控件。插件会跳过可识别的提交、删除、退出等操作，只执行浏览型点击。数值越大，探索越充分，耗时也越长。',
+      helpMaxStates: '每侧最多保留多少个页面或弹窗画面（包含入口）。达到上限后会停止发现新画面，并在分析详情中标记为触达上限。',
+      helpMaxDuration: '每侧一次探索最多持续多少秒。达到时间上限时会返回已经发现的部分结果并标记为触达上限；调大可以覆盖更多路径，但也会等待更久。',
+      helpModelAssist: '开启后，对于规则无法确定且有多个候选的画面，插件会把界面和操作类别、路径深度、弹窗标记以及规则评分和证据发送给所选的 DSH 模型，让模型给出候选排序建议。模型只调整候选顺序，不会自动确认配对；关闭时只使用本地规则。该设置只保存在当前页面，请只使用脱敏测试数据。',
+      helpPairingModel: '选择辅助配对使用的 DSH 模型，列表来自当前 DSH 可用的服务商和模型。调用失败、超时或没有候选项时，会保留规则配对结果；分析完成后可以在分析详情里确认实际使用的模型。',
+      helpProjectConfig: '打开后，插件会在项目根目录读取和写入 dsh-ux-fidelity.config.json，保存入口地址、截图条件和分析范围，方便再次使用或供 Agent 工具复用。关闭后所有设置只在当前标签页生效。',
+      helpProjectRoot: '配置文件所在的项目根目录，必须是绝对路径。插件只读写这个目录下的 dsh-ux-fidelity.config.json，不会启动服务或修改其他文件。monorepo 中请选择具体子项目目录。',
+      helpWorkspace: '从 DSH 已知的工作区快速填入项目根目录。选择工作区只会填入路径，读取配置后才会使用其中的值。',
+      helpReadConfig: '从项目根目录读取 dsh-ux-fidelity.config.json 并填入当前表单；文件不存在时填入默认值。读取后还需要点击“应用”才会生效。如果表单中有未保存的修改，会先询问是否替换。',
+      helpSaveConfig: '把当前表单中的设计稿与实现页面地址、截图条件和分析范围写入项目配置文件，并同时应用到当前页面。模型辅助配对属于当前页面设置，不会写入项目配置文件。',
+      helpProjectFile: '显示当前读取的配置文件位置，以及它是否已经存在。保存时如果文件原本不存在，会创建新文件。',
+      helpEntryAddresses: '入口地址决定分析从哪里开始：设计稿是用于对照的原型，实现页面是正在运行的待检查页面。读取项目配置会替换这里显示的地址，保存项目配置也会写入它们；要修改入口地址请回到第一步。',
+      notLoaded: '请在配置中心填写项目根目录并读取配置后再继续。',
+      chosenNotLoaded: '项目路径已填写；请打开配置中心读取配置后再继续。',
       saveButton: '保存配置',
       saving: '保存中…',
       saveFailed: '保存失败',
@@ -140,7 +212,7 @@ window.__ModuleLoader__.load({
       discardBody: '有未保存的修改。继续读取或切换项目会丢弃这些修改。',
       discardContinue: '继续并丢弃',
       discardCancel: '取消',
-      switchHint: '项目目录已修改；读取配置后切换到新项目。',
+      switchHint: '项目目录已修改；请在配置中心读取配置后切换到新项目。',
       projectRequired: '请先选择项目目录。',
       designRequired: '请填写设计稿地址。',
       designInvalid: '设计稿地址必须是 http(s)、file:// URL 或本地绝对路径。',
@@ -187,6 +259,7 @@ window.__ModuleLoader__.load({
       pagesSetupTitle: '确认分析设置',
       pagesCapture: '两侧使用相同的截图条件和分析范围，每侧单独计数。',
       pagesReplace: '分析完成后会替换当前截图，需重新勾选。',
+      pagesConfigMismatch: '分析范围或模型设置已修改，重新分析后生效。',
       pagesCommon: '常用',
       pagesEntryOnly: '仅入口',
       pagesCustom: '自定义',
@@ -288,7 +361,7 @@ window.__ModuleLoader__.load({
       analysisPairCount: '共 {count} 组',
       analysisNoPairs: '没有可展示的配对。',
       analysisNotDiscovered: '未发现',
-      pagesModelAssist: '用 DSH 模型辅助配对（仅本次）',
+      pagesModelAssist: '启用 DSH 模型辅助配对',
       pagesModelLabel: '本次配对模型',
       pagesModelDefault: 'DSH 默认',
       pagesModelChoose: '选择服务商和模型',
@@ -406,6 +479,7 @@ window.__ModuleLoader__.load({
       projectTitle: 'Entry setup',
       projectConfigSwitch: 'Use project config (optional)',
       projectConfigHelp: 'When on and a project root is entered, the page can read and save dsh-ux-fidelity.config.json there.',
+      projectConfigNeedRoot: 'Choose a project root and read the config to use project defaults.',
       projectConfigOffHint: 'Changes apply to this tab only. Turn on to read and save project defaults.',
       projectConfigOffDirtyHint: 'Project config is off; the current fields include unsaved changes and only apply to this page.',
       projectLabel: 'Project root',
@@ -424,6 +498,7 @@ window.__ModuleLoader__.load({
       loadedDefaults: 'No config file yet; defaults are shown. Fill in the fields and save to create it.',
       entryTitle: 'Design source and app',
       entryIntro: 'Both fields are required: the design source is the prototype to compare against, and the app URL is the running frontend page. Keep them distinct and do not swap them.',
+      entryConfigHint: 'Capture settings, exploration limits, model-assisted pairing, and project defaults are all in the Settings dialog at the top right.',
       designLabel: 'Design source',
       designRole: 'Prototype · reference',
       designHelp: 'Local HTML path, file:// URL, or an accessible design page.',
@@ -459,8 +534,79 @@ window.__ModuleLoader__.load({
       colorSchemeLabel: 'Appearance',
       lightLabel: 'Light',
       darkLabel: 'Dark',
-      notLoaded: 'Enter a project root and read the config before saving project config.',
-      chosenNotLoaded: 'Project path entered; click Read config to edit and save.',
+      configTitle: 'Settings',
+      configOpen: 'Settings',
+      configClose: 'Close settings',
+      configIntro: 'Set the plugin’s behavior and parameters in one place. Capture conditions, exploration limits, and model-assisted pairing all live here, along with project defaults.',
+      configSummaryTitle: 'Current settings',
+      configEdit: 'Change',
+      configSectionCapture: 'Capture settings',
+      configSectionCaptureDesc: 'The design and app share one viewport, locale, and appearance.',
+      configSectionScope: 'Exploration limits',
+      configSectionScopeDesc: 'Bound how far and how wide the explorer goes. Each side counts its own limits.',
+      configSectionModel: 'Model-assisted pairing',
+      configSectionModelDesc: 'Let a DSH model rank ambiguous candidates when matching rules are unsure.',
+      configSectionProject: 'Project defaults',
+      configSectionProjectDesc: 'Optional: read shared defaults from a project directory, or save the current form as project defaults.',
+      configSummaryCapture: 'Capture',
+      configSummaryScope: 'Limits',
+      configSummaryModel: 'Model assist',
+      configSummaryProject: 'Project config',
+      configModelOff: 'Off',
+      configModelInactive: 'Not active for these limits',
+      configProjectStatusOff: 'This page only',
+      configProjectStatusNoRoot: 'No project directory',
+      configProjectStatusLoaded: 'Project defaults loaded',
+      configProjectStatusNotLoaded: 'Needs reading',
+      configApply: 'Apply',
+      configApplying: 'Applying…',
+      configAppliedHint: 'Changes apply after you choose Apply; saving under “Project defaults” writes and applies immediately. Model assistance stays on this page and is never written to the project config.',
+      configApplyBlockedProject: 'Read the current project config under “Project defaults” before applying.',
+      configApplyBlockedModel: 'Select a model for assisted pairing, or turn model assistance off.',
+      configReadBeforeSave: 'Read the current project config before saving.',
+      configReadReplaceTitle: 'Reading the project config will replace the current form',
+      configReadConfirmBody: 'Reading replaces the current entry addresses, capture settings, and exploration limits; unapplied edits will be lost.',
+      configSavedApplied: 'Settings saved and applied to this page.',
+      configScopeCommonDesc: 'Use the project defaults, or the plugin defaults when no project config is loaded.',
+      configScopeEntryDesc: 'Capture only the two entry views without clicking any controls.',
+      configScopeCustomDesc: 'Set click depth, controls per view, view count, and time limit manually.',
+      configScopeRange: 'Current limits: {range}',
+      configScopePreset: 'Scope preset',
+      configScopeCustomTitle: 'Custom limits',
+      configScopeInvalid: 'Fix the exploration limit inputs first.',
+      configModelInactiveHint: 'These limits do not click controls, so model-assisted pairing is not active.',
+      configModelPrivacyHint: 'Sends only sanitized UI categories and rule evidence; you still confirm every match.',
+      configProjectNeedsRead: 'Enter a project path, then read the config before applying.',
+      configProjectReadHint: 'Reading replaces the form with the entry addresses, capture settings, and limits from the file. You still need to click Apply.',
+      configProjectSaveHint: 'Saving writes the project config file and applies the values to this page. Model assistance is not saved.',
+      configEntryRequiredForSave: 'Saving project config needs valid design and app addresses. Return to step 1 and complete them first.',
+      configEntryAddresses: 'Entry addresses',
+      helpShow: 'Show explanation for “{label}”',
+      helpDesignUrl: 'The design source is the prototype you compare against. The plugin opens it, clicks navigational controls, and captures view states. Enter an absolute HTML file path, a file:// URL, or a reachable design page URL; sign-in state, test data, and routing must already work in that page.',
+      helpAppUrl: 'The app page is the running frontend you want to check. The plugin opens it with the same viewport, locale, and appearance, matches its views to the design, and compares screenshots. Use an isolated test environment with sanitized test data.',
+      helpWidth: 'Browser viewport width in pixels. Default 1440, range 320–3840. Both sides always use the same width. Width changes responsive layout, wrapping, and positions, so re-analyze and select the views again after changing it.',
+      helpHeight: 'Browser viewport height in pixels. Default 900, range 240–3000. It determines how much appears above the fold. Both sides always use the same height; re-analyze and select views again after changing it.',
+      helpLocale: 'The locale used by the browser page, for example zh-CN or en-US. It affects page language, date and number formats, and other locale-dependent copy. Both sides always use the same locale to avoid false differences.',
+      helpColorScheme: 'Sets the browser’s prefers-color-scheme, so pages render in light or dark theme. Both sides must match; otherwise color and contrast differences are not a fidelity finding.',
+      helpScope: 'Choose how far the explorer goes on both sides. Standard uses the limits from project config, or plugin defaults when no project config is loaded; Entry only captures the two initial views without clicking; Custom lets you set the four limits below.',
+      helpScopeCommon: 'Standard: inherit the project defaults, or plugin defaults until a project config is read.',
+      helpScopeEntry: 'Entry only: capture the two initial views without clicking any controls.',
+      helpScopeCustom: 'Custom: use the four limits below, counted separately for each side.',
+      helpMaxDepth: 'Maximum consecutive clicks from the entry view. Larger values can reach deeper pages or dialogs but take longer. 0 captures only the entry view. Views beyond this depth are not expanded.',
+      helpMaxActions: 'Maximum interactive controls tried in each view. The explorer skips recognizable submit, delete, and sign-out actions and only performs navigational clicks. Larger values explore more choices and take longer.',
+      helpMaxStates: 'Maximum views (including the entry) kept per side. When reached, the explorer stops discovering new views, and analysis details mark the limit as reached.',
+      helpMaxDuration: 'Maximum exploration seconds for each side. When time runs out, the plugin returns the views found so far and marks the limit as reached. Larger values cover more paths but wait longer.',
+      helpModelAssist: 'When on, views with multiple candidates that matching rules cannot resolve are sent to the selected DSH model with UI and action categories, path depth, dialog flags, and rule scores and evidence. The model only ranks candidates and never confirms a match. Off uses local rules only. This setting stays on this page. Use sanitized test data only.',
+      helpPairingModel: 'Choose the DSH model used for assisted pairing from the providers and models available to this DSH instance. Failed, timed-out, or no-candidate runs keep the rule-based result; analysis details show the model actually used.',
+      helpProjectConfig: 'When on, the plugin reads and writes dsh-ux-fidelity.config.json in the project root, storing entry addresses, capture settings, and exploration limits for reuse and for Agent tools. When off, settings stay in this browser tab.',
+      helpProjectRoot: 'Absolute path of the project directory that holds the config file. The plugin only reads and writes dsh-ux-fidelity.config.json there; it starts no services and changes no other files. For a monorepo, choose the specific subproject.',
+      helpWorkspace: 'Fill the project root from a workspace known to DSH. Selecting a workspace only fills the path; read the config to use its values.',
+      helpReadConfig: 'Read dsh-ux-fidelity.config.json from the project root into the form, or use defaults when the file does not exist. The values still need Apply to take effect. If the form has unsaved edits, you will be asked before they are replaced.',
+      helpSaveConfig: 'Write the current design and app addresses, capture settings, and exploration limits to the project config file and apply them to this page. Model-assisted pairing is a page setting and is not written to the project config.',
+      helpProjectFile: 'Shows where the loaded config file lives and whether it already exists. Saving creates the file when it is missing.',
+      helpEntryAddresses: 'The entry addresses decide where analysis starts: the design source is the reference prototype, and the app page is the running frontend under test. Reading the project config replaces the addresses shown here, and saving writes them; edit them in step 1.',
+      notLoaded: 'Open Settings, enter a project root, and read the config before continuing.',
+      chosenNotLoaded: 'The project path is set; open Settings and read the config before continuing.',
       saveButton: 'Save config',
       saving: 'Saving…',
       saveFailed: 'Save failed',
@@ -472,7 +618,7 @@ window.__ModuleLoader__.load({
       discardBody: 'You have unsaved changes. Reading or switching projects will discard them.',
       discardContinue: 'Continue and discard',
       discardCancel: 'Cancel',
-      switchHint: 'The project directory changed; read the config to switch to the new project.',
+      switchHint: 'The project directory changed; open Settings and read the config to use the new project.',
       projectRequired: 'Choose a project directory first.',
       designRequired: 'Enter the design source.',
       designInvalid: 'The design source must be an HTTP(S) or file URL, or an absolute local path.',
@@ -519,6 +665,7 @@ window.__ModuleLoader__.load({
       pagesSetupTitle: 'Confirm analysis settings',
       pagesCapture: 'Both sides use the same capture settings and limits. Each limit applies independently to each side.',
       pagesReplace: 'A completed analysis replaces these screenshots and clears your selection.',
+      pagesConfigMismatch: 'Exploration limits or model assistance changed; analyze again to apply them.',
       pagesCommon: 'Standard',
       pagesEntryOnly: 'Entry only',
       pagesCustom: 'Custom',
@@ -620,7 +767,7 @@ window.__ModuleLoader__.load({
       analysisPairCount: '{count} pairs',
       analysisNoPairs: 'No pairs to show.',
       analysisNotDiscovered: 'Not found',
-      pagesModelAssist: 'Use a DSH model to suggest pairs (this run only)',
+      pagesModelAssist: 'Use a DSH model to suggest pairs',
       pagesModelLabel: 'Pairing model for this run',
       pagesModelDefault: 'DSH default',
       pagesModelChoose: 'Select a provider and model',
@@ -878,7 +1025,47 @@ window.__ModuleLoader__.load({
 .dsh-df-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
 .dsh-df-project-row { margin-top: 14px; }
 .dsh-df-project-field { flex: 1 1 280px; min-width: 0; }
-.dsh-df-project-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsh-df-project-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.dsh-df-entry-ref {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-df-entry-ref-title {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.dsh-df-entry-ref-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dsh-df-entry-ref-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-entry-ref-label { flex: none; color: var(--dsw-alias-label-secondary); }
+.dsh-df-entry-ref-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
 .dsh-df-switch-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -940,7 +1127,7 @@ window.__ModuleLoader__.load({
 }
 .dsh-df-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .dsh-df-label { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 500; }
-.dsh-df-label-row { display: flex; align-items: center; gap: 4px; }
+.dsh-df-label-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; }
 .dsh-df-required-mark { color: var(--dsw-alias-state-error-primary); font-weight: 600; line-height: 1; }
 .dsh-df-field-help { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.5; }
 .dsh-df-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin-top: 12px; }
@@ -1222,7 +1409,8 @@ window.__ModuleLoader__.load({
 .dsh-df-env-dialog::backdrop,
 .dsh-df-report-dialog::backdrop,
 .dsh-df-pair-dialog::backdrop,
-.dsh-df-analysis-dialog::backdrop { background: color-mix(in srgb, var(--dsw-alias-label-secondary) 42%, transparent); }
+.dsh-df-analysis-dialog::backdrop,
+.dsh-df-config-dialog::backdrop { background: color-mix(in srgb, var(--dsw-alias-label-secondary) 42%, transparent); }
 .dsh-df-env-dialog-content {
   display: flex;
   flex-direction: column;
@@ -2526,6 +2714,7 @@ button.dsh-df-link {
 }
 @media (prefers-reduced-motion: reduce) {
   .dsh-df-analysis-dialog[open],
+  .dsh-df-config-dialog[open],
   .dsh-df-analysis-trigger,
   .dsh-df-analysis-trigger > svg { animation: none; transition: none; }
   .dsh-df-analysis-trigger:hover > svg { transform: none; }
@@ -2584,6 +2773,360 @@ button.dsh-df-link {
 .dsh-df-candidates { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 10px; }
 .dsh-df-candidate { flex: 0 0 200px; align-items: stretch; flex-direction: column; overflow-wrap: anywhere; }
 .dsh-df-candidate .dsh-df-shot { height: 106px; }
+.dsh-df-header-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.dsh-df-button { gap: 6px; }
+.dsh-df-gate-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.dsh-df-gate-row .dsh-df-gate { margin-top: 0; }
+.dsh-df-notice.is-success {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, transparent);
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsh-df-switch-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dsh-df-help-button {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+.dsh-df-help-button::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+.dsh-df-help-button:hover,
+.dsh-df-help-button.is-open {
+  border-color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-help-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+}
+.dsh-df-help-panel {
+  display: block;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, var(--dsw-alias-border-l1));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-layer-2));
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+.dsh-df-help-panel[hidden] { display: none; }
+.dsh-df-help-hint {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 100%;
+}
+.dsh-df-help-hint .dsh-df-help-panel {
+  width: min(340px, calc(100vw - 80px));
+  max-width: 100%;
+  margin-top: 0;
+}
+.dsh-df-config-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-df-group > .dsh-df-config-summary:first-child { margin-top: 0; }
+.dsh-df-config-summary-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dsh-df-config-summary-icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsh-df-config-summary-title {
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.dsh-df-config-summary-head .dsh-df-link { margin-left: auto; }
+.dsh-df-config-summary-items { display: flex; flex-wrap: wrap; gap: 5px 14px; }
+.dsh-df-config-summary-item {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsh-df-config-summary-label { color: var(--dsw-alias-label-secondary); }
+.dsh-df-config-summary-value {
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+.dsh-df-config-loading { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0; }
+.dsh-df-config-loading .dsh-df-hint { margin: 0; padding-top: 2px; }
+.dsh-df-config-dialog {
+  box-sizing: border-box;
+  width: min(860px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 18px;
+  background: var(--dsw-alias-bg-overlay);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 22px 56px var(--dsw-alias-border-l2);
+  overflow: hidden;
+}
+.dsh-df-config-dialog:not([open]) { display: none; }
+.dsh-df-config-dialog[open] { animation: dsh-df-analysis-in 180ms ease-out; }
+.dsh-df-config-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  max-height: calc(100vh - 34px);
+  box-sizing: border-box;
+}
+.dsh-df-config-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 18px 16px 22px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-overlay)) 0%, var(--dsw-alias-bg-overlay) 58%);
+}
+.dsh-df-config-head-main { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.dsh-df-config-head-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-config-head-copy { min-width: 0; }
+.dsh-df-config-eyebrow {
+  margin: 1px 0 0;
+  color: var(--dsw-alias-brand-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  line-height: 1.4;
+}
+.dsh-df-config-title { margin: 2px 0 0; font-size: 18px; line-height: 1.35; font-weight: 600; }
+.dsh-df-config-sub {
+  margin: 4px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-config-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.dsh-df-config-close:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-df-config-close:disabled { opacity: .45; cursor: not-allowed; }
+.dsh-df-config-close:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 1px;
+}
+.dsh-df-config-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dsw-alias-border-l2) transparent;
+}
+.dsh-df-config-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-config-section-head { display: flex; align-items: flex-start; gap: 10px; }
+.dsh-df-config-section-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  color: var(--dsw-alias-brand-primary);
+}
+.dsh-df-config-section-title { margin: 0; font-size: 13.5px; line-height: 1.4; font-weight: 600; }
+.dsh-df-config-section-desc {
+  margin: 3px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+.dsh-df-config-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dsh-df-config-subtitle {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.dsh-df-config-model-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.dsh-df-config-model-status .dsh-df-hint { flex: 1 1 240px; min-width: 0; }
+.dsh-df-scope-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.dsh-df-scope-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.dsh-df-scope-option:hover {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2));
+}
+.dsh-df-scope-option.is-current {
+  border-color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent);
+}
+.dsh-df-scope-option input { margin-top: 2px; }
+.dsh-df-scope-option input:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+.dsh-df-scope-option-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dsh-df-scope-option-title {
+  color: var(--dsw-alias-label-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.dsh-df-scope-option-desc {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dsh-df-config-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 13px 18px 14px 22px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsh-df-config-note {
+  flex: 1 1 320px;
+  min-width: 0;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dsh-df-config-note.is-blocked { color: var(--dsw-alias-state-warn-primary); }
+.dsh-df-config-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (max-width: 720px) {
+  .dsh-df-config-dialog { width: calc(100vw - 20px); max-height: calc(100vh - 20px); border-radius: 14px; }
+  .dsh-df-config-panel { max-height: calc(100vh - 22px); }
+  .dsh-df-config-head { padding: 16px 14px 12px; }
+  .dsh-df-config-head-icon { width: 36px; height: 36px; border-radius: 11px; }
+  .dsh-df-config-title { font-size: 16px; }
+  .dsh-df-config-body { padding: 14px; gap: 14px; }
+  .dsh-df-config-section { padding: 14px; }
+  .dsh-df-config-grid { grid-template-columns: 1fr; }
+  .dsh-df-scope-options { grid-template-columns: 1fr; }
+  .dsh-df-config-foot { padding: 12px 14px; }
+  .dsh-df-config-actions { width: 100%; }
+  .dsh-df-config-actions .dsh-df-button { flex: 1 1 120px; }
+  .dsh-df-header-tools { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsh-df-config-dialog[open] { animation: none; }
+  .dsh-df-help-button,
+  .dsh-df-scope-option { transition: none; }
+}
 @media (max-width: 720px) {
   .dsh-df-inner { padding: 22px 14px 40px; }
   .dsh-df-title { font-size: 21px; }
@@ -2629,6 +3172,47 @@ button.dsh-df-link {
         else values[key] = value
       }
       return { inputs, values, invalid }
+    }
+
+    function normalizeLimitValues(values) {
+      const result = {}
+      for (const key of EXPLORE_LIMIT_FIELDS) result[key] = values[key]
+      return result
+    }
+
+    function exploreLimitsAllowed(values, spec) {
+      return plainObject(values) && Boolean(spec) && EXPLORE_LIMIT_FIELDS.every((key) => {
+        const range = spec[key]
+        return range && Number.isInteger(values[key])
+          && values[key] >= range.minimum && values[key] <= range.maximum
+      })
+    }
+
+    function storedExploreLimits(value) {
+      return plainObject(value)
+        && EXPLORE_LIMIT_FIELDS.every((key) => Number.isInteger(value[key]) && value[key] >= 0)
+        ? normalizeLimitValues(value)
+        : null
+    }
+
+    function resolveExploreLimits({ mode, custom, projectDefaults, spec }) {
+      if (!spec) return null
+      const defaults = exploreLimitsAllowed(projectDefaults, spec)
+        ? normalizeLimitValues(projectDefaults)
+        : Object.fromEntries(EXPLORE_LIMIT_FIELDS.map((key) => [key, spec[key].default]))
+      if (mode === 'entry') return { ...defaults, maxDepth: 0 }
+      if (mode === 'custom') {
+        return exploreLimitsAllowed(custom, spec) ? normalizeLimitValues(custom) : null
+      }
+      return defaults
+    }
+
+    function pairingModelOf(value) {
+      return plainObject(value)
+        && typeof value.provider === 'string' && value.provider.trim() !== ''
+        && typeof value.model === 'string' && value.model.trim() !== ''
+        ? { provider: value.provider, model: value.model }
+        : null
     }
 
     function exploreRangeText(values, t) {
@@ -3025,21 +3609,105 @@ button.dsh-df-link {
       h('path', { d: 'M8 12.5h7M8 16h4' }))
     }
 
-    function Field({ id, label, help, error, wide = false, required = false, children }) {
+    function helpLabelOf(label, t) {
+      return exploreText(t('helpShow'), { label })
+    }
+
+    function HelpToggleButton({ open, onClick, label, controls }) {
+      return h('button', {
+        type: 'button',
+        className: `dsh-df-help-button${open ? ' is-open' : ''}`,
+        'aria-label': label,
+        'aria-expanded': open,
+        'aria-controls': controls,
+        title: label,
+        onClick,
+      }, '?')
+    }
+
+    function HelpHint({ label, text, t }) {
+      const [open, setOpen] = React.useState(false)
+      const tipId = React.useId()
+      return h('span', { className: 'dsh-df-help-hint' },
+        h(HelpToggleButton, {
+          open,
+          onClick: () => setOpen((value) => !value),
+          label: helpLabelOf(label, t),
+          controls: tipId,
+        }),
+        h('span', {
+          className: 'dsh-df-help-panel', id: tipId, role: 'note', hidden: !open,
+        }, text))
+    }
+
+    function ConfigSwitch({
+      id, label, tip, hint, checked, disabled, onChange, t,
+    }) {
+      const [tipOpen, setTipOpen] = React.useState(false)
+      const tipId = React.useId()
+      const describedBy = [hint ? `${id}-hint` : null, tip ? tipId : null].filter(Boolean).join(' ')
+      return h('div', { className: 'dsh-df-switch-row' },
+        h('button', {
+          id,
+          type: 'button',
+          role: 'switch',
+          'aria-checked': checked,
+          'aria-labelledby': `${id}-label`,
+          'aria-describedby': describedBy || undefined,
+          className: `dsh-df-switch${checked ? ' is-on' : ''}`,
+          disabled,
+          onClick: () => onChange(!checked),
+        }, h('span', { className: 'dsh-df-switch-thumb', 'aria-hidden': true })),
+        h('div', { className: 'dsh-df-switch-main' },
+          h('div', { className: 'dsh-df-label-row' },
+            h('label', {
+              id: `${id}-label`, htmlFor: id, className: 'dsh-df-switch-label',
+            }, label),
+            tip ? h(HelpToggleButton, {
+              open: tipOpen,
+              onClick: () => setTipOpen((value) => !value),
+              label: helpLabelOf(label, t),
+              controls: tipId,
+            }) : null),
+          hint ? h('p', { id: `${id}-hint`, className: 'dsh-df-switch-help' }, hint) : null,
+          tip
+            ? h('p', {
+              className: 'dsh-df-help-panel', id: tipId, role: 'note', hidden: !tipOpen,
+            }, tip)
+            : null))
+    }
+
+    function Field({
+      id, label, help, tip, error, wide = false, required = false, t, children,
+    }) {
       const helpId = help ? `${id}-help` : null
       const errorId = error ? `${id}-error` : null
+      const tipId = React.useId()
+      const [tipOpen, setTipOpen] = React.useState(false)
       const control = React.isValidElement(children)
         ? React.cloneElement(children, {
           id,
-          'aria-describedby': [helpId, errorId].filter(Boolean).join(' ') || undefined,
+          'aria-describedby': [helpId, tip ? tipId : null, errorId].filter(Boolean).join(' ') || undefined,
           'aria-invalid': error ? true : undefined,
+          ...(required ? { required: true, 'aria-required': true } : {}),
         })
         : children
       return h('div', { className: `dsh-df-field${wide ? ' dsh-df-wide' : ''}` },
         h('div', { className: 'dsh-df-label-row' },
           h('label', { className: 'dsh-df-label', htmlFor: id }, label),
-          required ? h('span', { className: 'dsh-df-required-mark', 'aria-hidden': true }, '*') : null),
+          required ? h('span', { className: 'dsh-df-required-mark', 'aria-hidden': true }, '*') : null,
+          tip ? h(HelpToggleButton, {
+            open: tipOpen,
+            onClick: () => setTipOpen((value) => !value),
+            label: helpLabelOf(label, t),
+            controls: tipId,
+          }) : null),
         control,
+        tip
+          ? h('p', {
+            className: 'dsh-df-help-panel', id: tipId, role: 'note', hidden: !tipOpen,
+          }, tip)
+          : null,
         help ? h('p', { className: 'dsh-df-field-help', id: helpId }, help) : null,
         error ? h('p', { className: 'dsh-df-field-error', id: errorId }, error) : null)
     }
@@ -3054,13 +3722,17 @@ button.dsh-df-link {
       help,
       example,
       exampleLabel,
+      tip,
+      t,
       children,
     }) {
       const helpId = `${id}-help`
+      const tipId = React.useId()
+      const [tipOpen, setTipOpen] = React.useState(false)
       const control = React.isValidElement(children)
         ? React.cloneElement(children, {
           id,
-          'aria-describedby': helpId,
+          'aria-describedby': [helpId, tip ? tipId : null].filter(Boolean).join(' '),
         })
         : children
       return h('div', { className: `dsh-df-entry is-${tone}` },
@@ -3071,8 +3743,19 @@ button.dsh-df-link {
             h('span', { className: 'dsh-df-required' }, requiredLabel),
             h('span', { className: 'dsh-df-entry-role' },
               h('span', { className: 'dsh-df-entry-role-dot', 'aria-hidden': true }),
-              role))),
+              role),
+            tip ? h(HelpToggleButton, {
+              open: tipOpen,
+              onClick: () => setTipOpen((value) => !value),
+              label: helpLabelOf(label, t),
+              controls: tipId,
+            }) : null)),
         control,
+        tip
+          ? h('p', {
+            className: 'dsh-df-help-panel', id: tipId, role: 'note', hidden: !tipOpen,
+          }, tip)
+          : null,
         h('div', { className: 'dsh-df-entry-foot' },
           h('p', { className: 'dsh-df-entry-help', id: helpId }, help),
           example
@@ -3302,6 +3985,71 @@ button.dsh-df-link {
       return `${form.width} × ${form.height} · ${form.locale.trim()} · ${t(form.colorScheme === 'dark' ? 'darkLabel' : 'lightLabel')}`
     }
 
+    function configFormOfDraft(draft) {
+      return {
+        designUrl: typeof draft.designUrl === 'string' ? draft.designUrl : '',
+        appUrl: typeof draft.appUrl === 'string' ? draft.appUrl : '',
+        width: String(draft.width ?? ''),
+        height: String(draft.height ?? ''),
+        locale: typeof draft.locale === 'string' ? draft.locale : '',
+        colorScheme: draft.colorScheme === 'dark' ? 'dark' : 'light',
+      }
+    }
+
+    function configDraftKey(draft) {
+      return JSON.stringify({
+        designUrl: draft.designUrl,
+        appUrl: draft.appUrl,
+        width: draft.width,
+        height: draft.height,
+        locale: draft.locale,
+        colorScheme: draft.colorScheme,
+        exploreMode: draft.exploreMode,
+        limitInputs: draft.limitInputs,
+      })
+    }
+
+    function scopeSummaryText(mode, limits, t) {
+      const modeKey = mode === 'entry' ? 'pagesEntryOnly' : mode === 'custom' ? 'pagesCustom' : 'pagesCommon'
+      return limits ? `${t(modeKey)} · ${exploreRangeText(limits, t)}` : t(modeKey)
+    }
+
+    function appliedModelSummary(scope, modelAssist, pairingModel, t) {
+      if (!modelAssist) return t('configModelOff')
+      if (!scope) {
+        return pairingModel ? `${pairingModel.provider} / ${pairingModel.model}` : t('pagesModelChoose')
+      }
+      if (scope.maxDepth <= 0) return t('configModelInactive')
+      return pairingModel ? `${pairingModel.provider} / ${pairingModel.model}` : t('pagesModelChoose')
+    }
+
+    function ConfigSummary({
+      t, form, scopeText, modelText, projectText, onEdit,
+    }) {
+      const items = [
+        [t('configSummaryCapture'), captureSummary(form, t)],
+        [t('configSummaryScope'), scopeText],
+        [t('configSummaryModel'), modelText],
+        [t('configSummaryProject'), projectText],
+      ]
+      return h('div', { className: 'dsh-df-config-summary' },
+        h('div', { className: 'dsh-df-config-summary-head' },
+          h('span', { className: 'dsh-df-config-summary-icon' },
+            h(DetailIcon, { name: 'sliders', size: 14 })),
+          h('span', { className: 'dsh-df-config-summary-title' }, t('configSummaryTitle')),
+          onEdit
+            ? h('button', {
+              type: 'button', className: 'dsh-df-link', onClick: onEdit,
+            }, t('configEdit'))
+            : null),
+        h('div', { className: 'dsh-df-config-summary-items' },
+          items.map(([label, value]) => h('span', {
+            key: label, className: 'dsh-df-config-summary-item',
+          },
+          h('span', { className: 'dsh-df-config-summary-label' }, label),
+          h('span', { className: 'dsh-df-config-summary-value' }, value)))))
+    }
+
     function canUseView(state) {
       return Boolean(state?.screenshotUrl && state.replayable !== false)
     }
@@ -3373,166 +4121,796 @@ button.dsh-df-link {
       h('div', { className: 'dsh-df-env-dialog-actions' }, actions)))
     }
 
-    function CaptureFields({ form, setField, disabled, errors = {}, t }) {
-      return h('div', { className: 'dsh-df-grid' },
-        [['width', 320, 3840], ['height', 240, 3000]].map(([key, min, max]) => h(Field, {
-          key, id: ENTRY_FIELD_IDS[key], label: t(`${key}Label`), required: true,
-          help: `${min}–${max}`, error: errors[key],
-        }, h('input', {
-          className: 'dsh-df-input', type: 'number', min, max, step: 1,
-          value: form[key], disabled, required: true, onChange: setField(key),
-        }))),
-        h(Field, { id: ENTRY_FIELD_IDS.locale, label: t('localeLabel'), required: true, error: errors.locale },
-          h('input', {
-            className: 'dsh-df-input', type: 'text', value: form.locale, maxLength: 40,
-            disabled, required: true, spellCheck: false, autoComplete: 'off', onChange: setField('locale'),
-          })),
-        h(Field, { id: 'dsh-df-color-scheme', label: t('colorSchemeLabel') }, h('select', {
-          className: 'dsh-df-select', value: form.colorScheme, disabled, onChange: setField('colorScheme'),
-        }, h('option', { value: 'light' }, t('lightLabel')), h('option', { value: 'dark' }, t('darkLabel')))))
+    function modelKeyOf(model) {
+      return JSON.stringify([model.provider, model.model])
     }
 
-    function AnalysisSetup({ form, spec, defaults, previous, saveLabel, onClose, onStart, t }) {
-      const [capture, setCapture] = React.useState(form)
-      const captureErrors = validateForm(capture, t).errors
-      const [mode, setMode] = React.useState(previous?.mode || 'common')
-      const [draft, setDraft] = React.useState(() => readExploreLimitDraft(spec, previous?.limits || defaults).inputs)
-      const [saveDefaults, setSaveDefaults] = React.useState(false)
-      const [modelAssist, setModelAssist] = React.useState(false)
+    function modelFromKey(key) {
+      if (typeof key !== 'string' || key === '') return null
+      try {
+        const [provider, model] = JSON.parse(key)
+        if (typeof provider === 'string' && provider !== ''
+          && typeof model === 'string' && model !== '') {
+          return { provider, model }
+        }
+      } catch {
+        // A malformed stored key is treated as no model.
+      }
+      return null
+    }
+
+    function ConfigLoadingDialog({ t, failed, onRetry, onClose }) {
+      return h(PairDialog, {
+        title: t('configTitle'),
+        onClose,
+        actions: h(React.Fragment, null,
+          h(Button, { onClick: onClose }, t('analysisClose')),
+          h(Button, { onClick: onRetry, primary: true }, t('exploreRangeRetry'))),
+      }, h('div', { className: 'dsh-df-config-loading' },
+        failed ? null : h('span', { className: 'dsh-df-env-spinner', 'aria-hidden': true }),
+        h('p', { className: 'dsh-df-hint', role: 'status' },
+          t(failed ? 'exploreRangeLoadError' : 'exploreRangeLoading'))))
+    }
+
+    function ConfigCenter({
+      t, form, savedForm, spec, projectExploreLimits,
+      useConfig, projectRoot, loadedRoot, configPath, exists, revision,
+      exploreMode, exploreLimits, modelAssist, pairingModel,
+      pickDirectory, workspaceHook, onApply, onClose,
+    }) {
+      const dialogRef = React.useRef(null)
+      const titleId = React.useId()
+      const descId = React.useId()
+      const scopeLabelId = React.useId()
+      const [draft, setDraft] = React.useState(() => {
+        const initialLimits = readExploreLimitDraft(spec, exploreLimits ?? projectExploreLimits)
+        const storedModel = pairingModelOf(pairingModel)
+        return {
+          designUrl: form.designUrl,
+          appUrl: form.appUrl,
+          width: form.width,
+          height: form.height,
+          locale: form.locale,
+          colorScheme: form.colorScheme,
+          exploreMode: exploreMode === 'entry' || exploreMode === 'custom' ? exploreMode : 'common',
+          limitInputs: initialLimits.inputs,
+          modelAssist,
+          modelKey: storedModel ? modelKeyOf(storedModel) : '',
+        }
+      })
+      const [baseKey, setBaseKey] = React.useState(() => configDraftKey(draft))
+      const [project, setProject] = React.useState(() => ({
+        useConfig, root: projectRoot, loadedRoot, configPath, exists, revision, projectExploreLimits,
+      }))
+      const [savedSnapshot, setSavedSnapshot] = React.useState(() => normalizeFormState(savedForm))
+      const [busy, setBusy] = React.useState('')
+      const [projectNotice, setProjectNotice] = React.useState(null)
+      const [pendingRead, setPendingRead] = React.useState(null)
+      const [scopeTipOpen, setScopeTipOpen] = React.useState(false)
       const [modelCatalog, setModelCatalog] = React.useState(null)
-      const [modelKey, setModelKey] = React.useState('')
       const [modelCatalogError, setModelCatalogError] = React.useState(false)
       const [modelReload, setModelReload] = React.useState(0)
-      const [error, setError] = React.useState('')
-      const [saving, setSaving] = React.useState(false)
-      const budget = readExploreLimitDraft(spec, defaults, mode === 'custom' ? draft : mode === 'entry' ? { maxDepth: '0' } : {})
-      const useModel = modelAssist && budget.values.maxDepth > 0
-      const keyOf = ({ provider, model }) => JSON.stringify([provider, model])
+
+      React.useLayoutEffect(() => {
+        const dialog = dialogRef.current
+        if (!dialog) return undefined
+        if (typeof dialog.showModal === 'function') {
+          try {
+            dialog.showModal()
+          } catch {
+            dialog.setAttribute('open', '')
+          }
+        } else {
+          dialog.setAttribute('open', '')
+        }
+        const firstField = dialog.querySelector('.dsh-df-config-body input, .dsh-df-config-body select')
+        if (firstField && typeof firstField.focus === 'function') {
+          firstField.focus({ preventScroll: true })
+        }
+        return () => {
+          if (dialog.open && typeof dialog.close === 'function') dialog.close()
+          else dialog.removeAttribute('open')
+        }
+      }, [])
+
+      const limitDraft = readExploreLimitDraft(spec, null, draft.limitInputs)
+      const customLimits = limitDraft.invalid.length ? null : normalizeLimitValues(limitDraft.values)
+      const draftForm = configFormOfDraft(draft)
+      const formValidation = validateForm(draftForm, t)
+      const captureErrors = {}
+      for (const key of ['width', 'height', 'locale']) {
+        if (formValidation.errors[key]) captureErrors[key] = formValidation.errors[key]
+      }
+      const rootValue = project.root.trim()
+      const projectReady = project.useConfig && project.loadedRoot !== '' && project.loadedRoot === rootValue
+      const scopeDefaults = projectReady ? project.projectExploreLimits : null
+      const resolvedScope = draft.exploreMode === 'custom'
+        ? customLimits
+        : resolveExploreLimits({
+          mode: draft.exploreMode, custom: null, projectDefaults: scopeDefaults, spec,
+        })
+      const draftDepth = draft.exploreMode === 'custom'
+        ? (customLimits ? customLimits.maxDepth : null)
+        : (resolvedScope ? resolvedScope.maxDepth : null)
+      const modelInactive = draftDepth === 0
+      const useModel = draft.modelAssist && !modelInactive
       const modelGroups = new Map()
       for (const model of modelCatalog?.models ?? []) {
         if (!modelGroups.has(model.provider)) modelGroups.set(model.provider, [])
         modelGroups.get(model.provider).push(model)
       }
-      const selectedModel = modelCatalog?.models.find((model) => keyOf(model) === modelKey)
+      const selectedModel = modelCatalog?.models.find((model) => modelKeyOf(model) === draft.modelKey)
       const defaultMissing = modelCatalog?.defaultModel && !modelCatalog.models.some((model) => model.isDefault)
+      const projectNeedsRead = project.useConfig && rootValue !== '' && !projectReady
+      const storedDraftModel = modelFromKey(draft.modelKey)
+      const modelMissing = useModel && !selectedModel && (Boolean(modelCatalog) || !storedDraftModel)
+      const modelBlockReason = modelMissing
+        ? (!modelCatalog && !modelCatalogError ? t('pagesModelLoading') : t('configApplyBlockedModel'))
+        : ''
+      const applyBlockedReason = projectNeedsRead
+        ? t('configApplyBlockedProject')
+        : modelBlockReason
+      const applyDisabled = busy !== '' || projectNeedsRead || modelMissing
+      const savedExplore = projectReady ? storedExploreLimits(project.projectExploreLimits) : null
+      const draftScopeDirty = Boolean(projectReady && resolvedScope && savedExplore
+        && EXPLORE_LIMIT_FIELDS.some((key) => resolvedScope[key] !== savedExplore[key]))
+      const formDirty = !sameForm(draftForm, savedSnapshot) || draftScopeDirty
+      const saveDisabled = busy !== '' || !projectReady
+
       React.useEffect(() => {
-        if (!modelAssist) return
+        if (!useModel) return undefined
         const controller = new AbortController()
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)])
+        setModelCatalogError(false)
         fetch(MODELS_ROUTE, { credentials: 'same-origin', signal }).then(async (response) => {
           if (!response.ok) throw new Error('model catalog unavailable')
           const catalog = await response.json()
           if (!Array.isArray(catalog.models)) throw new Error('invalid model catalog')
           if (controller.signal.aborted) return
           setModelCatalog(catalog)
-          setModelKey((key) => {
-            if (catalog.models.some((model) => keyOf(model) === key)) return key
+          setDraft((previous) => {
+            if (catalog.models.some((model) => modelKeyOf(model) === previous.modelKey)) return previous
             const fallback = catalog.models.find((model) => model.isDefault)
-            return fallback ? keyOf(fallback) : ''
+            return fallback ? { ...previous, modelKey: modelKeyOf(fallback) } : previous
           })
         }).catch(() => {
           if (!controller.signal.aborted) setModelCatalogError(true)
         })
         return () => controller.abort()
-      }, [modelAssist, modelReload])
-      const changeModelAssist = (event) => {
-        setModelAssist(event.target.checked)
-        setModelCatalog(null)
-        setModelCatalogError(false)
+      }, [useModel, modelReload])
+
+      const draftDirty = () => configDraftKey(draft) !== baseKey
+      const readWouldDiscard = () => {
+        if (draftDirty()) return true
+        if (!sameForm(draftForm, savedSnapshot)) return true
+        if (draft.exploreMode !== 'common') return true
+        if (projectReady) {
+          const fileInputs = readExploreLimitDraft(spec, project.projectExploreLimits).inputs
+          if (JSON.stringify(fileInputs) !== JSON.stringify(draft.limitInputs)) return true
+        }
+        return false
       }
-      const reloadModels = () => {
-        if (!modelCatalog && !modelCatalogError) return
-        setModelCatalog(null)
-        setModelCatalogError(false)
-        setModelReload((value) => value + 1)
+
+      const readConfig = async (rootInput) => {
+        const target = String(rootInput ?? project.root).trim()
+        if (target === '') {
+          setProjectNotice({ kind: 'error', text: t('projectRequired') })
+          return
+        }
+        setBusy('reading')
+        setProjectNotice(null)
+        setPendingRead(null)
+        try {
+          const payload = await requestConfig('GET', target)
+          const nextForm = formFromConfig(payload.config)
+          const nextLimits = payload.config.explore ?? null
+          const nextDraft = {
+            ...draft,
+            ...nextForm,
+            exploreMode: 'common',
+            limitInputs: readExploreLimitDraft(spec, nextLimits).inputs,
+          }
+          setDraft(nextDraft)
+          setProject({
+            ...project,
+            useConfig: true,
+            root: payload.projectRoot,
+            loadedRoot: payload.projectRoot,
+            configPath: payload.configPath,
+            exists: Boolean(payload.exists),
+            revision: payload.revision ?? null,
+            projectExploreLimits: nextLimits,
+          })
+          setSavedSnapshot(nextForm)
+          setBaseKey(configDraftKey(nextDraft))
+          setProjectNotice({
+            kind: 'info',
+            text: payload.exists ? t('loadedExisting') : t('loadedDefaults'),
+          })
+        } catch (error) {
+          setProjectNotice({ kind: 'error', text: `${t('readFailed')}: ${messageOf(error)}` })
+        } finally {
+          setBusy('')
+        }
       }
-      const submit = async () => {
-        if (saving || (useModel && !selectedModel)) return
+
+      const requestRead = (rootInput) => {
+        if (busy !== '') return
+        const target = String(rootInput ?? project.root).trim()
+        if (target === '') {
+          setProjectNotice({ kind: 'error', text: t('projectRequired') })
+          return
+        }
+        if (readWouldDiscard()) {
+          setPendingRead({ target })
+          return
+        }
+        void readConfig(target)
+      }
+
+      const confirmPendingRead = () => {
+        const target = pendingRead?.target
+        setPendingRead(null)
+        if (target) void readConfig(target)
+      }
+
+      const pick = async () => {
+        if (busy !== '' || typeof pickDirectory !== 'function') return
+        setProjectNotice(null)
+        setPendingRead(null)
+        setBusy('picking')
+        try {
+          const picked = await pickDirectory()
+          if (typeof picked === 'string' && picked.trim() !== '') {
+            const target = picked.trim()
+            setProject((previous) => ({ ...previous, root: target }))
+            if (readWouldDiscard()) setPendingRead({ target })
+            else await readConfig(target)
+          }
+        } catch (error) {
+          setProjectNotice({ kind: 'error', text: `${t('pickFailed')}: ${messageOf(error)}` })
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const chooseWorkspace = (root) => {
+        if (busy !== '') return
+        const target = String(root ?? '').trim()
+        if (target === '') return
+        setProject((previous) => ({ ...previous, root: target }))
+        if (readWouldDiscard()) setPendingRead({ target })
+        else void readConfig(target)
+      }
+
+      const applyPayloadOf = (draftValues, projectValues, snapshot) => {
+        const nextLimitDraft = readExploreLimitDraft(spec, null, draftValues.limitInputs)
+        const nextCustom = nextLimitDraft.invalid.length
+          ? (storedExploreLimits(exploreLimits)
+            ?? resolveExploreLimits({
+              mode: 'common', custom: null,
+              projectDefaults: projectValues.useConfig && projectValues.loadedRoot === projectValues.root.trim()
+                ? projectValues.projectExploreLimits : null,
+              spec,
+            }))
+          : normalizeLimitValues(nextLimitDraft.values)
+        let nextModel = pairingModelOf(pairingModel)
+        const draftModel = modelFromKey(draftValues.modelKey)
+        if (draftModel) nextModel = draftModel
+        if (selectedModel) nextModel = { provider: selectedModel.provider, model: selectedModel.model }
+        return {
+          form: configFormOfDraft(draftValues),
+          savedForm: normalizeFormState(snapshot),
+          exploreMode: draftValues.exploreMode,
+          exploreLimits: nextCustom,
+          modelAssist: draftValues.modelAssist,
+          pairingModel: nextModel,
+          project: {
+            useConfig: projectValues.useConfig,
+            projectRoot: projectValues.root.trim(),
+            loadedRoot: projectValues.loadedRoot,
+            configPath: projectValues.configPath,
+            exists: projectValues.exists,
+            revision: projectValues.revision,
+            projectExploreLimits: projectValues.projectExploreLimits,
+          },
+        }
+      }
+
+      const save = async () => {
+        if (busy !== '') return
+        if (!project.useConfig || rootValue === '') {
+          setProjectNotice({ kind: 'error', text: t('projectRequired') })
+          return
+        }
+        if (!projectReady) {
+          setProjectNotice({ kind: 'error', text: t('configReadBeforeSave') })
+          return
+        }
+        if (draft.exploreMode === 'custom' && limitDraft.invalid.length) {
+          document.getElementById(exploreLimitInputId(limitDraft.invalid[0]))?.focus()
+          setProjectNotice({ kind: 'error', text: t('configScopeInvalid') })
+          return
+        }
+        const validationErrors = formValidation.errors
+        if (Object.keys(validationErrors).length) {
+          const entryInvalid = Boolean(validationErrors.designUrl || validationErrors.appUrl)
+          const captureMessages = ['width', 'height', 'locale']
+            .map((key) => validationErrors[key])
+            .filter(Boolean)
+          const captureText = [...new Set(captureMessages)].join(' · ')
+          const text = entryInvalid
+            ? `${t('configEntryRequiredForSave')}${captureText ? ` ${captureText}` : ''}`
+            : errorMessages(validationErrors).join(' · ')
+          setProjectNotice({ kind: 'error', text })
+          const focusErrors = {}
+          for (const key of ['width', 'height', 'locale']) {
+            if (validationErrors[key]) focusErrors[key] = validationErrors[key]
+          }
+          if (Object.keys(focusErrors).length) focusFirstError(focusErrors, ENTRY_FIELD_IDS)
+          return
+        }
+        const saveLimits = draft.exploreMode === 'custom'
+          ? normalizeLimitValues(limitDraft.values)
+          : resolveExploreLimits({
+            mode: draft.exploreMode, custom: null,
+            projectDefaults: scopeDefaults, spec,
+          })
+        if (!saveLimits) {
+          setProjectNotice({ kind: 'error', text: t('configScopeInvalid') })
+          return
+        }
+        setBusy('saving')
+        setProjectNotice(null)
+        setPendingRead(null)
+        try {
+          const saved = await requestConfig('POST', project.loadedRoot, {
+            ...formValidation.patch,
+            explore: saveLimits,
+          }, project.revision)
+          const nextForm = formFromConfig(saved.config)
+          const nextLimits = saved.config.explore ?? saveLimits
+          const nextDraft = { ...draft, ...nextForm }
+          const nextProject = {
+            ...project,
+            useConfig: true,
+            root: saved.projectRoot,
+            loadedRoot: saved.projectRoot,
+            configPath: saved.configPath,
+            exists: true,
+            revision: saved.revision ?? null,
+            projectExploreLimits: nextLimits,
+          }
+          setDraft(nextDraft)
+          setProject(nextProject)
+          setSavedSnapshot(nextForm)
+          setBaseKey(configDraftKey(nextDraft))
+          setProjectNotice({ kind: 'success', text: t('configSavedApplied') })
+          onApply(applyPayloadOf(nextDraft, nextProject, nextForm))
+        } catch (error) {
+          setProjectNotice({
+            kind: 'error',
+            text: error?.code === 'config-conflict'
+              ? t('configConflict')
+              : `${t('saveFailed')}: ${messageOf(error)}`,
+          })
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const apply = () => {
+        if (applyDisabled) return
         if (Object.keys(captureErrors).length) {
           focusFirstError(captureErrors, ENTRY_FIELD_IDS)
           return
         }
-        if (budget.invalid.length) {
-          document.getElementById(exploreLimitInputId(budget.invalid[0]))?.focus()
+        if (draft.exploreMode === 'custom' && limitDraft.invalid.length) {
+          setProjectNotice({ kind: 'error', text: t('configScopeInvalid') })
+          document.getElementById(exploreLimitInputId(limitDraft.invalid[0]))?.focus()
           return
         }
-        setSaving(true)
-        try {
-          const pairingModel = useModel ? { provider: selectedModel.provider, model: selectedModel.model } : undefined
-          await onStart(capture, mode, budget.values, saveDefaults, pairingModel)
-        } catch (failure) {
-          setError(messageOf(failure))
-          setSaving(false)
-        }
+        onApply(applyPayloadOf(draft, project, savedSnapshot))
+        onClose()
       }
-      return h(PairDialog, {
-        title: t('pagesSetupTitle'), onClose: () => { if (!saving) onClose() }, onSubmit: submit,
-        actions: h(React.Fragment, null,
-          h(Button, { onClick: onClose, disabled: saving }, t('exploreCancel')),
-          h(Button, { type: 'submit', primary: true, disabled: saving || (useModel && !selectedModel) }, saving ? t('saving') : t('pagesStart'))),
-      },
-      h('p', { className: 'dsh-df-hint' }, t('pagesCapture')),
-      h('details', { className: 'dsh-df-capture dsh-df-capture-line' },
-        h('summary', null, t('compareCapture'), ' · ', captureSummary(capture, t)),
-        h(CaptureFields, {
-          form: capture, disabled: saving, errors: captureErrors, t,
-          setField: (key) => (event) => setCapture({ ...capture, [key]: event.target.value }),
-        })),
-      h('fieldset', { className: 'dsh-df-presets', disabled: saving },
-        h('legend', null, t('exploreRange')),
-        [['common', 'pagesCommon'], ['entry', 'pagesEntryOnly'], ['custom', 'pagesCustom']].map(([key, label]) =>
-          h('label', { key, className: mode === key ? 'is-current' : '' },
-            h('input', {
-              type: 'radio', name: 'dsh-df-mode', value: key, checked: mode === key,
-              onChange: () => setMode(key),
-            }), t(label)))),
-      mode === 'custom' ? h('div', { className: 'dsh-df-grid' }, EXPLORE_LIMIT_FIELDS.map((key) => {
-        const seconds = key === 'maxDurationMs'
-        const scale = seconds ? 1000 : 1
-        const { minimum, maximum, default: defaultValue } = spec[key]
-        const range = { min: minimum / scale, max: maximum / scale, value: defaultValue / scale }
-        const id = exploreLimitInputId(key)
-        return h(Field, {
-          key, id, label: t(EXPLORE_LIMIT_LABELS[key]), help: exploreText(t('exploreRangeAllowed'), range),
-          error: budget.invalid.includes(key) ? exploreText(t(seconds ? 'exploreRangeInvalidTime' : 'exploreRangeInvalid'), range) : '',
-        }, h('input', {
-          id, type: 'number', className: 'dsh-df-input', min: range.min, max: range.max, step: 1 / scale,
-          value: draft[key], disabled: saving, onChange: (event) => setDraft({ ...draft, [key]: event.target.value }),
+
+      const requestClose = () => {
+        if (busy === '') onClose()
+      }
+
+      const setDraftField = (key) => (event) => {
+        const value = event.target.value
+        setDraft((previous) => ({ ...previous, [key]: value }))
+        setProjectNotice(null)
+      }
+      const setLimitField = (key) => (event) => {
+        const value = event.target.value
+        setDraft((previous) => ({
+          ...previous,
+          limitInputs: { ...previous.limitInputs, [key]: value },
         }))
-      })) : mode === 'common' ? h('p', { className: 'dsh-df-hint' }, exploreRangeText(budget.values, t)) : null,
-      h('p', { className: 'dsh-df-hint' }, t(budget.values.maxDepth === 0 ? 'pagesPassive' : 'pagesActive')),
-      budget.values.maxDepth > 0 ? h(React.Fragment, null,
-        h('label', { className: 'dsh-df-toggle' }, h('input', {
-          type: 'checkbox', checked: modelAssist, disabled: saving,
-           onChange: changeModelAssist,
-        }), t('pagesModelAssist')),
-         h('p', { className: 'dsh-df-hint' }, t('pagesModelHelp'))) : null,
-      useModel && modelCatalog?.models.length ? h(Field, {
-        id: 'dsh-df-pair-model', label: t('pagesModelLabel'),
-      }, h('select', {
-        id: 'dsh-df-pair-model', className: 'dsh-df-select', value: modelKey, disabled: saving,
-        onChange: (event) => setModelKey(event.target.value),
-      }, h('option', { value: '', disabled: true }, t('pagesModelChoose')),
-      Array.from(modelGroups, ([provider, models]) => h('optgroup', { key: provider, label: models[0].providerName },
-        models.map((model) => h('option', { key: model.model, value: keyOf(model) }, [
-          model.name === model.model ? model.name : `${model.name} (${model.model})`,
-          model.isDefault ? t('pagesModelDefault') : '',
-        ].filter(Boolean).join(' · '))))))) : null,
-      useModel && defaultMissing ? h('p', { className: 'dsh-df-hint' },
-        exploreText(t('pagesModelDefaultMissing'), modelCatalog.defaultModel)) : null,
-      useModel ? h('div', null,
-        h('span', { className: 'dsh-df-hint', role: 'status' },
-          modelCatalogError ? t('pagesModelListError') : !modelCatalog ? t('pagesModelLoading')
-            : !modelCatalog.models.length ? t('pagesModelListEmpty') : modelCatalog.failedProviders ? t('pagesModelListPartial') : ''),
-        ' ', h(Button, {
-          onClick: reloadModels, disabled: saving,
-          'aria-disabled': !modelCatalog && !modelCatalogError,
-        }, t('pagesModelRetry'))) : null,
-      previous ? h('p', { className: 'dsh-df-hint' }, t('pagesReplace')) : null,
-      saveLabel ? h('label', { className: 'dsh-df-toggle' },
-        h('input', { type: 'checkbox', checked: saveDefaults, disabled: saving,
-          onChange: (event) => setSaveDefaults(event.target.checked) }), saveLabel) : null,
-      error ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, error) : null)
+        setProjectNotice(null)
+      }
+      const changeRoot = (event) => {
+        const value = event.target.value
+        setProject((previous) => ({ ...previous, root: value }))
+        setPendingRead(null)
+        setProjectNotice(null)
+      }
+      const changeUseConfig = (next) => {
+        setProject((previous) => ({ ...previous, useConfig: next }))
+        setPendingRead(null)
+        setProjectNotice(null)
+      }
+      const changeModelAssist = (next) => {
+        setDraft((previous) => ({ ...previous, modelAssist: next }))
+        setProjectNotice(null)
+        if (next) setModelCatalogError(false)
+      }
+      const reloadModels = () => {
+        if (busy !== '' || (!modelCatalog && !modelCatalogError)) return
+        setModelCatalog(null)
+        setModelCatalogError(false)
+        setModelReload((value) => value + 1)
+      }
+
+      const captureSection = h('section', { className: 'dsh-df-config-section' },
+        h('div', { className: 'dsh-df-config-section-head' },
+          h('span', { className: 'dsh-df-config-section-icon' },
+            h(DetailIcon, { name: 'camera', size: 16 })),
+          h('div', null,
+            h('h3', { className: 'dsh-df-config-section-title' }, t('configSectionCapture')),
+            h('p', { className: 'dsh-df-config-section-desc' }, t('configSectionCaptureDesc')))),
+        h('div', { className: 'dsh-df-config-grid' },
+          h(Field, {
+            id: ENTRY_FIELD_IDS.width, label: t('widthLabel'), required: true,
+            help: '320–3840', tip: t('helpWidth'), error: captureErrors.width, t,
+          }, h('input', {
+            className: 'dsh-df-input', type: 'number', min: 320, max: 3840, step: 1,
+            value: draft.width, disabled: busy !== '', onChange: setDraftField('width'),
+          })),
+          h(Field, {
+            id: ENTRY_FIELD_IDS.height, label: t('heightLabel'), required: true,
+            help: '240–3000', tip: t('helpHeight'), error: captureErrors.height, t,
+          }, h('input', {
+            className: 'dsh-df-input', type: 'number', min: 240, max: 3000, step: 1,
+            value: draft.height, disabled: busy !== '', onChange: setDraftField('height'),
+          })),
+          h(Field, {
+            id: ENTRY_FIELD_IDS.locale, label: t('localeLabel'), required: true,
+            tip: t('helpLocale'), error: captureErrors.locale, t,
+          }, h('input', {
+            className: 'dsh-df-input', type: 'text', value: draft.locale, maxLength: 40,
+            disabled: busy !== '', spellCheck: false, autoComplete: 'off',
+            onChange: setDraftField('locale'),
+          })),
+          h(Field, {
+            id: 'dsh-df-color-scheme', label: t('colorSchemeLabel'),
+            tip: t('helpColorScheme'), t,
+          }, h('select', {
+            className: 'dsh-df-select', value: draft.colorScheme, disabled: busy !== '',
+            onChange: setDraftField('colorScheme'),
+          }, h('option', { value: 'light' }, t('lightLabel')),
+          h('option', { value: 'dark' }, t('darkLabel'))))))
+
+      const scopeSection = h('section', { className: 'dsh-df-config-section' },
+        h('div', { className: 'dsh-df-config-section-head' },
+          h('span', { className: 'dsh-df-config-section-icon' },
+            h(DetailIcon, { name: 'route', size: 16 })),
+          h('div', null,
+            h('h3', { className: 'dsh-df-config-section-title' }, t('configSectionScope')),
+            h('p', { className: 'dsh-df-config-section-desc' }, t('configSectionScopeDesc')))),
+        h('div', { className: 'dsh-df-config-item' },
+          h('div', { className: 'dsh-df-label-row' },
+            h('span', { className: 'dsh-df-label', id: scopeLabelId }, t('configScopePreset')),
+            h(HelpToggleButton, {
+              open: scopeTipOpen,
+              onClick: () => setScopeTipOpen((value) => !value),
+              label: helpLabelOf(t('configScopePreset'), t),
+              controls: `${scopeLabelId}-tip`,
+            })),
+          h('p', {
+            className: 'dsh-df-help-panel',
+            id: `${scopeLabelId}-tip`,
+            role: 'note',
+            hidden: !scopeTipOpen,
+          }, t('helpScope')),
+          h('div', {
+            className: 'dsh-df-scope-options', role: 'radiogroup',
+            'aria-labelledby': scopeLabelId,
+          }, [
+            ['common', 'pagesCommon', 'configScopeCommonDesc'],
+            ['entry', 'pagesEntryOnly', 'configScopeEntryDesc'],
+            ['custom', 'pagesCustom', 'configScopeCustomDesc'],
+          ].map(([key, labelKey, descKey]) => h('label', {
+            key,
+            className: `dsh-df-scope-option${draft.exploreMode === key ? ' is-current' : ''}`,
+          }, h('input', {
+            type: 'radio', name: 'dsh-df-config-scope', value: key,
+            checked: draft.exploreMode === key, disabled: busy !== '',
+            onChange: () => {
+              setDraft((previous) => ({ ...previous, exploreMode: key }))
+              setProjectNotice(null)
+            },
+          }),
+          h('span', { className: 'dsh-df-scope-option-copy' },
+            h('span', { className: 'dsh-df-scope-option-title' }, t(labelKey)),
+            h('span', { className: 'dsh-df-scope-option-desc' }, t(descKey))))))),
+        draft.exploreMode === 'custom'
+          ? h(React.Fragment, null,
+            h('p', { className: 'dsh-df-config-subtitle' }, t('configScopeCustomTitle')),
+            h('div', { className: 'dsh-df-config-grid' }, EXPLORE_LIMIT_FIELDS.map((key) => {
+              const seconds = key === 'maxDurationMs'
+              const scale = seconds ? 1000 : 1
+              const { minimum, maximum, default: defaultValue } = spec[key]
+              const range = {
+                min: minimum / scale, max: maximum / scale, value: defaultValue / scale,
+              }
+              const id = exploreLimitInputId(key)
+              const invalid = limitDraft.invalid.includes(key)
+              return h(Field, {
+                key, id, label: t(EXPLORE_LIMIT_LABELS[key]), required: true,
+                help: exploreText(t('exploreRangeAllowed'), range),
+                tip: t(EXPLORE_LIMIT_HELP[key]),
+                error: invalid
+                  ? exploreText(t(seconds ? 'exploreRangeInvalidTime' : 'exploreRangeInvalid'), range)
+                  : '',
+                t,
+              }, h('input', {
+                className: 'dsh-df-input', type: 'number',
+                min: range.min, max: range.max, step: 1 / scale,
+                value: draft.limitInputs[key] ?? '',
+                disabled: busy !== '',
+                onChange: setLimitField(key),
+              }))
+            })))
+          : null,
+        draft.exploreMode === 'custom' && limitDraft.invalid.length
+          ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, t('configScopeInvalid'))
+          : null,
+        resolvedScope
+          ? h('p', { className: 'dsh-df-hint' },
+            exploreText(t('configScopeRange'), { range: exploreRangeText(resolvedScope, t) }))
+          : null,
+        resolvedScope
+          ? h('p', { className: 'dsh-df-hint' },
+            t(resolvedScope.maxDepth === 0 ? 'pagesPassive' : 'pagesActive'))
+          : null)
+
+      const modelSection = h('section', { className: 'dsh-df-config-section' },
+        h('div', { className: 'dsh-df-config-section-head' },
+          h('span', { className: 'dsh-df-config-section-icon' },
+            h(DetailIcon, { name: 'cpu', size: 16 })),
+          h('div', null,
+            h('h3', { className: 'dsh-df-config-section-title' }, t('configSectionModel')),
+            h('p', { className: 'dsh-df-config-section-desc' }, t('configSectionModelDesc')))),
+        h(ConfigSwitch, {
+          id: 'dsh-df-config-model-assist',
+          label: t('pagesModelAssist'),
+          tip: t('helpModelAssist'),
+          hint: t(modelInactive ? 'configModelInactiveHint' : 'configModelPrivacyHint'),
+          checked: draft.modelAssist,
+          disabled: busy !== '' || modelInactive,
+          onChange: changeModelAssist,
+          t,
+        }),
+        useModel && modelCatalog?.models.length
+          ? h(Field, {
+            id: 'dsh-df-pair-model', label: t('pagesModelLabel'),
+            tip: t('helpPairingModel'), t,
+          }, h('select', {
+            className: 'dsh-df-select', value: draft.modelKey, disabled: busy !== '',
+            onChange: (event) => {
+              const value = event.target.value
+              setDraft((previous) => ({ ...previous, modelKey: value }))
+              setProjectNotice(null)
+            },
+          }, h('option', { value: '', disabled: true }, t('pagesModelChoose')),
+          Array.from(modelGroups, ([provider, models]) => h('optgroup', {
+            key: provider, label: models[0].providerName,
+          }, models.map((model) => h('option', { key: model.model, value: modelKeyOf(model) }, [
+            model.name === model.model ? model.name : `${model.name} (${model.model})`,
+            model.isDefault ? t('pagesModelDefault') : '',
+          ].filter(Boolean).join(' · ')))))))
+          : null,
+        useModel && defaultMissing
+          ? h('p', { className: 'dsh-df-hint' },
+            exploreText(t('pagesModelDefaultMissing'), modelCatalog.defaultModel))
+          : null,
+        useModel
+          ? h('div', { className: 'dsh-df-config-model-status' },
+            h('span', { className: 'dsh-df-hint', role: 'status' },
+              modelCatalogError ? t('pagesModelListError')
+                : !modelCatalog ? t('pagesModelLoading')
+                  : !modelCatalog.models.length ? t('pagesModelListEmpty')
+                    : modelCatalog.failedProviders ? t('pagesModelListPartial') : ''),
+            h(Button, {
+              onClick: reloadModels,
+              disabled: busy !== '',
+              'aria-disabled': !modelCatalog && !modelCatalogError,
+            }, t('pagesModelRetry')))
+          : null)
+
+      const projectSection = h('section', { className: 'dsh-df-config-section' },
+        h('div', { className: 'dsh-df-config-section-head' },
+          h('span', { className: 'dsh-df-config-section-icon' },
+            h(DetailIcon, { name: 'folder', size: 16 })),
+          h('div', null,
+            h('h3', { className: 'dsh-df-config-section-title' }, t('configSectionProject')),
+            h('p', { className: 'dsh-df-config-section-desc' }, t('configSectionProjectDesc')))),
+        h(ConfigSwitch, {
+          id: 'dsh-df-config-enabled',
+          label: t('projectConfigSwitch'),
+          tip: t('helpProjectConfig'),
+          hint: t(project.useConfig
+            ? (project.root.trim() === '' ? 'projectConfigNeedRoot' : 'projectConfigHelp')
+            : 'projectConfigOffHint'),
+          checked: project.useConfig,
+          disabled: busy !== '',
+          onChange: changeUseConfig,
+          t,
+        }),
+        project.useConfig
+          ? h(React.Fragment, null,
+            h('div', { className: 'dsh-df-row dsh-df-project-row' },
+              h('div', { className: 'dsh-df-project-field' },
+                h(Field, {
+                  id: 'dsh-df-project-root', label: t('projectLabel'),
+                  tip: t('helpProjectRoot'), t,
+                }, h('input', {
+                  className: 'dsh-df-input dsh-df-project-input', type: 'text',
+                  value: project.root, placeholder: t('projectPlaceholder'),
+                  disabled: busy !== '', spellCheck: false, autoComplete: 'off',
+                  onChange: changeRoot,
+                  onKeyDown: (event) => {
+                    if (event.key === 'Enter' && busy === '') {
+                      event.preventDefault()
+                      requestRead(project.root)
+                    }
+                  },
+                }))),
+              h('div', { className: 'dsh-df-project-actions' },
+                h(Button, {
+                  onClick: pick,
+                  disabled: busy !== '' || typeof pickDirectory !== 'function',
+                }, t('pickDirectory')),
+                h(Button, {
+                  onClick: () => requestRead(project.root),
+                  disabled: busy !== '' || rootValue === '',
+                }, busy === 'reading' ? t('reading') : t('readConfig')),
+                h(HelpHint, {
+                  label: t('readConfig'), text: t('helpReadConfig'), t,
+                }))),
+            workspaceHook
+              ? h(WorkspaceChooser, {
+                useWorkspaces: workspaceHook,
+                t,
+                projectRoot: project.root,
+                busy,
+                autoSeed: project.root.trim() === '',
+                onSelect: chooseWorkspace,
+                onSeed: (root) => {
+                  if (busy === '') {
+                    setProject((previous) => ({ ...previous, root }))
+                    setPendingRead(null)
+                    setProjectNotice(null)
+                  }
+                },
+              })
+              : null,
+            h('div', { className: 'dsh-df-file-row' },
+              h('span', null, t('configFile')),
+              h(HelpHint, {
+                label: t('configFile'), text: t('helpProjectFile'), t,
+              }),
+              project.configPath && project.loadedRoot === rootValue
+                ? h('code', { className: 'dsh-df-path' }, project.configPath)
+                : h('span', { className: 'dsh-df-hint' }, t('configFileUnloaded')),
+              project.configPath && project.loadedRoot === rootValue
+                ? h('span', { className: `dsh-df-badge${project.exists ? '' : ' is-new'}` },
+                  project.exists ? t('configFileExists') : t('configFileNew'))
+                : null),
+            h('p', { className: 'dsh-df-field-help' }, t('configProjectReadHint')),
+            h('div', {
+              className: 'dsh-df-entry-ref',
+              role: 'group',
+              'aria-label': t('configEntryAddresses'),
+            },
+            h('div', { className: 'dsh-df-entry-ref-head' },
+              h('span', { className: 'dsh-df-entry-ref-title' }, t('configEntryAddresses')),
+              h(HelpHint, {
+                label: t('configEntryAddresses'),
+                text: t('helpEntryAddresses'),
+                t,
+              })),
+            h('p', { className: 'dsh-df-entry-ref-line' },
+              h('span', { className: 'dsh-df-entry-ref-label' }, t('designLabel')),
+              h('code', { className: 'dsh-df-entry-ref-value' }, draft.designUrl || '—')),
+            h('p', { className: 'dsh-df-entry-ref-line' },
+              h('span', { className: 'dsh-df-entry-ref-label' }, t('appLabel')),
+              h('code', { className: 'dsh-df-entry-ref-value' }, draft.appUrl || '—'))),
+            projectNeedsRead
+              ? h('p', { className: 'dsh-df-gate' }, t('configProjectNeedsRead'))
+              : null,
+            projectNotice
+              ? h('p', {
+                className: `dsh-df-notice${projectNotice.kind === 'error' ? ' is-error' : projectNotice.kind === 'success' ? ' is-success' : ''}`,
+                role: projectNotice.kind === 'error' ? 'alert' : 'status',
+              }, projectNotice.text)
+              : null,
+            pendingRead
+              ? h('div', { className: 'dsh-df-confirm', role: 'alert' },
+                h('p', { className: 'dsh-df-confirm-copy' },
+                  h('strong', null, t('configReadReplaceTitle')),
+                  h('br'),
+                  t('configReadConfirmBody')),
+                h('p', { className: 'dsh-df-confirm-target' },
+                  h('span', null, `${t('projectLabel')} · `),
+                  h('code', { className: 'dsh-df-path' }, pendingRead.target)),
+                h('div', { className: 'dsh-df-confirm-actions' },
+                  h(Button, { onClick: () => setPendingRead(null) }, t('discardCancel')),
+                  h(Button, { onClick: confirmPendingRead, danger: true }, t('discardContinue'))))
+              : null,
+            h('div', { className: 'dsh-df-form-actions' },
+              h('span', {
+                className: `dsh-df-status${formDirty && projectReady ? ' is-warn' : ''}`,
+                role: 'status',
+              }, formDirty && projectReady ? t('unsaved') : ''),
+              h(Button, {
+                onClick: save,
+                disabled: saveDisabled,
+              }, busy === 'saving' ? t('saving') : t('saveButton')),
+              h(HelpHint, { label: t('saveButton'), text: t('helpSaveConfig'), t })),
+            h('p', { className: 'dsh-df-field-help' }, t('configProjectSaveHint')))
+          : null)
+
+      return h('dialog', {
+        ref: dialogRef,
+        className: 'dsh-df-config-dialog',
+        'aria-labelledby': titleId,
+        'aria-describedby': descId,
+        'aria-busy': busy !== '' ? true : undefined,
+        onCancel: (event) => {
+          event.preventDefault()
+          requestClose()
+        },
+        onClick: (event) => {
+          if (event.target === event.currentTarget) requestClose()
+        },
+      }, h('div', { className: 'dsh-df-config-panel' },
+        h('div', { className: 'dsh-df-config-head' },
+          h('div', { className: 'dsh-df-config-head-main' },
+            h('span', { className: 'dsh-df-config-head-icon' },
+              h(DetailIcon, { name: 'sliders', size: 20 })),
+            h('div', { className: 'dsh-df-config-head-copy' },
+              h('p', { className: 'dsh-df-config-eyebrow' }, t('eyebrow')),
+              h('h2', { id: titleId, className: 'dsh-df-config-title' }, t('configTitle')),
+              h('p', { id: descId, className: 'dsh-df-config-sub' }, t('configIntro')))),
+          h('button', {
+            type: 'button',
+            className: 'dsh-df-config-close',
+            'aria-label': t('configClose'),
+            title: t('configClose'),
+            disabled: busy !== '',
+            onClick: requestClose,
+          }, h(DetailIcon, { name: 'close', size: 18 }))),
+        h('div', { className: 'dsh-df-config-body' },
+          captureSection,
+          scopeSection,
+          modelSection,
+          projectSection),
+        h('div', { className: 'dsh-df-config-foot' },
+          h('p', {
+            className: `dsh-df-config-note${applyBlockedReason ? ' is-blocked' : ''}`,
+            role: applyBlockedReason ? 'status' : undefined,
+          }, applyBlockedReason || t('configAppliedHint')),
+          h('div', { className: 'dsh-df-config-actions' },
+            h(Button, { onClick: requestClose, disabled: busy !== '' }, t('exploreCancel')),
+            h(Button, {
+              onClick: apply,
+              primary: true,
+              disabled: applyDisabled,
+            }, t('configApply'))))))
     }
 
     function missingView(row, side, t) {
@@ -3721,6 +5099,9 @@ button.dsh-df-link {
             h('rect', { x: 3.5, y: 4.5, width: 17, height: 15, rx: 2 }),
             h('circle', { cx: 8.5, cy: 9.5, r: 1.4 }),
             h('path', { d: 'M4 17.5l4.8-4.8 3.4 3.4 2.6-2.6 4.9 4.9' }))
+        case 'folder':
+          return h('svg', common,
+            h('path', { d: 'M3.5 7.2A1.7 1.7 0 0 1 5.2 5.5h4l1.8 2h7.8a1.7 1.7 0 0 1 1.7 1.7v7.6a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7V7.2Z' }))
         case 'globe':
           return h('svg', common,
             h('circle', { cx: 12, cy: 12, r: 8.5 }),
@@ -4509,7 +5890,9 @@ button.dsh-df-link {
           id: 'dsh-df-workspace',
           label: t('workspaceLabel'),
           help: t('workspaceHelp'),
+          tip: t('helpWorkspace'),
           wide: true,
+          t,
         }, h('select', {
           id: 'dsh-df-workspace',
           className: 'dsh-df-select',
@@ -4562,7 +5945,6 @@ button.dsh-df-link {
         exists: false,
         revision: null,
         loadNotice: null,
-        saveNotice: null,
         step: 1,
         envPhase: 'checking',
         envReport: null,
@@ -4576,6 +5958,10 @@ button.dsh-df-link {
         overrides: {},
         selections: [],
         projectExploreLimits: null,
+        exploreMode: 'common',
+        exploreLimits: null,
+        modelAssist: false,
+        pairingModel: null,
       }
     }
 
@@ -4591,13 +5977,30 @@ button.dsh-df-link {
       if (typeof saved.exists === 'boolean') next.exists = saved.exists
       if (saved.revision === null || typeof saved.revision === 'string') next.revision = saved.revision
       next.loadNotice = normalizeNoticeState(saved.loadNotice)
-      next.saveNotice = normalizeNoticeState(saved.saveNotice)
-      if (next.saveNotice && LEGACY_FIX_FIELDS.has(next.saveNotice.text)) {
-        next.saveNotice = null
-      }
       if (saved.step === 1 || saved.step === 2 || saved.step === 3) next.step = saved.step
       if (EXPLORE_LIMIT_FIELDS.every((key) => Number.isInteger(saved.projectExploreLimits?.[key]))) {
         next.projectExploreLimits = saved.projectExploreLimits
+      }
+      if (saved.exploreMode === 'common' || saved.exploreMode === 'entry' || saved.exploreMode === 'custom') {
+        next.exploreMode = saved.exploreMode
+      } else if (saved.analysis?.mode === 'common' || saved.analysis?.mode === 'entry' || saved.analysis?.mode === 'custom') {
+        next.exploreMode = saved.analysis.mode
+      }
+      const storedLimits = storedExploreLimits(saved.exploreLimits)
+      if (storedLimits) next.exploreLimits = storedLimits
+      else {
+        const analysisLimits = storedExploreLimits(saved.analysis?.limits)
+        if (analysisLimits) next.exploreLimits = analysisLimits
+      }
+      if (typeof saved.modelAssist === 'boolean') next.modelAssist = saved.modelAssist
+      else if (pairingModelOf(saved.analysis?.modelSelection) && saved.analysis?.modelStatus !== 'off') {
+        next.modelAssist = true
+      }
+      const storedModel = pairingModelOf(saved.pairingModel)
+      if (storedModel) next.pairingModel = storedModel
+      else {
+        const analysisModel = pairingModelOf(saved.analysis?.modelSelection)
+        if (analysisModel) next.pairingModel = analysisModel
       }
       if (saved.envPhase === 'checking' || saved.envPhase === 'ready'
         || saved.envPhase === 'blocked' || saved.envPhase === 'error') {
@@ -4695,7 +6098,6 @@ button.dsh-df-link {
       const pickDirectory = props.pickDirectory
       const workspaceHook = typeof props.useWorkspaces === 'function' ? props.useWorkspaces : null
       const [projectRoot, setProjectRoot] = usePanelState('projectRoot')
-      const hadRememberedProject = React.useRef(projectRoot !== '')
       const [useConfig, setUseConfig] = usePanelState('useConfig')
       const [loadedRoot, setLoadedRoot] = usePanelState('loadedRoot')
       const [form, setForm] = usePanelState('form')
@@ -4705,8 +6107,6 @@ button.dsh-df-link {
       const [revision, setRevision] = usePanelState('revision')
       const [busy, setBusy] = React.useState('')
       const [loadNotice, setLoadNotice] = usePanelState('loadNotice')
-      const [saveNotice, setSaveNotice] = usePanelState('saveNotice')
-      const [pendingDiscard, setPendingDiscard] = React.useState(null)
       const requestSequence = React.useRef(0)
       const firstPanelMount = React.useRef(!panelStore.booted).current
       const [envPhase, setEnvPhase] = usePanelState('envPhase')
@@ -4724,9 +6124,14 @@ button.dsh-df-link {
       const [analysisExpired, setAnalysisExpired] = usePanelState('analysisExpired')
       const [overrides, setOverrides] = usePanelState('overrides')
       const [selections, setSelections] = usePanelState('selections')
+      const [exploreMode, setExploreMode] = usePanelState('exploreMode')
+      const [exploreLimits, setExploreLimits] = usePanelState('exploreLimits')
+      const [modelAssist, setModelAssist] = usePanelState('modelAssist')
+      const [pairingModel, setPairingModel] = usePanelState('pairingModel')
       const [report, setReport] = React.useState(null)
       const [modal, setModal] = React.useState(null)
       const [analysisOpen, setAnalysisOpen] = React.useState(false)
+      const [configOpen, setConfigOpen] = React.useState(false)
       const [projectExploreLimits, setProjectExploreLimits] = usePanelState('projectExploreLimits')
       const [exploreLimitSpec, setExploreLimitSpec] = React.useState(null)
       const [exploreLimitReadError, setExploreLimitReadError] = React.useState(false)
@@ -4885,9 +6290,7 @@ button.dsh-df-link {
         requestSequence.current = sequence
         setBusy('loading')
         resetRun()
-        setPendingDiscard(null)
         setLoadNotice(null)
-        setSaveNotice(null)
         try {
           const payload = await requestConfig('GET', root)
           if (requestSequence.current !== sequence) return
@@ -4922,56 +6325,6 @@ button.dsh-df-link {
         }
       }
 
-      const pick = async () => {
-        if (busy !== '' || typeof pickDirectory !== 'function') return
-        setLoadNotice(null)
-        setSaveNotice(null)
-        try {
-          const picked = await pickDirectory()
-          if (typeof picked === 'string' && picked.trim() !== '') {
-            setProjectRoot(picked)
-            await load(picked)
-          }
-        } catch (error) {
-          setLoadNotice({ kind: 'error', text: `${t('pickFailed')}: ${messageOf(error)}` })
-        }
-      }
-
-      const save = async () => {
-        if (busy !== '' || loadedRoot === '' || !useConfig) return
-        const validation = validateForm(form, t)
-        setPendingDiscard(null)
-        if (Object.keys(validation.errors).length > 0) {
-          showValidationErrors(validation.errors)
-          focusFirstError(validation.errors, ENTRY_FIELD_IDS)
-          return
-        }
-        setBusy('saving')
-        setSaveNotice(null)
-        setLoadNotice(null)
-        try {
-          const payload = await requestConfig('POST', loadedRoot, validation.patch, revision)
-          const nextForm = formFromConfig(payload.config)
-          setProjectRoot(payload.projectRoot)
-          setLoadedRoot(payload.projectRoot)
-          setConfigPath(payload.configPath)
-          setExists(true)
-          setRevision(payload.revision ?? null)
-          setForm(nextForm)
-          setSavedForm(nextForm)
-          setProjectExploreLimits(payload.config.explore ?? null)
-          safeStorageSet(LAST_PROJECT_KEY, payload.projectRoot)
-          setSaveNotice({ kind: 'success', text: t('saved') })
-        } catch (error) {
-          const message = error?.code === 'config-conflict'
-            ? t('configConflict')
-            : `${t('saveFailed')}: ${messageOf(error)}`
-          setSaveNotice({ kind: 'error', text: message })
-        } finally {
-          setBusy('')
-        }
-      }
-
       React.useEffect(() => {
         if (panelStore.booted) return
         panelStore.booted = true
@@ -4991,13 +6344,16 @@ button.dsh-df-link {
         if (node && typeof node.scrollTo === 'function') node.scrollTo({ top: 0 })
         if (previousStep.current !== step && typeof document !== 'undefined') {
           const title = document.getElementById(`dsh-df-step-title-${step}`)
-          if (title && typeof title.focus === 'function') title.focus({ preventScroll: true })
+          const dialogOpen = document.querySelector('dialog[open]') !== null
+          if (!dialogOpen && title && typeof title.focus === 'function') {
+            title.focus({ preventScroll: true })
+          }
         }
         previousStep.current = step
       }, [step])
 
       React.useEffect(() => {
-        if (step !== 2 || exploreLimitSpec) return undefined
+        if (exploreLimitSpec) return undefined
         const controller = new AbortController()
         setExploreLimitReadError(false)
         readLimitSpec(controller.signal).then((payload) => {
@@ -5008,86 +6364,50 @@ button.dsh-df-link {
           if (!controller.signal.aborted) setExploreLimitReadError(true)
         })
         return () => controller.abort()
-      }, [step, exploreLimitRetry, exploreLimitSpec])
+      }, [exploreLimitRetry, exploreLimitSpec])
 
       const rootFilled = projectRoot.trim() !== ''
       const configActive = useConfig && rootFilled
       const isLoaded = configActive && loadedRoot !== '' && projectRoot.trim() === loadedRoot
       const fieldsDisabled = busy !== '' || (configActive && !isLoaded)
-      const dirty = !sameForm(form, savedForm)
       const pathMismatch = configActive && loadedRoot !== '' && projectRoot.trim() !== loadedRoot
-
-      const requestLoad = () => {
-        if (busy !== '' || projectRoot.trim() === '') return
-        if (dirty) {
-          setPendingDiscard({ action: 'read' })
-          return
-        }
-        void load(projectRoot)
-      }
-
-      const requestPick = () => {
-        if (busy !== '' || typeof pickDirectory !== 'function') return
-        if (dirty) {
-          setPendingDiscard({ action: 'pick' })
-          return
-        }
-        void pick()
-      }
-
-      const requestWorkspace = (root) => {
-        if (busy !== '') return
-        const target = String(root ?? '').trim()
-        if (target === '') return
-        if (dirty) {
-          setPendingDiscard({ action: 'workspace', root: target })
-          return
-        }
-        setProjectRoot(target)
-        void load(target)
-      }
-
-      const confirmDiscard = () => {
-        const action = pendingDiscard
-        setPendingDiscard(null)
-        if (action?.action === 'read') void load(projectRoot)
-        else if (action?.action === 'pick') void pick()
-        else if (action?.action === 'workspace') {
-          setProjectRoot(action.root)
-          void load(action.root)
-        }
-      }
+      const appliedScope = resolveExploreLimits({
+        mode: exploreMode,
+        custom: exploreLimits,
+        projectDefaults: isLoaded ? projectExploreLimits : null,
+        spec: exploreLimitSpec,
+      })
+      const appliedModelActive = modelAssist && Boolean(appliedScope) && appliedScope.maxDepth > 0
+      const appliedPairingModel = appliedModelActive ? pairingModelOf(pairingModel) : null
+      const appliedModelReady = !appliedModelActive || Boolean(appliedPairingModel)
+      const fileScopeDirty = Boolean(isLoaded && appliedScope && projectExploreLimits
+        && EXPLORE_LIMIT_FIELDS.some((key) => appliedScope[key] !== projectExploreLimits[key]))
+      const projectDirty = configActive && (!sameForm(form, savedForm) || fileScopeDirty)
+      const configSummaryScope = scopeSummaryText(exploreMode, appliedScope, t)
+      const configSummaryModel = appliedModelSummary(appliedScope, modelAssist, pairingModelOf(pairingModel), t)
+      const configSummaryProject = !useConfig
+        ? t('configProjectStatusOff')
+        : projectRoot.trim() === ''
+          ? t('configProjectStatusNoRoot')
+          : isLoaded
+            ? `${t('configProjectStatusLoaded')}${projectDirty ? ` · ${t('unsaved')}` : ''}`
+            : t('configProjectStatusNotLoaded')
 
       const setField = (key) => (event) => {
         const value = event.target.value
         setForm((previous) => ({ ...previous, [key]: value }))
         setLoadNotice(null)
-        setSaveNotice(null)
-        setPendingDiscard(null)
         resetRun()
         resetExplore()
-      }
-
-      const toggleConfig = (next) => {
-        if (busy !== '') return
-        setUseConfig(next)
-        resetExplore()
-        safeStorageSet(USE_CONFIG_KEY, next ? '1' : '0')
-        setPendingDiscard(null)
-        setLoadNotice(null)
-        setSaveNotice(null)
-        resetRun()
       }
 
       const validateEntryForm = async () => {
         const validation = validateForm(form, t)
-        setPendingDiscard(null)
         if (Object.keys(validation.errors).length > 0) {
           showValidationErrors(validation.errors)
           focusFirstError(validation.errors, ENTRY_FIELD_IDS)
           return false
         }
-        setSaveNotice(null)
         return await checkEntryAccess(validation.patch)
       }
 
@@ -5105,13 +6425,72 @@ button.dsh-df-link {
       const needsAnalysis = !current || analysisExpired || (!ready.length && !reviewCount && !rows.some((row) => row.candidates?.length))
       const selected = ready.filter((row) => selections.includes(row.id))
       const canCompare = !analysisExpired && selected.length > 0 && !fieldsDisabled
-      const canAnalyze = !working && !fieldsDisabled && envPhase === 'ready' && Boolean(exploreLimitSpec)
+      const canAnalyze = !working && !fieldsDisabled && envPhase === 'ready'
+        && Boolean(exploreLimitSpec) && Boolean(appliedScope) && appliedModelReady
+      const currentSettingsSignature = current
+        ? JSON.stringify({
+          mode: current.mode,
+          limits: current.limits,
+          model: pairingModelOf(current.modelSelection),
+        })
+        : ''
+      const appliedSettingsSignature = appliedScope
+        ? JSON.stringify({
+          mode: exploreMode,
+          limits: appliedScope,
+          model: appliedModelActive ? appliedPairingModel : null,
+        })
+        : ''
+      const scopeMismatch = Boolean(current) && Boolean(appliedScope)
+        && currentSettingsSignature !== appliedSettingsSignature
+      const appliedModelMessage = appliedScope && appliedModelActive && !appliedPairingModel
+        ? t('configApplyBlockedModel')
+        : ''
+      const appliedScopeMessage = exploreLimitSpec && !appliedScope
+        ? t('configScopeInvalid')
+        : ''
       const goToStep = async (target) => {
         if (working || busy !== '' || step === target) return
         if (target > 1 && (fieldsDisabled || (target === 3 && !canCompare))) return
         if (step === 1 && !(await validateEntryForm())) return
-        setPendingDiscard(null)
         setStep(target)
+      }
+
+      const openConfig = () => {
+        if (working || busy !== '') return
+        setConfigOpen(true)
+      }
+
+      const applyConfigDraft = (next) => {
+        const nextForm = normalizeFormState(next.form)
+        const nextProject = next.project
+        const nextRoot = nextProject.useConfig ? nextProject.projectRoot.trim() : ''
+        const previousRoot = configActive ? projectRoot.trim() : ''
+        const formChanged = !sameForm(form, nextForm)
+        const rootChanged = nextRoot !== previousRoot
+        setForm(nextForm)
+        setSavedForm(normalizeFormState(next.savedForm))
+        setUseConfig(nextProject.useConfig)
+        setProjectRoot(nextProject.projectRoot)
+        setLoadedRoot(nextProject.loadedRoot)
+        setConfigPath(nextProject.configPath)
+        setExists(nextProject.exists)
+        setRevision(nextProject.revision)
+        setProjectExploreLimits(nextProject.projectExploreLimits)
+        setExploreMode(next.exploreMode)
+        setExploreLimits(next.exploreLimits)
+        setModelAssist(next.modelAssist)
+        setPairingModel(next.pairingModel)
+        setLoadNotice(null)
+        safeStorageSet(USE_CONFIG_KEY, nextProject.useConfig ? '1' : '0')
+        if (nextProject.useConfig && nextProject.projectRoot.trim() !== '') {
+          safeStorageSet(LAST_PROJECT_KEY, nextProject.projectRoot.trim())
+        }
+        if (formChanged || rootChanged) {
+          resetRun()
+          resetExplore()
+          if (step === 3) setStep(2)
+        }
       }
 
       const cancelAnalysis = () => {
@@ -5121,33 +6500,31 @@ button.dsh-df-link {
         pushToast(t('pagesCancelled'))
       }
 
-      const startAnalysis = async (capture, mode, limits, saveDefaults, pairingModel) => {
-        if (!canAnalyze || activeAnalysis) return
-        const { patch, errors } = validateForm(capture, t)
-        if (Object.keys(errors).length) throw new Error(errorMessages(errors).join(' · '))
-        if (saveDefaults && isLoaded) {
-          setBusy('saving')
-          try {
-            const { width, height, locale, colorScheme } = patch
-            const changes = exists ? { width, height, locale, colorScheme, explore: limits } : { ...patch, explore: limits }
-            const saved = await requestConfig('POST', loadedRoot, changes, revision)
-            setRevision(saved.revision ?? null)
-            setExists(true)
-            setProjectExploreLimits(saved.config.explore)
-            setSavedForm(formFromConfig(saved.config))
-          } catch (failure) {
-            throw new Error(failure?.code === 'config-conflict' ? t('configConflict') : `${t('saveFailed')} ${messageOf(failure)}`)
-          } finally {
-            setBusy('')
-          }
+      const startAnalysis = async () => {
+        if (!canAnalyze || activeAnalysis || !appliedScope) return
+        const { patch, errors } = validateForm(form, t)
+        if (Object.keys(errors).length) {
+          setModal(null)
+          showValidationErrors(errors)
+          if (step > 1) setStep(1)
+          focusFirstError(errors, ENTRY_FIELD_IDS)
+          return
         }
+        const activePairing = appliedModelActive ? appliedPairingModel : null
         const controller = new AbortController()
         activeAnalysis = controller
         setModal(null)
+        setConfigOpen(false)
         setAnalysisError('')
         setAnalysisProgress({ phase: 'explore', design: 'running', app: 'running' })
         try {
-          const result = await analyzePages({ ...patch, projectRoot: analysisRoot, ...limits, modelAssist: Boolean(pairingModel), pairingModel }, controller.signal,
+          const result = await analyzePages({
+            ...patch,
+            projectRoot: analysisRoot,
+            ...appliedScope,
+            modelAssist: Boolean(activePairing),
+            ...(activePairing ? { pairingModel: activePairing } : {}),
+          }, controller.signal,
             (event) => { if (activeAnalysis === controller) setAnalysisProgress(event) }, t)
           if (activeAnalysis !== controller) return
           // Keep the previous batch usable on cancellation or request failure.
@@ -5157,7 +6534,9 @@ button.dsh-df-link {
           setAnalysisExpired(false)
           const analyzedForm = formFromConfig(patch)
           setForm(analyzedForm)
-          setAnalysis({ ...result, form: analyzedForm, root: analysisRoot, mode, limits })
+          setAnalysis({
+            ...result, form: analyzedForm, root: analysisRoot, mode: exploreMode, limits: appliedScope,
+          })
         } catch (error) {
           if (activeAnalysis === controller) setAnalysisError(messageOf(error))
         } finally {
@@ -5171,6 +6550,14 @@ button.dsh-df-link {
       const chooseRows = (ids) => {
         setSelections(ids)
         setRunPhase(ids.length && ids.every((id) => reports[id]) ? 'done' : 'idle')
+      }
+      const requestStart = () => {
+        if (!canAnalyze || activeAnalysis) return
+        if (current) {
+          setModal({ type: 'start-confirm' })
+          return
+        }
+        void startAnalysis()
       }
       const changePair = (row, appId) => {
         if (row.entry || (appId && !row.candidates?.some((candidate) => candidate.id === appId))) return
@@ -5248,37 +6635,14 @@ button.dsh-df-link {
         : pathMismatch
           ? t('switchHint')
           : t('chosenNotLoaded')
-      const gateView = useConfig && !isLoaded && loadNotice === null && busy !== 'loading'
-        ? h('p', { className: 'dsh-df-gate', id: 'dsh-df-entry-gate' }, gateText)
+      const gateView = configActive && !isLoaded && loadNotice === null && busy !== 'loading'
+        ? h('div', { className: 'dsh-df-gate-row' },
+          h('p', { className: 'dsh-df-gate', id: 'dsh-df-entry-gate' }, gateText),
+          h(Button, {
+            onClick: openConfig,
+            disabled: working || busy !== '',
+          }, t('configOpen')))
         : null
-      const discardTarget = pendingDiscard === null
-        ? ''
-        : pendingDiscard.action === 'workspace'
-          ? pendingDiscard.root
-          : pendingDiscard.action === 'read'
-            ? projectRoot.trim()
-            : ''
-      const discardView = pendingDiscard === null
-        ? null
-        : h('div', { className: 'dsh-df-confirm', role: 'alert' },
-          h('p', { className: 'dsh-df-confirm-copy' }, t('discardBody')),
-          discardTarget !== ''
-            ? h('p', { className: 'dsh-df-confirm-target' },
-              h('span', null, `${t('projectLabel')} · `),
-              h('code', { className: 'dsh-df-path' }, discardTarget))
-            : null,
-          h('div', { className: 'dsh-df-confirm-actions' },
-            h(Button, { onClick: () => setPendingDiscard(null) }, t('discardCancel')),
-            h(Button, { onClick: confirmDiscard, danger: true }, t('discardContinue'))))
-      const saveStatus = saveNotice
-        ? {
-          text: saveNotice.text,
-          className: saveNotice.kind === 'error' ? ' is-error' : saveNotice.kind === 'success' ? ' is-success' : '',
-          role: saveNotice.kind === 'error' ? 'alert' : 'status',
-        }
-        : configActive && dirty
-          ? { text: t('unsaved'), className: ' is-warn', role: 'status' }
-          : { text: '', className: '', role: 'status' }
       const envStatusText = envPhase === 'ready'
         ? `${t('envReadySummary')}${envReport && typeof envReport.browserChannel === 'string'
           ? ` · ${t('envChannel')}: ${envReport.browserChannel}`
@@ -5306,10 +6670,10 @@ button.dsh-df-link {
           ? null
           : h(Button, { onClick: () => { void checkEnvironment() } }, t('envRetry')))
 
-      const setupButton = (primary) => h(Button, {
-        key: 'setup', primary, disabled: !canAnalyze, 'aria-haspopup': 'dialog',
-        onClick: () => setModal({ type: 'setup' }),
-      }, t(current ? 'exploreRerun' : 'pagesSetup'))
+      const startButton = (primary) => h(Button, {
+        key: 'start', primary, disabled: !canAnalyze,
+        onClick: requestStart,
+      }, t(current ? 'exploreRerun' : 'pagesStart'))
       const flowActions = [
         step > 1 ? h(Button, {
           key: 'back', onClick: () => goToStep(step - 1), disabled: working || busy !== '',
@@ -5319,7 +6683,7 @@ button.dsh-df-link {
           'aria-describedby': gateView ? 'dsh-df-entry-gate' : undefined,
         }, t(busy === 'checking' ? 'checkingEntry' : 'nextStep')) : null,
         step === 2 && analyzing ? h(Button, { key: 'cancel', onClick: cancelAnalysis }, t('pagesCancel')) : null,
-        step === 2 && !analyzing && needsAnalysis ? setupButton(true) : null,
+        step === 2 && !analyzing && needsAnalysis ? startButton(true) : null,
         step === 2 && !analyzing && !needsAnalysis ? h(Button, {
           key: 'review', primary: true, onClick: () => goToStep(3), disabled: !canCompare,
         }, exploreText(t('pagesNext'), { count: selected.length })) : null,
@@ -5335,11 +6699,32 @@ button.dsh-df-link {
         }, t('exploreRangeRetry')) : null) : null
       const environmentMessage = envPhase === 'ready' ? null : h('p', { className: 'dsh-df-run-status is-error' },
         t(envPhase === 'checking' ? 'runEnvChecking' : 'runEnvNotReady'))
+      const configSummary = h(ConfigSummary, {
+        t,
+        form,
+        scopeText: configSummaryScope,
+        modelText: configSummaryModel,
+        projectText: configSummaryProject,
+        onEdit: working || busy !== '' ? null : openConfig,
+      })
+      const configIssueMessage = appliedScopeMessage || appliedModelMessage
+      const configIssueView = configIssueMessage
+        ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, configIssueMessage)
+        : null
+      const scopeMismatchView = scopeMismatch
+        ? h('p', { className: 'dsh-df-run-status', role: 'status' }, t('pagesConfigMismatch'))
+        : null
+      const runSafetyHint = appliedScope
+        ? h('p', { className: 'dsh-df-hint' },
+          t(appliedScope.maxDepth === 0 ? 'pagesPassive' : 'pagesActive'))
+        : null
       const pagesView = step === 2 ? h('section', { className: 'dsh-df-card' },
         h('div', { className: 'dsh-df-card-head' },
           h('h2', { id: 'dsh-df-step-title-2', className: 'dsh-df-card-title', tabIndex: -1 }, t('pagesTitle')),
-          !needsAnalysis && !analyzing ? setupButton(false) : null),
-        environmentMessage, limitMessage,
+          !needsAnalysis && !analyzing ? startButton(false) : null),
+        configSummary,
+        runSafetyHint,
+        scopeMismatchView, configIssueView, environmentMessage, limitMessage,
         analysisError ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, `${t('exploreFailed')} · ${analysisError}`) : null,
         analyzing ? h('div', { className: 'dsh-df-analysis-progress', role: 'status' },
           h('strong', null, t(analysisProgress.phase === 'pair' ? 'pagesPairing' : 'pagesProgress')),
@@ -5371,6 +6756,7 @@ button.dsh-df-link {
       const compareView = step === 3 ? h('section', { className: 'dsh-df-card' },
         h('h2', { id: 'dsh-df-step-title-3', className: 'dsh-df-card-title', tabIndex: -1 }, t('compareTitle')),
         environmentMessage,
+        scopeMismatchView,
         current ? h('div', { className: 'dsh-df-analysis-bar' },
           h('span', { className: 'dsh-df-hint' }, captureSummary(current.form, t)),
           h(AnalysisTrigger, { analysis: current, onOpen: () => setAnalysisOpen(true), t })) : null,
@@ -5400,11 +6786,44 @@ button.dsh-df-link {
           t,
           onClose: () => setReport(null),
         }),
-        modal?.type === 'setup' && exploreLimitSpec ? h(AnalysisSetup, {
-          t, form, spec: exploreLimitSpec, defaults: isLoaded ? projectExploreLimits : null, previous: current,
-          saveLabel: isLoaded ? t(exists ? 'exploreRangeSave' : 'exploreRangeCreate') : '',
-          onClose: closeModal, onStart: startAnalysis,
+        configOpen && exploreLimitSpec ? h(ConfigCenter, {
+          t,
+          form,
+          savedForm,
+          spec: exploreLimitSpec,
+          projectExploreLimits,
+          useConfig,
+          projectRoot,
+          loadedRoot,
+          configPath,
+          exists,
+          revision,
+          exploreMode,
+          exploreLimits,
+          modelAssist,
+          pairingModel,
+          pickDirectory,
+          workspaceHook,
+          onApply: applyConfigDraft,
+          onClose: () => setConfigOpen(false),
         }) : null,
+        configOpen && !exploreLimitSpec ? h(ConfigLoadingDialog, {
+          t,
+          failed: exploreLimitReadError,
+          onRetry: () => setExploreLimitRetry((value) => value + 1),
+          onClose: () => setConfigOpen(false),
+        }) : null,
+        modal?.type === 'start-confirm' && current ? h(PairDialog, {
+          title: t('exploreRerun'),
+          onClose: closeModal,
+          actions: h(React.Fragment, null,
+            h(Button, { onClick: closeModal }, t('exploreCancel')),
+            h(Button, {
+              primary: true,
+              disabled: !canAnalyze,
+              onClick: () => { setModal(null); void startAnalysis() },
+            }, t('exploreRerun'))),
+        }, h('p', { className: 'dsh-df-hint' }, t('pagesReplace'))) : null,
         modalRow ? h(PictureDialog, {
           t, row: modalRow, sides: current.sides, choosing: modal.type === 'choose', onClose: closeModal,
           onConfirm: (appId) => changePair(modalRow, appId), onFailure: shotFailed,
@@ -5418,7 +6837,14 @@ button.dsh-df-link {
               h('div', { className: 'dsh-df-header-main' },
                 h('p', { className: 'dsh-df-eyebrow' }, t('eyebrow')),
                 h('h1', { className: 'dsh-df-title' }, t('title'))),
-              envSummary),
+              h('div', { className: 'dsh-df-header-tools' },
+                envSummary,
+                h(Button, {
+                  onClick: openConfig,
+                  disabled: working || busy !== '',
+                  'aria-haspopup': 'dialog',
+                }, h(DetailIcon, { name: 'sliders', size: 15 }),
+                h('span', null, t('configOpen'))))),
             h('p', { className: 'dsh-df-subtitle' }, t('subtitle'))),
 
           h('div', { className: 'dsh-df-flow' },
@@ -5462,6 +6888,7 @@ button.dsh-df-link {
                 className: 'dsh-df-card-title',
                 tabIndex: -1,
               }, t('projectTitle'))),
+            h('p', { className: 'dsh-df-copy' }, t('entryIntro')),
             h('div', { className: 'dsh-df-group' },
               h('div', { className: 'dsh-df-entry-grid' },
                 h(EntryField, {
@@ -5474,6 +6901,8 @@ button.dsh-df-link {
                   help: t('designHelp'),
                   example: 'file:///path/to/design.html',
                   exampleLabel: t('exampleLabel'),
+                  tip: t('helpDesignUrl'),
+                  t,
                 }, h('input', {
                   id: 'dsh-df-design-url',
                   className: 'dsh-df-input',
@@ -5498,6 +6927,8 @@ button.dsh-df-link {
                   help: t('appHelp'),
                   example: 'http://localhost:5173/page',
                   exampleLabel: t('exampleLabel'),
+                  tip: t('helpAppUrl'),
+                  t,
                 }, h('input', {
                   id: 'dsh-df-app-url',
                   className: 'dsh-df-input',
@@ -5512,122 +6943,10 @@ button.dsh-df-link {
                   autoComplete: 'off',
                   onChange: setField('appUrl'),
                 })))),
-
             h('div', { className: 'dsh-df-group' },
-              h('div', { className: 'dsh-df-switch-row' },
-                h('button', {
-                  id: 'dsh-df-config-enabled',
-                  type: 'button',
-                  role: 'switch',
-                  'aria-checked': useConfig,
-                  'aria-labelledby': 'dsh-df-config-enabled-label',
-                  'aria-describedby': 'dsh-df-config-enabled-help',
-                  className: `dsh-df-switch${useConfig ? ' is-on' : ''}`,
-                  disabled: busy !== '',
-                  onClick: () => toggleConfig(!useConfig),
-                }, h('span', { className: 'dsh-df-switch-thumb', 'aria-hidden': true })),
-                h('label', {
-                  id: 'dsh-df-config-enabled-label',
-                  htmlFor: 'dsh-df-config-enabled',
-                  className: 'dsh-df-switch-label',
-                }, t('projectConfigSwitch')),
-                h('p', {
-                  className: 'dsh-df-switch-help',
-                  id: 'dsh-df-config-enabled-help',
-                }, useConfig
-                  ? t('projectConfigHelp')
-                  : loadedRoot !== '' && dirty
-                    ? t('projectConfigOffDirtyHint')
-                    : t('projectConfigOffHint'))),
-
-              useConfig
-                ? h(React.Fragment, null,
-                  h('div', { className: 'dsh-df-row dsh-df-project-row' },
-                    h('div', { className: 'dsh-df-project-field' },
-                      h('label', { className: 'dsh-df-label', htmlFor: 'dsh-df-project-root' }, t('projectLabel')),
-                      h('input', {
-                        id: 'dsh-df-project-root',
-                        className: 'dsh-df-input dsh-df-project-input',
-                        type: 'text',
-                        value: projectRoot,
-                        placeholder: t('projectPlaceholder'),
-                        disabled: busy !== '',
-                        spellCheck: false,
-                        autoComplete: 'off',
-                        required: true,
-                        'aria-required': true,
-                        onChange: (event) => {
-                          setProjectRoot(event.target.value)
-                          resetRun()
-                          resetExplore()
-                          setLoadNotice(null)
-                          setSaveNotice(null)
-                          setPendingDiscard(null)
-                        },
-                        onKeyDown: (event) => {
-                          if (event.key === 'Enter' && busy === '') {
-                            event.preventDefault()
-                            requestLoad()
-                          }
-                        },
-                      })),
-                    h('div', { className: 'dsh-df-project-actions' },
-                      h(Button, {
-                        onClick: requestPick,
-                        disabled: busy !== '' || typeof pickDirectory !== 'function',
-                        primary: !isLoaded && projectRoot.trim() === '',
-                      }, t('pickDirectory')),
-                      h(Button, {
-                        onClick: requestLoad,
-                        disabled: busy !== '' || projectRoot.trim() === '',
-                        primary: !isLoaded && projectRoot.trim() !== '',
-                      }, busy === 'loading' ? t('reading') : t('readConfig')))),
-
-                  workspaceHook
-                    ? h(WorkspaceChooser, {
-                      useWorkspaces: workspaceHook,
-                      t,
-                      projectRoot,
-                      busy,
-                      autoSeed: !hadRememberedProject.current,
-                      onSelect: requestWorkspace,
-                      onSeed: setProjectRoot,
-                    })
-                    : null,
-
-                  h('div', { className: 'dsh-df-file-row' },
-                    h('span', null, t('configFile')),
-                    configPath && isLoaded
-                      ? h('code', { className: 'dsh-df-path' }, configPath)
-                      : h('span', { className: 'dsh-df-hint' }, t('configFileUnloaded')),
-                    configPath && isLoaded
-                      ? h('span', { className: `dsh-df-badge${exists ? '' : ' is-new'}` },
-                        exists ? t('configFileExists') : t('configFileNew'))
-                      : null),
-                  loadNoticeView,
-                  gateView,
-                  discardView)
-                : null,
-            useConfig || saveStatus.text !== ''
-              ? h('div', { className: 'dsh-df-form-actions' },
-                h('span', {
-                  className: `dsh-df-status${saveStatus.className}`,
-                  role: saveStatus.role,
-                  'aria-live': 'polite',
-                }, saveStatus.text),
-                useConfig
-                  ? h(Button, {
-                    onClick: save,
-                    disabled: busy !== '' || !isLoaded,
-                  }, busy === 'saving' ? t('saving') : t('saveButton'))
-                  : null)
-              : null),
-
-            h('details', { className: 'dsh-df-group dsh-df-capture' },
-              h('summary', null, t('captureTitle'), ' · ', captureSummary(form, t)),
-              h('p', { className: 'dsh-df-copy' }, t('captureIntro')),
-              h(CaptureFields, { t, form, setField, disabled: fieldsDisabled })),
-
+              h('p', { className: 'dsh-df-hint' }, t('entryConfigHint')),
+              loadNoticeView,
+              gateView)
           ) : null,
 
           step === 2 ? pagesView : null,
