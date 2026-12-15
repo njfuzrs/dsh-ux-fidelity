@@ -17,6 +17,7 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'dsh-ux-fidelity'
     const CONFIG_ROUTE = '/dsh-ux-fidelity/api/config'
     const LAST_PROJECT_KEY = 'dsh-ux-fidelity.last-project'
+    const USE_CONFIG_KEY = 'dsh-ux-fidelity.use-project-config'
 
     const EMPTY_FORM = Object.freeze({
       designUrl: '',
@@ -46,7 +47,11 @@ window.__ModuleLoader__.load({
       stepCompare: '对比分析',
       stepSoon: '后续',
       projectTitle: '项目与入口',
-      projectIntro: '选择实际的前端项目。配置会保存在项目根目录的 dsh-ux-fidelity.config.json。',
+      projectIntro: '选择实际的前端项目。项目配置不是必填项，下面的入口和截图条件可以直接填写。',
+      projectConfigSwitch: '使用项目配置（可选）',
+      projectConfigHelp: '打开并填写项目根目录后，可读取和保存该目录下的 dsh-ux-fidelity.config.json。',
+      projectConfigOffHint: '关闭后不读写配置文件；下面的入口和截图条件只在当前页面生效，不会保存。',
+      projectConfigOffDirtyHint: '项目配置已关闭；当前填写包含未保存的修改，只在当前页面生效。',
       projectLabel: '项目根目录',
       projectPlaceholder: '选择项目目录，或输入绝对路径',
       workspaceLabel: 'DSH 工作区',
@@ -77,7 +82,7 @@ window.__ModuleLoader__.load({
       colorSchemeLabel: '外观',
       lightLabel: '浅色',
       darkLabel: '深色',
-      notLoaded: '先选择项目并读取配置，之后才能编辑和保存。',
+      notLoaded: '填写项目根目录并读取配置后才能保存项目配置。',
       chosenNotLoaded: '项目路径已填写；点“读取配置”后即可编辑和保存。',
       saveButton: '保存配置',
       saving: '保存中…',
@@ -116,7 +121,11 @@ window.__ModuleLoader__.load({
       stepCompare: 'Comparison',
       stepSoon: 'later',
       projectTitle: 'Project and entry',
-      projectIntro: 'Choose the actual frontend project. Setup is saved in dsh-ux-fidelity.config.json at the project root.',
+      projectIntro: 'Choose the actual frontend project. Project config is not required, so the entry and capture fields below can be filled in directly.',
+      projectConfigSwitch: 'Use project config (optional)',
+      projectConfigHelp: 'When on and a project root is entered, the page can read and save dsh-ux-fidelity.config.json there.',
+      projectConfigOffHint: 'When off, no config file is read or written; the entry and capture fields below only apply to this page and are not saved.',
+      projectConfigOffDirtyHint: 'Project config is off; the current fields include unsaved changes and only apply to this page.',
       projectLabel: 'Project root',
       projectPlaceholder: 'Choose a project directory, or enter an absolute path',
       workspaceLabel: 'DSH workspace',
@@ -147,7 +156,7 @@ window.__ModuleLoader__.load({
       colorSchemeLabel: 'Appearance',
       lightLabel: 'Light',
       darkLabel: 'Dark',
-      notLoaded: 'Choose a project and read its config before editing and saving it.',
+      notLoaded: 'Enter a project root and read the config before saving project config.',
       chosenNotLoaded: 'Project path entered; click Read config to edit and save.',
       saveButton: 'Save config',
       saving: 'Saving…',
@@ -271,6 +280,65 @@ window.__ModuleLoader__.load({
 .dsh-df-project-row { margin-top: 14px; }
 .dsh-df-project-field { flex: 1 1 280px; min-width: 0; }
 .dsh-df-project-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsh-df-switch-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 2px;
+  align-items: center;
+}
+.dsh-df-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.dsh-df-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-secondary);
+  transition: transform .15s ease, background .15s ease;
+}
+.dsh-df-switch.is-on {
+  border-color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, var(--dsw-alias-bg-layer-1));
+}
+.dsh-df-switch.is-on .dsh-df-switch-thumb {
+  transform: translateX(16px);
+  background: var(--dsw-alias-brand-primary);
+}
+.dsh-df-switch:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  outline-offset: 2px;
+}
+.dsh-df-switch:disabled { opacity: .45; cursor: not-allowed; }
+.dsh-df-switch-label {
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  cursor: pointer;
+  user-select: none;
+}
+.dsh-df-switch-help {
+  grid-column: 2;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
 .dsh-df-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .dsh-df-label { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 500; }
 .dsh-df-field-help { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.5; }
@@ -454,6 +522,9 @@ window.__ModuleLoader__.load({
 }
 .dsh-df-next-title { margin: 0 0 3px; color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 600; }
 .dsh-df-next-copy { margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .dsh-df-switch, .dsh-df-switch-thumb { transition: none; }
+}
 @media (max-width: 720px) {
   .dsh-df-inner { padding: 22px 14px 40px; }
   .dsh-df-title { font-size: 21px; }
@@ -483,6 +554,10 @@ window.__ModuleLoader__.load({
       } catch {
         // A browser that blocks local storage must not break the setup page.
       }
+    }
+
+    function storedUseConfig() {
+      return safeStorageGet(USE_CONFIG_KEY) !== '0'
     }
 
     function formFromConfig(config) {
@@ -679,6 +754,7 @@ window.__ModuleLoader__.load({
       const workspaceHook = typeof props.useWorkspaces === 'function' ? props.useWorkspaces : null
       const [projectRoot, setProjectRoot] = React.useState(() => safeStorageGet(LAST_PROJECT_KEY))
       const hadRememberedProject = React.useRef(projectRoot !== '')
+      const [useConfig, setUseConfig] = React.useState(storedUseConfig)
       const [loadedRoot, setLoadedRoot] = React.useState('')
       const [form, setForm] = React.useState(EMPTY_FORM)
       const [savedForm, setSavedForm] = React.useState(EMPTY_FORM)
@@ -752,7 +828,7 @@ window.__ModuleLoader__.load({
       }
 
       const save = async () => {
-        if (busy !== '' || loadedRoot === '') return
+        if (busy !== '' || loadedRoot === '' || !useConfig) return
         const validation = validateForm(form, t)
         setFieldErrors(validation.errors)
         setPendingDiscard(null)
@@ -788,16 +864,18 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => {
         const remembered = safeStorageGet(LAST_PROJECT_KEY)
-        if (remembered !== '') void load(remembered)
+        if (remembered !== '' && storedUseConfig()) void load(remembered)
       }, [])
 
-      const isLoaded = loadedRoot !== '' && projectRoot.trim() === loadedRoot
-      const fieldsDisabled = busy !== '' || !isLoaded
+      const rootFilled = projectRoot.trim() !== ''
+      const configActive = useConfig && rootFilled
+      const isLoaded = configActive && loadedRoot !== '' && projectRoot.trim() === loadedRoot
+      const fieldsDisabled = busy !== '' || (configActive && !isLoaded)
       const dirty = !sameForm(form, savedForm)
-      const pathMismatch = loadedRoot !== '' && projectRoot.trim() !== loadedRoot
+      const pathMismatch = configActive && loadedRoot !== '' && projectRoot.trim() !== loadedRoot
 
       const requestLoad = () => {
-        if (busy !== '') return
+        if (busy !== '' || projectRoot.trim() === '') return
         if (dirty) {
           setPendingDiscard({ action: 'read' })
           return
@@ -851,6 +929,16 @@ window.__ModuleLoader__.load({
         setPendingDiscard(null)
       }
 
+      const toggleConfig = (next) => {
+        if (busy !== '') return
+        setUseConfig(next)
+        safeStorageSet(USE_CONFIG_KEY, next ? '1' : '0')
+        setPendingDiscard(null)
+        setLoadNotice(null)
+        setSaveNotice(null)
+        setFieldErrors({})
+      }
+
       const loadNoticeView = loadNotice
         ? h('p', {
           className: `dsh-df-notice${loadNotice.kind === 'error' ? ' is-error' : ''}`,
@@ -858,12 +946,12 @@ window.__ModuleLoader__.load({
           'aria-live': 'polite',
         }, loadNotice.text)
         : null
-      const gateText = projectRoot.trim() === ''
+      const gateText = !rootFilled
         ? t('notLoaded')
         : pathMismatch
           ? t('switchHint')
           : t('chosenNotLoaded')
-      const gateView = !isLoaded && loadNotice === null && busy !== 'loading'
+      const gateView = useConfig && !isLoaded && loadNotice === null && busy !== 'loading'
         ? h('p', { className: 'dsh-df-gate' }, gateText)
         : null
       const discardTarget = pendingDiscard === null
@@ -885,15 +973,17 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-df-confirm-actions' },
             h(Button, { onClick: () => setPendingDiscard(null) }, t('discardCancel')),
             h(Button, { onClick: confirmDiscard, danger: true }, t('discardContinue'))))
-      const saveStatus = saveNotice
-        ? {
-          text: saveNotice.text,
-          className: saveNotice.kind === 'error' ? ' is-error' : saveNotice.kind === 'success' ? ' is-success' : '',
-          role: saveNotice.kind === 'error' ? 'alert' : 'status',
-        }
-        : dirty
-          ? { text: t('unsaved'), className: ' is-warn', role: 'status' }
-          : { text: '', className: '', role: 'status' }
+      const saveStatus = configActive
+        ? saveNotice
+          ? {
+            text: saveNotice.text,
+            className: saveNotice.kind === 'error' ? ' is-error' : saveNotice.kind === 'success' ? ' is-success' : '',
+            role: saveNotice.kind === 'error' ? 'alert' : 'status',
+          }
+          : dirty
+            ? { text: t('unsaved'), className: ' is-warn', role: 'status' }
+            : { text: '', className: '', role: 'status' }
+        : { text: '', className: '', role: 'status' }
 
       return h('div', { className: 'dsh-df-page' },
         h('style', null, CSS),
@@ -922,70 +1012,99 @@ window.__ModuleLoader__.load({
             h('p', { className: 'dsh-df-copy' }, t('projectIntro')),
 
             h('div', { className: 'dsh-df-group' },
-              h('div', { className: 'dsh-df-row dsh-df-project-row' },
-                h('div', { className: 'dsh-df-project-field' },
-                  h('label', { className: 'dsh-df-label', htmlFor: 'dsh-df-project-root' }, t('projectLabel')),
-                  h('input', {
-                    id: 'dsh-df-project-root',
-                    className: 'dsh-df-input dsh-df-project-input',
-                    type: 'text',
-                    value: projectRoot,
-                    placeholder: t('projectPlaceholder'),
-                    disabled: busy !== '',
-                    spellCheck: false,
-                    autoComplete: 'off',
-                    required: true,
-                    'aria-required': true,
-                    onChange: (event) => {
-                      setProjectRoot(event.target.value)
-                      setFieldErrors({})
-                      setLoadNotice(null)
-                      setSaveNotice(null)
-                      setPendingDiscard(null)
-                    },
-                    onKeyDown: (event) => {
-                      if (event.key === 'Enter' && busy === '') {
-                        event.preventDefault()
-                        requestLoad()
-                      }
-                    },
-                  })),
-                h('div', { className: 'dsh-df-project-actions' },
-                  h(Button, {
-                    onClick: requestPick,
-                    disabled: busy !== '' || typeof pickDirectory !== 'function',
-                    primary: !isLoaded && projectRoot.trim() === '',
-                  }, t('pickDirectory')),
-                  h(Button, {
-                    onClick: requestLoad,
-                    disabled: busy !== '' || projectRoot.trim() === '',
-                    primary: !isLoaded && projectRoot.trim() !== '',
-                  }, busy === 'loading' ? t('reading') : t('readConfig')))),
+              h('div', { className: 'dsh-df-switch-row' },
+                h('button', {
+                  id: 'dsh-df-config-enabled',
+                  type: 'button',
+                  role: 'switch',
+                  'aria-checked': useConfig,
+                  'aria-labelledby': 'dsh-df-config-enabled-label',
+                  'aria-describedby': 'dsh-df-config-enabled-help',
+                  className: `dsh-df-switch${useConfig ? ' is-on' : ''}`,
+                  disabled: busy !== '',
+                  onClick: () => toggleConfig(!useConfig),
+                }, h('span', { className: 'dsh-df-switch-thumb', 'aria-hidden': true })),
+                h('label', {
+                  id: 'dsh-df-config-enabled-label',
+                  htmlFor: 'dsh-df-config-enabled',
+                  className: 'dsh-df-switch-label',
+                }, t('projectConfigSwitch')),
+                h('p', {
+                  className: 'dsh-df-switch-help',
+                  id: 'dsh-df-config-enabled-help',
+                }, useConfig
+                  ? t('projectConfigHelp')
+                  : loadedRoot !== '' && dirty
+                    ? t('projectConfigOffDirtyHint')
+                    : t('projectConfigOffHint'))),
 
-              workspaceHook
-                ? h(WorkspaceChooser, {
-                  useWorkspaces: workspaceHook,
-                  t,
-                  projectRoot,
-                  busy,
-                  autoSeed: !hadRememberedProject.current,
-                  onSelect: requestWorkspace,
-                  onSeed: setProjectRoot,
-                })
-                : null,
+              useConfig
+                ? h(React.Fragment, null,
+                  h('div', { className: 'dsh-df-row dsh-df-project-row' },
+                    h('div', { className: 'dsh-df-project-field' },
+                      h('label', { className: 'dsh-df-label', htmlFor: 'dsh-df-project-root' }, t('projectLabel')),
+                      h('input', {
+                        id: 'dsh-df-project-root',
+                        className: 'dsh-df-input dsh-df-project-input',
+                        type: 'text',
+                        value: projectRoot,
+                        placeholder: t('projectPlaceholder'),
+                        disabled: busy !== '',
+                        spellCheck: false,
+                        autoComplete: 'off',
+                        required: true,
+                        'aria-required': true,
+                        onChange: (event) => {
+                          setProjectRoot(event.target.value)
+                          setFieldErrors({})
+                          setLoadNotice(null)
+                          setSaveNotice(null)
+                          setPendingDiscard(null)
+                        },
+                        onKeyDown: (event) => {
+                          if (event.key === 'Enter' && busy === '') {
+                            event.preventDefault()
+                            requestLoad()
+                          }
+                        },
+                      })),
+                    h('div', { className: 'dsh-df-project-actions' },
+                      h(Button, {
+                        onClick: requestPick,
+                        disabled: busy !== '' || typeof pickDirectory !== 'function',
+                        primary: !isLoaded && projectRoot.trim() === '',
+                      }, t('pickDirectory')),
+                      h(Button, {
+                        onClick: requestLoad,
+                        disabled: busy !== '' || projectRoot.trim() === '',
+                        primary: !isLoaded && projectRoot.trim() !== '',
+                      }, busy === 'loading' ? t('reading') : t('readConfig')))),
 
-              h('div', { className: 'dsh-df-file-row' },
-                h('span', null, t('configFile')),
-                configPath && isLoaded
-                  ? h('code', { className: 'dsh-df-path' }, configPath)
-                  : h('span', { className: 'dsh-df-hint' }, t('configFileUnloaded')),
-                configPath && isLoaded
-                  ? h('span', { className: `dsh-df-badge${exists ? '' : ' is-new'}` },
-                    exists ? t('configFileExists') : t('configFileNew'))
-                  : null),
-              loadNoticeView,
-              gateView,
-              discardView),
+                  workspaceHook
+                    ? h(WorkspaceChooser, {
+                      useWorkspaces: workspaceHook,
+                      t,
+                      projectRoot,
+                      busy,
+                      autoSeed: !hadRememberedProject.current,
+                      onSelect: requestWorkspace,
+                      onSeed: setProjectRoot,
+                    })
+                    : null,
+
+                  h('div', { className: 'dsh-df-file-row' },
+                    h('span', null, t('configFile')),
+                    configPath && isLoaded
+                      ? h('code', { className: 'dsh-df-path' }, configPath)
+                      : h('span', { className: 'dsh-df-hint' }, t('configFileUnloaded')),
+                    configPath && isLoaded
+                      ? h('span', { className: `dsh-df-badge${exists ? '' : ' is-new'}` },
+                        exists ? t('configFileExists') : t('configFileNew'))
+                      : null),
+                  loadNoticeView,
+                  gateView,
+                  discardView)
+                : null),
 
             h('div', { className: 'dsh-df-group' },
               h('h3', { className: 'dsh-df-group-title' }, t('entryTitle')),
@@ -1101,17 +1220,19 @@ window.__ModuleLoader__.load({
                 h('option', { value: 'light' }, t('lightLabel')),
                 h('option', { value: 'dark' }, t('darkLabel')))))),
 
-            h('div', { className: 'dsh-df-actions' },
-              h('span', {
-                className: `dsh-df-status${saveStatus.className}`,
-                role: saveStatus.role,
-                'aria-live': 'polite',
-              }, saveStatus.text),
-              h(Button, {
-                onClick: save,
-                disabled: busy !== '' || !isLoaded,
-                primary: true,
-              }, busy === 'saving' ? t('saving') : t('saveButton')))) ,
+            useConfig
+              ? h('div', { className: 'dsh-df-actions' },
+                h('span', {
+                  className: `dsh-df-status${saveStatus.className}`,
+                  role: saveStatus.role,
+                  'aria-live': 'polite',
+                }, saveStatus.text),
+                h(Button, {
+                  onClick: save,
+                  disabled: busy !== '' || !isLoaded,
+                  primary: true,
+                }, busy === 'saving' ? t('saving') : t('saveButton')))
+              : null),
 
           h('aside', { className: 'dsh-df-next' },
             h('h2', { className: 'dsh-df-next-title' }, t('nextTitle')),
