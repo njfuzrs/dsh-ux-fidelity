@@ -20,6 +20,8 @@ window.__ModuleLoader__.load({
     const CHECK_ROUTE = '/dsh-ux-fidelity/api/check'
     const LAST_PROJECT_KEY = 'dsh-ux-fidelity.last-project'
     const USE_CONFIG_KEY = 'dsh-ux-fidelity.use-project-config'
+    const PANEL_SESSION_KEY = 'dsh-ux-fidelity.panel-state.v1'
+    const PANEL_SESSION_VERSION = 1
 
     const EMPTY_FORM = Object.freeze({
       designUrl: '',
@@ -28,6 +30,12 @@ window.__ModuleLoader__.load({
       height: '900',
       locale: 'zh-CN',
       colorScheme: 'light',
+    })
+    const EMPTY_MAPPING = Object.freeze({
+      designSelector: '',
+      appSelector: '',
+      designActions: '',
+      appActions: '',
     })
 
     const STEPS = [
@@ -191,6 +199,9 @@ window.__ModuleLoader__.load({
       resultWarnings: '注意',
       resultReport: '报告',
       viewReport: '查看报告',
+      reportViewerTitle: '对比报告',
+      reportViewerClose: '关闭报告',
+      reportViewerFrameTitle: '对比报告内容',
       regionsTitle: '主要差异区域',
     }
 
@@ -333,6 +344,9 @@ window.__ModuleLoader__.load({
       resultWarnings: 'Notes',
       resultReport: 'Report',
       viewReport: 'View report',
+      reportViewerTitle: 'Comparison report',
+      reportViewerClose: 'Close report',
+      reportViewerFrameTitle: 'Comparison report content',
       regionsTitle: 'Top difference regions',
     }
 
@@ -694,6 +708,69 @@ window.__ModuleLoader__.load({
   font-size: 11.5px;
   line-height: 1.55;
 }
+
+.dsh-df-report-dialog {
+  box-sizing: border-box;
+  width: min(1480px, calc(100vw - 24px));
+  max-width: none;
+  height: min(960px, calc(100vh - 24px));
+  max-height: calc(100vh - 24px);
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-overlay);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+  overflow: hidden;
+}
+.dsh-df-report-dialog:not([open]) { display: none; }
+.dsh-df-report-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+.dsh-df-report-dialog-content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.dsh-df-report-dialog-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 10px 18px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+.dsh-df-report-dialog-titles {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.dsh-df-report-dialog-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dsh-df-report-dialog-titles .dsh-df-path {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-df-report-frame {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
 .dsh-df-env-meta {
   margin: 0;
   color: var(--dsw-alias-label-secondary);
@@ -960,6 +1037,15 @@ window.__ModuleLoader__.load({
   outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+button.dsh-df-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) {
   .dsh-df-switch, .dsh-df-switch-thumb { transition: none; }
@@ -1383,6 +1469,63 @@ window.__ModuleLoader__.load({
           : null))
     }
 
+    function ReportViewer({ open, reportUrl, reportPath, t, onClose }) {
+      const dialogRef = React.useRef(null)
+      const titleId = 'dsh-df-report-dialog-title'
+
+      React.useEffect(() => {
+        const dialog = dialogRef.current
+        if (!dialog) return
+        if (open) {
+          if (!dialog.open) {
+            if (typeof dialog.showModal === 'function') {
+              try {
+                dialog.showModal()
+              } catch {
+                dialog.setAttribute('open', '')
+              }
+            } else {
+              dialog.setAttribute('open', '')
+            }
+          }
+        } else if (dialog.open) {
+          if (typeof dialog.close === 'function') dialog.close()
+          else dialog.removeAttribute('open')
+        }
+      }, [open])
+
+      return h('dialog', {
+        ref: dialogRef,
+        className: 'dsh-df-report-dialog',
+        'aria-labelledby': titleId,
+        onCancel: (event) => {
+          event.preventDefault()
+          onClose()
+        },
+        onClick: (event) => {
+          if (event.target === event.currentTarget) onClose()
+        },
+      },
+      h('div', { className: 'dsh-df-report-dialog-content' },
+        h('div', { className: 'dsh-df-report-dialog-head' },
+          h('div', { className: 'dsh-df-report-dialog-titles' },
+            h('h2', { className: 'dsh-df-report-dialog-title', id: titleId }, t('reportViewerTitle')),
+            reportPath
+              ? h('code', { className: 'dsh-df-path' }, reportPath)
+              : null),
+          h(Button, {
+            onClick: onClose,
+            'aria-label': t('reportViewerClose'),
+          }, t('reportViewerClose'))),
+        open && reportUrl
+          ? h('iframe', {
+            className: 'dsh-df-report-frame',
+            src: reportUrl,
+            title: t('reportViewerFrameTitle'),
+          })
+          : null))
+    }
+
     function PanelIcon({ size = 18 }) {
       return h('svg', {
         width: size,
@@ -1454,42 +1597,204 @@ window.__ModuleLoader__.load({
           : workspace.path)))))
     }
 
+    function plainObject(value) {
+      return value !== null && typeof value === 'object' && !Array.isArray(value)
+    }
+
+    function normalizeFormState(value) {
+      const result = { ...EMPTY_FORM }
+      if (plainObject(value)) {
+        for (const key of Object.keys(result)) {
+          if (typeof value[key] === 'string') result[key] = value[key]
+        }
+      }
+      return result
+    }
+
+    function normalizeMappingState(value) {
+      const result = { ...EMPTY_MAPPING }
+      if (plainObject(value)) {
+        for (const key of Object.keys(result)) {
+          if (typeof value[key] === 'string') result[key] = value[key]
+        }
+      }
+      return result
+    }
+
+    function normalizeNoticeState(value) {
+      if (!plainObject(value) || typeof value.text !== 'string') return null
+      const kind = value.kind === 'error' || value.kind === 'success' || value.kind === 'info'
+        ? value.kind
+        : 'info'
+      return { kind, text: value.text }
+    }
+
+    function normalizeErrorMap(value) {
+      const result = {}
+      if (plainObject(value)) {
+        for (const [key, message] of Object.entries(value)) {
+          if (typeof message === 'string') result[key] = message
+        }
+      }
+      return result
+    }
+
+    function createEmptyPanelState() {
+      return {
+        projectRoot: safeStorageGet(LAST_PROJECT_KEY),
+        useConfig: storedUseConfig(),
+        loadedRoot: '',
+        form: { ...EMPTY_FORM },
+        savedForm: { ...EMPTY_FORM },
+        configPath: '',
+        exists: false,
+        revision: null,
+        loadNotice: null,
+        saveNotice: null,
+        fieldErrors: {},
+        mappingErrors: {},
+        step: 1,
+        mapping: { ...EMPTY_MAPPING },
+        envPhase: 'checking',
+        envReport: null,
+        envError: '',
+        runPhase: 'idle',
+        runResult: null,
+        runError: '',
+        reportOpen: false,
+      }
+    }
+
+    function normalizePanelState(saved) {
+      const next = createEmptyPanelState()
+      if (!plainObject(saved)) return next
+      for (const key of ['projectRoot', 'loadedRoot', 'configPath', 'envError', 'runError']) {
+        if (typeof saved[key] === 'string') next[key] = saved[key]
+      }
+      if (typeof saved.useConfig === 'boolean') next.useConfig = saved.useConfig
+      next.form = normalizeFormState(saved.form)
+      next.savedForm = normalizeFormState(saved.savedForm)
+      if (typeof saved.exists === 'boolean') next.exists = saved.exists
+      if (saved.revision === null || typeof saved.revision === 'string') next.revision = saved.revision
+      next.loadNotice = normalizeNoticeState(saved.loadNotice)
+      next.saveNotice = normalizeNoticeState(saved.saveNotice)
+      next.fieldErrors = normalizeErrorMap(saved.fieldErrors)
+      next.mappingErrors = normalizeErrorMap(saved.mappingErrors)
+      if (saved.step === 1 || saved.step === 2 || saved.step === 3) next.step = saved.step
+      next.mapping = normalizeMappingState(saved.mapping)
+      if (saved.envPhase === 'checking' || saved.envPhase === 'ready'
+        || saved.envPhase === 'blocked' || saved.envPhase === 'error') {
+        next.envPhase = saved.envPhase
+      }
+      if (plainObject(saved.envReport)) next.envReport = saved.envReport
+      if (saved.runPhase === 'error') {
+        next.runPhase = 'error'
+        next.runError = typeof saved.runError === 'string' ? saved.runError : ''
+      } else if (saved.runPhase === 'done' && checkResultIsValid(saved.runResult)) {
+        next.runPhase = 'done'
+        next.runResult = saved.runResult
+        next.reportOpen = saved.reportOpen === true
+      }
+      return next
+    }
+
+    function readPanelSession() {
+      if (typeof window === 'undefined') return null
+      try {
+        const raw = window.sessionStorage.getItem(PANEL_SESSION_KEY)
+        if (raw === null || raw === '') return null
+        const parsed = JSON.parse(raw)
+        if (!plainObject(parsed) || parsed.version !== PANEL_SESSION_VERSION || !plainObject(parsed.state)) {
+          return null
+        }
+        return normalizePanelState(parsed.state)
+      } catch {
+        return null
+      }
+    }
+
+    function createPanelStore() {
+      const restored = readPanelSession()
+      let state = restored === null ? createEmptyPanelState() : restored
+      const listeners = new Set()
+      return {
+        booted: restored !== null,
+        getState: () => state,
+        subscribe(listener) {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        setState(updater) {
+          const next = typeof updater === 'function' ? updater(state) : updater
+          if (next === state) return
+          state = next
+          try {
+            window.sessionStorage.setItem(
+              PANEL_SESSION_KEY,
+              JSON.stringify({ version: PANEL_SESSION_VERSION, state }),
+            )
+          } catch {
+            // The in-memory store still preserves the panel across navigation.
+          }
+          for (const listener of [...listeners]) {
+            try {
+              listener()
+            } catch {
+              // A failing subscriber must not block the remaining subscribers.
+            }
+          }
+        },
+      }
+    }
+
+    const panelStore = createPanelStore()
+
+    function usePanelState(key) {
+      const getSnapshot = React.useCallback(() => panelStore.getState()[key], [key])
+      const value = React.useSyncExternalStore(panelStore.subscribe, getSnapshot)
+      const setValue = React.useCallback((updater) => {
+        panelStore.setState((current) => {
+          const nextValue = typeof updater === 'function' ? updater(current[key]) : updater
+          if (Object.is(nextValue, current[key])) return current
+          return { ...current, [key]: nextValue }
+        })
+      }, [key])
+      return [value, setValue]
+    }
+
     function DesignFidelityPage(props) {
       const t = typeof props.t === 'function' ? props.t : (key) => key
       const pickDirectory = props.pickDirectory
       const workspaceHook = typeof props.useWorkspaces === 'function' ? props.useWorkspaces : null
-      const [projectRoot, setProjectRoot] = React.useState(() => safeStorageGet(LAST_PROJECT_KEY))
+      const [projectRoot, setProjectRoot] = usePanelState('projectRoot')
       const hadRememberedProject = React.useRef(projectRoot !== '')
-      const [useConfig, setUseConfig] = React.useState(storedUseConfig)
-      const [loadedRoot, setLoadedRoot] = React.useState('')
-      const [form, setForm] = React.useState(EMPTY_FORM)
-      const [savedForm, setSavedForm] = React.useState(EMPTY_FORM)
-      const [configPath, setConfigPath] = React.useState('')
-      const [exists, setExists] = React.useState(false)
-      const [revision, setRevision] = React.useState(null)
+      const [useConfig, setUseConfig] = usePanelState('useConfig')
+      const [loadedRoot, setLoadedRoot] = usePanelState('loadedRoot')
+      const [form, setForm] = usePanelState('form')
+      const [savedForm, setSavedForm] = usePanelState('savedForm')
+      const [configPath, setConfigPath] = usePanelState('configPath')
+      const [exists, setExists] = usePanelState('exists')
+      const [revision, setRevision] = usePanelState('revision')
       const [busy, setBusy] = React.useState('')
-      const [loadNotice, setLoadNotice] = React.useState(null)
-      const [saveNotice, setSaveNotice] = React.useState(null)
-      const [fieldErrors, setFieldErrors] = React.useState({})
+      const [loadNotice, setLoadNotice] = usePanelState('loadNotice')
+      const [saveNotice, setSaveNotice] = usePanelState('saveNotice')
+      const [fieldErrors, setFieldErrors] = usePanelState('fieldErrors')
       const [pendingDiscard, setPendingDiscard] = React.useState(null)
       const requestSequence = React.useRef(0)
-      const [envPhase, setEnvPhase] = React.useState('checking')
-      const [envReport, setEnvReport] = React.useState(null)
-      const [envError, setEnvError] = React.useState('')
-      const [envGateOpen, setEnvGateOpen] = React.useState(true)
+      const firstPanelMount = React.useRef(!panelStore.booted).current
+      const [envPhase, setEnvPhase] = usePanelState('envPhase')
+      const [envReport, setEnvReport] = usePanelState('envReport')
+      const [envError, setEnvError] = usePanelState('envError')
+      const [envGateOpen, setEnvGateOpen] = React.useState(firstPanelMount)
       const envSequence = React.useRef(0)
       const envStarted = React.useRef(false)
-      const [step, setStep] = React.useState(1)
-      const [mapping, setMapping] = React.useState({
-        designSelector: '',
-        appSelector: '',
-        designActions: '',
-        appActions: '',
-      })
-      const [mappingErrors, setMappingErrors] = React.useState({})
-      const [runPhase, setRunPhase] = React.useState('idle')
-      const [runResult, setRunResult] = React.useState(null)
-      const [runError, setRunError] = React.useState('')
+      const [step, setStep] = usePanelState('step')
+      const [mapping, setMapping] = usePanelState('mapping')
+      const [mappingErrors, setMappingErrors] = usePanelState('mappingErrors')
+      const [runPhase, setRunPhase] = usePanelState('runPhase')
+      const [runResult, setRunResult] = usePanelState('runResult')
+      const [runError, setRunError] = usePanelState('runError')
+      const [reportOpen, setReportOpen] = usePanelState('reportOpen')
       const pageRef = React.useRef(null)
       const previousStep = React.useRef(1)
 
@@ -1497,12 +1802,14 @@ window.__ModuleLoader__.load({
         setRunPhase('idle')
         setRunResult(null)
         setRunError('')
+        setReportOpen(false)
       }
 
-      const checkEnvironment = async () => {
+      const checkEnvironment = async (options = {}) => {
+        const openGate = options.openGate !== false
         const sequence = envSequence.current + 1
         envSequence.current = sequence
-        setEnvGateOpen(true)
+        if (openGate) setEnvGateOpen(true)
         setEnvPhase('checking')
         setEnvReport(null)
         setEnvError('')
@@ -1624,6 +1931,8 @@ window.__ModuleLoader__.load({
       }
 
       React.useEffect(() => {
+        if (panelStore.booted) return
+        panelStore.booted = true
         const remembered = safeStorageGet(LAST_PROJECT_KEY)
         if (remembered !== '' && storedUseConfig()) void load(remembered)
       }, [])
@@ -1631,7 +1940,8 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (envStarted.current) return
         envStarted.current = true
-        void checkEnvironment()
+        if (!firstPanelMount && envPhase === 'ready') return
+        void checkEnvironment({ openGate: firstPanelMount })
       }, [])
 
       React.useEffect(() => {
@@ -1783,6 +2093,7 @@ window.__ModuleLoader__.load({
         setRunPhase('running')
         setRunError('')
         setRunResult(null)
+        setReportOpen(false)
         try {
           const payload = await requestCheck({
             projectRoot: configActive ? projectRoot.trim() : '',
@@ -1795,6 +2106,7 @@ window.__ModuleLoader__.load({
           if (!checkResultIsValid(payload)) throw new Error(t('runInvalidResponse'))
           setRunResult(payload)
           setRunPhase('done')
+          setReportOpen(true)
         } catch (error) {
           setRunResult(null)
           setRunError(`${t('runFailed')}: ${messageOf(error)}`)
@@ -1899,6 +2211,13 @@ window.__ModuleLoader__.load({
           t,
           onRetry: () => { void checkEnvironment() },
           onClose: () => setEnvGateOpen(false),
+        }),
+        h(ReportViewer, {
+          open: reportOpen,
+          reportUrl: runResult && typeof runResult.reportUrl === 'string' ? runResult.reportUrl : '',
+          reportPath: runResult && typeof runResult.reportPath === 'string' ? runResult.reportPath : '',
+          t,
+          onClose: () => setReportOpen(false),
         }),
         h('div', { className: 'dsh-df-inner' },
           h('header', { className: 'dsh-df-header' },
@@ -2345,11 +2664,10 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'dsh-df-report-row' },
                   h('span', { className: 'dsh-df-result-label' }, t('resultReport')),
                   h('code', { className: 'dsh-df-path' }, runResult.reportPath),
-                  h('a', {
+                  h('button', {
+                    type: 'button',
                     className: 'dsh-df-link',
-                    href: runResult.reportUrl,
-                    target: '_blank',
-                    rel: 'noopener noreferrer',
+                    onClick: () => setReportOpen(true),
                   }, t('viewReport'))))
               : null)
           : null))
