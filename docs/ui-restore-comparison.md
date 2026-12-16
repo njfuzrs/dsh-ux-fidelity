@@ -5,7 +5,7 @@
   - 当前插件：`dsh-ux-fidelity`（本仓库，version `0.1.0`）
   - 参考插件：`/Users/zhourusheng/.dsh/profiles/desktop/node_modules/dsh-ui-restore`（`dsh-ui-restore@0.11.0`）
 - 分析范围：两边的 Host 工具、Client/预设入口、浏览器采集、像素差异、计算样式/契约探针、报告、配置/档案、基线与知识沉淀、Agent 集成、测试与发布结构。
-- 结论：两个插件定位不同，不能整体替换。`dsh-ux-fidelity` 的自动双端探索、状态配对、人工确认、页面交互和安全限制是独有优势；`dsh-ui-restore` 在**契约化期望、报告输出与外部消费、基线回归、项目档案化和 Agent 方法化**上功能更完整，值得分层评估。这些能力是否引入要按真实需求和代价判断；报告输出形态更多，不等于我们都应补齐。
+- 结论：两个插件定位不同，不能整体替换。`dsh-ux-fidelity` 的自动双端探索、状态配对、人工确认、页面交互和安全限制是独有优势；`dsh-ui-restore` 在**契约化期望、报告输出与外部消费、run 内基线截图对比、项目档案化和 Agent 方法化**上功能更完整，值得分层评估。这些能力是否引入要按真实需求和代价判断；报告输出形态更多，不等于我们都应补齐。对方的基线只是 run 内 CLI 的截图对比，不等于已验证的跨 run 回归（见 2.5）。
 
 ---
 
@@ -21,7 +21,7 @@
 | 证据定位 | 像素差异区域 + 按几何选出的候选元素 + 同文本元素样式对比 | 归一化像素分数 + 契约属性对比 + 几何断言 + 审计问题 + 风格指标 |
 | 报告 | 单 HTML，页面内 iframe 查看 | Markdown + HTML + 自包含 inline HTML，可选 SARIF/JUnit，可带基线/评审/判定段 |
 | 运行产物位置 | DSH profile 目录下的报告根 | 工作区 `output/ui-restore/<run>/` |
-| 权限与安全 | 探索时限制为浏览型 GET/HEAD/OPTIONS、禁跨站导航、隔离 WebSocket、跳过提交型操作 | 工作区路径限制、只读验收预设、规则命令只来自档案（命令本身不是沙箱） |
+| 权限与安全 | 探索时限制为浏览型 GET/HEAD/OPTIONS、禁跨站导航、隔离 WebSocket、跳过提交型操作 | 工作区路径限制、只读验收预设（工具组合，不是权限边界）、规则命令只来自档案（命令本身不是沙箱） |
 
 三个贯穿后续所有改进的前置原则：
 
@@ -56,7 +56,7 @@
 - 报告已经三分栏并排展示设计、实现、差异三张图（`report.js:208-224`）；没有拼成一张 `sideBySidePng`，但不存在“看不到左右对照”的空缺。
 - `differencePercent` 已经是超过阈值的像素占比；`region.score` 是区域差异能量和，与“整体相似度”不是同一量纲。再加一个 `score = 1 - diffRatio` 没有新增信息，还会与 `region.score` 混淆。
 - `totalRegionCount` 已返回，展示区域数也已知，`droppedRegions` 可以相减得到；真正没有直接汇总的是被截断区域包含的 changed pixels（`droppedPixels`）。当前 12 份样本均未发生区域截断，这只能算低优先级的覆盖透明度补全。
-- 浏览器上下文固定 `deviceScaleFactor: 1`（`engine.js:141`、`explore.js:224`），`captureSide`/`captureTarget` 只有 viewport 或单个 selector 模式，没有 DPR、全页截图参数；报告元信息写死“DPR 1”（`report.js:190`）。
+- 浏览器上下文固定 `deviceScaleFactor: 1`（`engine.js:141`、`explore.js:238`），`captureSide`/`captureTarget` 只有 viewport 或单个 selector 模式，没有 DPR、全页截图参数；报告元信息写死“DPR 1”（`report.js:190`）。
 - 当前报告目录的 36 张 PNG 中，设计/实现输入图都是 RGB；其余 RGBA 图 alpha 也全为 255。现有链路产出不透明截图，比较前合成白底不会改变当前结果，只有将来支持透明图源时才有意义。
 
 **受控反例**：直接调用参考实现的 `diffImages`（纯色合成 PNG，默认 tolerance 24）得到下列结果。它们证明机制存在，不代表真实项目中的发生率：
@@ -237,7 +237,9 @@
 
 ### 2.5 基线与纵向回归
 
-**对方实现**：`lib/baseline.js`
+**先给结论**：这是一个真实但尚未验证的需求方向：从「像不像设计稿」扩展到「和上次确认的实现画面比，是否发生变化」。它不是现有设计↔实现诊断的自然延伸，而是新增「参考快照 / 变更对照」这一参照物。当前没有用户需求、复查频率、误报或成本数据；应把 2.5 当作待验证机会，不作为 P1-2 的既定承诺。先做 P0-3 持久化，再用真实复查样本验证；成立后才考虑单个用户确认状态的窄版本。
+
+**对方实现**：`lib/baseline.js`、`scripts/baseline.mjs`
 
 - `save` / `compare` / `list`：
   - 保存基线截图及 `meta.json`（视口、阈值、hash、来源）；
@@ -246,68 +248,87 @@
   - 重新保存基线时先将旧基线归档到 `history/`，不删除旧文件；
   - `compare.json` 基线截图 hash 与当前基线不一致时标记 stale；
   - 报告可展示基线对比段。
-- 对方基线实际存放在各自 run 目录下（`baseline/<name>/`），主要解决单次 run 内的复用。
+- 基线存放在各自 run 目录下（`<run>/baseline/<name>/`），入口是 CLI，需要手工传 `--shot`；没有看到接入 Host 工具或自动探索、状态重放、跨 run 持久化。它主要解决单次 run 内的截图对截图比较，不能作为「跨 run 纵向回归已被验证」的依据。
 
-**我们的现状/问题**：
+**我们的现状/已核实事实**：
 
-- 只支持「设计稿 ↔ 当前实现页面」单轮对比。
-- 没有「已确认实现画面作为基线，之后每轮只和基线比较」的回归流程。
-- 每次回归仍需要重新分析、配对、勾选，尽管已有状态图和配对数据。
-- 历史结果只是磁盘目录，没有统一基线索引和趋势分析。
+- 只支持「设计稿 ↔ 当前实现页面」对比；`result.json` 只有 design/app 两侧，没有基线模块、基线索引或基线段。
+- 没有「已确认实现画面作为基线」的产品语义。插件默认只发现并解释差异，不输出通过/失败；「接受当前截图为基线」也不存在。
+- 分析快照只在 Host 内存保留最近 32 次；重启、重载或淘汰后需重新分析（`analysis.js` 的 `MAX_SNAPSHOTS`）。同一 `analysisId` 可以多次 `compare`，所以「每次回归都必须重新分析、配对、勾选」并不成立；真正的缺口是跨会话持久化（P0-3）。
+- 自动样式证据是双侧的：`buildStyleFindings` 需要设计侧和实现侧的可匹配文本，区域候选也分 design/app 两侧。只保存基线截图时，这些证据不能自动复用。
+- `viewKey` 等状态指纹用于确认重放后仍是分析时的同一状态，不匹配会抛 `analysis-state-changed`；它不是跨时间识别基线的稳定身份。配对 id（`design:S1`、`app:S2` 等）也确实不能作基线标识。
+- 本机只读统计（2026-12-16）：报告根有 24 个任务目录、14 份 `result.json`、按 `analysisId` 去重 8 次分析、14 条对比记录且全部 `done`；app 来源为 2 份 fixture、9 份 prototype 文件、3 份 localhost，共 5 个不同的 app URL。都是本机开发/原型/测试样本，不是用户使用数据；本机样本量随本地测试运行而增加，前文各轮的 12、13 份是不同时点统计。一个分析生成 8 个 report，但对应 `S0→S0` 到 `S7→S7` 的 8 个不同配对，不是对同一画面的重复回归。
+- 同一 localhost 页面的 3 次独立分析：设计截图一致；app 截图前两次一致，第三次按阈值 16 有 1.216% 像素不同，而设计差异率只从 21.971% 变为 22.026%。这说明基线对比可能看到设计差异率不明显的变化；但没有记录说明第三次改动是回归、正常改版还是数据噪声，也没有已确认基线。该观察只能说明机制，不能说明价值或优先级。
+- 没有以下数据：同一画面被复查的频率、跨重启后才需要重查的比例、真的没有设计稿或已接受差异的比例、基线噪声误报率、基线省下的时间或相对设计对比新增的真回归数。
+
+**价值判断（待验证）**：
+
+- 若成立，主要收益不是提高设计还原判断，而是回答另一个问题：哪些差异是已接受的旧差异、哪些是新变化；设计稿缺失或已确认实现与设计稿存在有意偏差时尤其有用。若已确认实现等于设计稿且设计稿未变，新的回归也会出现在设计对比里，基线的独有价值主要是更快的「相对上次」视图和跳过设计侧采集/配对（后者依赖 P0-3）。
+- 它不提高候选元素和样式证据的可靠性，也不覆盖未探索状态；不能替代 2.2 的证据质量问题。基线不是「正确状态」，只是「上一次」，不能当通过线。
+- 主要前置缺失：没有「已确认」的语义和操作；没有长期稳定的目标身份；只存截图会失去双侧样式证据；跨时间比较有数据/时间/字体等噪声，目前没有忽略区域、固定测试数据或接受变更的流程；存储位置和清理策略未定。
 
 **建议与落地约束**：
 
-- 增加基线能力，复用已有分析/配对数据：
-  - 对某个配对/固定选择器执行「接受当前页面截图为基线」；
-  - 后续重新截同一入口/动作/选择器并与基线比较；
-  - 基线按项目 + 设备条件 + 稳定标识（入口 URL + 动作路径 + 选择器/状态指纹 + 截图 hash）版本化，旧版本归档到历史；不能使用当前按单次分析生成的配对 id（`entry`、`design:S1`、`app:S2`，`pairing.js:211,272,295`），重新分析后这些 id 不稳定；
-  - 明确基线是「实现页 vs 基线截图」的第三种比较模式，定义它与现有设计↔实现配对、候选采集、样式证据和报告 schema 的关系，以及基线存储位置（profile 报告根或显式工作区导出）和隐私边界；
-  - 报告显示相对基线的分数变化和改善/退化。
-- 如果做成跨 run 持久化，必须记录设备/DPR/locale/外观/选择器/动作与截图 hash，基线条件不匹配时标 stale；不能只按名字复用导致错配。
-- 持久化分析 manifest 后可免去每轮重新探索，只重放已确认路径/选择器；重放仍要经过现有状态校验（`replayView`/`analysis-state-changed`），页面变化导致状态不匹配时应明确报 stale/失败，不能静默回退到入口。
+- **先验证，不立项。** 用最近 5–10 个真实会反复修改的页面做手工实验：拿上次 `app.png` 与这次截图比较，记录复查频率、设计差异率看不出但基线看到的变化、其中真正的回归/正常改版/数据噪声、重放成功率和耗时。文档对 2.2、2.4 已要求先验证；2.5 没有做同等验证，不应把它当作既定 P1-2 承诺。验证不成立就不做。
+- **先做 P0-3 持久化。** 基线所需的「稳定标识不能是临时配对 id」「采集条件需可复现」应先进入分析 manifest；没有持久化，基线的核心收益（同状态重放、免重复探索配对）无法兑现。持久化本身也先于、独立于基线。
+- **如果验证通过，先做最小范围：**
+  - 只支持一个用户明确选择并命名的状态/选择器；由用户显式「接受为参考快照」（不是自动通过），保存时记录意图、时间和条件；
+  - 把三件事分开：长期基线 ID、到达目标所需的目标规格（入口 URL + 动作路径 + 选择器）、基线文件的字节 hash。截图 hash 和 `viewKey` 都不能用作跨时间身份，它们表示内容相同，而回归检测恰要处理内容变化；状态校验失败应明确报“无法确认到达同一状态”，不得静默回退到入口；
+  - 记录视口/DPR/locale/外观/threshold/browser 版本等采集条件；条件不匹配时提示可能不可比，不按名称盲目复用。threshold 会改变差异率，应一并记录；
+  - 第一版只做像素：基线/当前/差异三图、新增/消失区域、changedPixels 与 differencePercent 的变化。基线侧没有 DOM，不能承诺自动同名文本样式对比；要做样式级回归，需另存基线侧 DOM/样式快照，另行评估隐私和 schema 成本；
+  - 不新增 `score`、pass/fail，或「改善/退化」结论。基线不是正确状态，差异变小不等于改善。只描述「与基线相比的变化」，并与设计↔实现对比分开显示；
+  - 重新保存时归档旧基线（`history/`）是对的，但要有保留/删除策略；先不做趋势图、全状态自动基线、CI 门禁或自动更新基线；
+  - 存储留在 profile 报告根并沿用 owner 路由/鉴权，不自动导出到工作区；导出基线属于显式离界动作，需说明内容与隐私边界。自动把当前画面接受为新基线只会把噪声和缺陷固化成基线，必须由用户主动确认。
+- **明确不做**：用基线替代设计对比，或用基线差异变化判断「改善/退化」；没有验证就发布；用临时 pairing id、`viewKey` 或截图 hash 做基线身份；全状态自动基线/趋势图。
 
 ---
 
 ### 2.6 项目档案与夹具声明
 
+**先给结论**：这一节有局部价值，但不应把“项目档案扩展”当作独立 P1 能力整体立项。它主要是其他能力的配置投影：显式绑定（2.2）需要选择器映射，基线（2.5）需要基线声明，多设备采集需要设备档。没有这些消费者时，扩出来的字段大部分只能“被填写”，不会带来新的证据或判断。当前可独立推进的只有 `pairing.js` 的领域词表去硬编码；其余字段随对应功能落地，先验证需求再定 schema。
+
 **对方实现**：`lib/profile.js`、`profiles/`、`schemas/`
 
-- 档案包含：
-  - 多设备 `devices[]`（width/height/dpr）；
-  - `thresholds`（score、maxRounds）；
-  - `rules`（cwd、command、required）；
-  - `tokens.files/prefix`；
-  - `baseline.pages`；
-  - `designSource.kind`（none/image/mcp）及元数据；
-  - `design.mode`（reference/from-scratch）、brief、styleRefs、outputs；
-  - `api` 接线约定（source/env/enabled/allow/authEnv）；
-  - `styleBaseline`、`knowledgeRoot`、`knownIssues`、`notes`。
-- 有默认档案、示例配置；`ui-spec` 有 `schemas/ui-spec.schema.json` schema 校验，档案本身由 `lib/profile.js` 归一化并对非法字段给出 warning（不是独立 JSON Schema）。
-- 档案文件哈希被写进证据，用于判断规则/评审证据是否过期。
+- 档案是人和 Agent 共用的“验收夹具声明”，包含 `devices[]`、`thresholds`（score/maxRounds）、`rules`、`tokens`、`baseline.pages`、`designSource`、`design`（mode/brief/styleRefs/outputs）、`api`、`styleBaseline`、`knowledgeRoot`、`knownIssues`、`notes`。它服务于对方多角色、默认输出复合 verdict 的验收闭环；档案哈希用于判断规则/评审证据是否过期。
+- 两个容易误读的点需要校正：
+  - `devices[]` 只是设备档清单，代码把 `devices[0]` 当作缺省视口（`lib/profile.js:414-416`；`profiles/_schema.md:71`），**没有按全部设备自动逐台采集的能力**。把它当作“多设备回归字段”会低估成本。
+  - `knownIssues` 是字符串数组，只在报告中展示，并检查 profile/meta/diff/probe 的条数一致（`lib/report.js:643-644,1876-1890`）；**不是按选择器/区域抑制差异的机制**。`selectors`、`specs`、`audit` 也不在对方 profile 的字段表内，属于 2.2 的显式绑定/契约/审计议题，不是可直接照搬的档案能力。
+- `rules`（执行项目命令并门禁）、`designSource`/`design`（从零设计流程）、`api`、`knowledgeRoot`、`styleBaseline` 绑定对方的验收和设计生成流程；我们当前不执行 shell 规则、不输出 verdict，不引入这些字段。
 
-**我们的现状/问题**：`project-config.js`
+**我们的现状与已核实事实**：`project-config.js`
 
-- 项目配置只有：`version`、`designUrl`、`appUrl`、`width`、`height`、`locale`、`colorScheme`、`threshold`、`explore`（maxDepth/maxStates/maxActionsPerState/maxDurationMs）。
-- 单视口、单设备；不能声明多设备回归、已知问题、选择器别名、契约文件、视觉基线等。
-- 已有 revision 并发写锁（写页面和工具共享），这是对方没有的优点，应保留。
-- `pairing.js:1-8` 中使用了较明显的领域硬编码词表（例如「个体分析」「学生详情」「请选择学生」「暂无数据」等中英文匹配）和专用规则；当前这些正则主要用于 detail/empty 分类（`pairing.js:5-6`），其余评分使用通用结构语义，“跨项目是否自动配对退化”需要跨领域 fixture 验证，不能作为既定结论。
+- 当前配置已有 `version`、`designUrl`、`appUrl`、`width`、`height`、`locale`、`colorScheme`、`threshold`、`explore`，以及页面/`design_fidelity_setup` 的读写和 revision 写锁；不是没有项目档案，缺的是多套条件和项目知识字段。
+- 但配置目前只是“页面默认值”，不是所有入口共同使用的有效条件：`design_fidelity_check` 没有 `projectRoot`，宽高使用内置 `DEFAULTS`（`index.js:733-737`），页面路由用表单 `body.config`（`routes.js:250-296`）。**实际条件以 `result.json` 的 `capture` 为准**（viewport/DPR/locale/colorScheme/threshold）。若把配置称为“夹具声明”，先统一各入口的条件解析并记录来源/实际值（P0-2），否则只有默认值的效力。
+- 当前是单视口、DPR 固定为 1（`engine.js:141`、`explore.js:238`），结果只有一个 `capture.viewport`；没有按设备执行、配对、报告、重放和 manifest 的设备维度。
+- 配置校验是严格的：`normalizeConfig` 只返回已知字段（注释写明 unknown keys are not carried forward），非法值抛 `SetupError`；旧版本读到新字段后再保存会把新增字段丢掉。扩字段前必须定版本和未知字段策略，并保持现有错误契约。
+- `pairing.js:5-6` 仍有学生场景的 `DETAIL_LABEL`/`EMPTY_LABEL` 硬编码，用于 detail/empty 分类；17 个测试文件中有 6 个含学生场景词，没有跨领域 fixture。它是代码泛化问题，不是档案字段能解决的。
+- 本地只读样本（2026-12-16 复核，报告根 14 份 `result.json`）：全部 `zh-CN`，每份仅一个视口（1442×900 8 份、1440×900 4 份、760×600 1 份、800×600 1 份），0 份使用 selector 对比；深浅色都出现过（dark 9 / light 5）。样本来自本机开发/测试和同一个真实原型，**不能当作需求频率或用户调研**，只能说明目前没有多设备矩阵的使用迹象。
+
+**价值判断（逐项）**：
+
+| 2.6 的候选项 | 可能收益 | 前提与代价 | 当前判断 |
+| --- | --- | --- | --- |
+| `devices[]` | 复用设备/主题/语言条件，潜在的多断点覆盖 | 运行层目前单视口、DPR 固定 1；要按设备重复探索、配对、报告、重放和 manifest，locale 还会影响文本配对；成本×N。参考实现也只把 `devices[0]` 当默认视口 | 先有跨设备需求证据和运行能力，再谈声明；只做默认预设时价值有限 |
+| `knownIssues` | 记录产品已确认的差异，减少重复解释 | 参考实现只是文本备注，不抑制。抑制需要稳定身份（状态+selector+设备），当前没有持久化状态/基线；会漏回归 | 当前最多做只读备注，不做自动忽略 |
+| `selectors` / `aliases` | 补自动样式证据的盲区（重复文本、无文本元素、容器） | 必须带两侧各自动作、状态、属性和容差、重复命中规则，正是 2.2 显式绑定的内容 | 并入 P1-1，不在 2.6 另立扁平映射表 |
+| `specs` | 可复用的字面期望值 | 依赖 2.2 的契约比较和校验；目前没有消费者 | 随 2.2 验证通过后再做 |
+| `baseline` | 回归比较入口 | 依赖 2.5；参考的 `baseline.pages` 语义也不同 | 随 2.5 |
+| `tokens` / `audit` | 设计 token、通用审计 | 新子系统，与通用 a11y/lint 重叠，不属于设计↔实现对等核心 | 当前不做 |
+| 去领域词表 | 降低学生场景过拟合风险，提高跨领域泛化 | 硬编码存在，但缺跨领域 fixture，退化频率未验证 | 可立即做的小项：清理/泛化 + fixture，不必先做术语配置 |
 
 **建议与落地约束**：
 
-- 扩展现有配置 schema（保持兼容，新增字段可选）：
-  - `devices[]`：多视口/DPR/语言/外观；需明确一次分析跑全部设备还是选一台、配对/报告/基线/manifest 如何按设备区分、旧 `width/height` 与 `devices` 的优先级和兼容方式；
-  - `knownIssues`：文本、选择器或区域标注/忽略；明确它是标注还是抑制，抑制时必须显式列出被忽略项与原因，不能静默隐藏（对方 `knownIssues` 以证据一致性检查为主，也不自动抑制）；
-  - `selectors` / `aliases`：显式设计↔实现选择器映射；
-  - `specs`：契约文件路径（期望样式/几何断言）；
-  - `baseline`：基线标识与模式；
-  - 可选 `tokens` 文件引用与 `audit` 开关。
-- 保留 revision 冲突检测与原子写锁。
-- 新增字段的非法值/缺失值要给出校验 warning 或报错策略并在 schema 中写清；注意现有 `normalizeConfig` 对非法 `width`/`height`/`threshold` 等是抛出 `SetupError`（`project-config.js:242-247`），不要把现有错误契约静默改成 warning；现有阈值等字段要继续兼容旧配置文件。
-- 把 `pairing.js` 的领域词表移入配置（项目术语表/通用结构信号 `aria-label`、heading、active tab、overlay、实体文本），或者默认去掉项目专用正则，只用通用标签/结构/路径语义。
+1. **不把 2.6 作为独立 P1 项整体立项。** P1-3 只保留“配对领域词表去硬编码”这个小项：优先通用结构信号 + 跨领域 fixture，必要时才考虑可选的项目术语配置。新增 `devices`/`knownIssues`/`selectors`/`specs`/`baseline`/`tokens`/`audit` 字段都不先写进 schema。
+2. **字段跟着消费者走**：`selectors`/`aliases` 并入 P1-1 的显式语义绑定（带两侧各自动作、状态作用域、比较属性/容差、重复命中规则）；`specs` 等 2.2 的契约比较有结论后再加；`baseline` 随 2.5；`devices[]` 先验证跨设备需求，先做运行时能力（多视口/DPR/fullPage 属于 2.1/2.8 的独立采集能力，需先定义设备轴如何进入配对、报告、重放和 manifest）。
+3. **`knownIssues` 只做只读备注，不做抑制。** 对方也是文本备注；在 P0-3 持久化/稳定状态身份和 P1-1 之前，没有可靠方式把区域或选择器绑定到“上次确认的问题”。抑制会漏回归；以后即使做，也必须逐项显式、可审计。
+4. **验证门槛**：用最近 10–20 次真实对比，统计同一项目跨视口/主题/语言的重复采集频率、耗时和手工改配置次数；有重复证据才考虑 `devices[]` 或项目级设备档。跨领域去硬编码用 2–3 个非学生场景 fixture 做前后对照。没有这些数据，不把 2.6 变成代码任务。
+5. **若以后扩展配置**：所有入口从同一处解析项目默认，并继续把实际生效条件写进结果（不要记录配置文件 revision 当作生效条件）；保留 revision 写锁和现有 `SetupError` 错误契约；先定义新增字段的校验策略、版本迁移和未知字段保留方案（否则旧版本保存会抹掉新字段）；不引入 `thresholds.score` 或把 `threshold` 改成通过线。
 
 ---
 
 ### 2.7 Agent 方法化：skill、预设边界与知识库
+
+**先给结论**：这是使用层的改进，不是证据层的改进。它可以让 Agent 更容易选对工具、少走流程、少作过度结论，但不会让像素差异、配对或样式证据更可靠。三部分并不同等成立：轻量 skill 可以先做小样本验证，验证通过前不算既定 P1；只读复检预设不成立，因为 agent preset 不是权限边界；知识库缺少“已确认差异”的稳定语义，应暂缓，并归口到 2.6 的 `knownIssues` 评估。优先级仍低于 2.2 的显式绑定和 P0-3 的持久化。
 
 **对方实现**：
 
@@ -317,24 +338,30 @@
 - 知识库 CLI `scripts/kb.mjs`：按项目/案例/patterns 组织，限制在知识根内相对路径，禁止删除，案例只在用户明确要求时写，失败案例保留；`docs/knowledge/README.md` 说明格式。
 - 对方 README 描述 Paper 直读、设计图、参考页、无素材、from-scratch 五种素材路径，但代码里 `designSource.kind` 枚举只有 `none | image | mcp`，另有 `design.mode` 的 `reference | from-scratch`（`lib/profile.js:61-63`）；from-scratch 时先由设计角色产出设计包，验收者用 `ui_review` 写评审并由 `designHash` 校验。
 - 另外提供 `paper-export.mjs`、`paper-to-ui-spec.mjs`、`baseline.mjs`、`selftest.mjs`、`benchmark.mjs` 等工具脚本。
+- 其 `skills/ui-restore/SKILL.md` 实测 61,808 字节、837 行，比下面建议的轻量 skill 大一个数量级；它是“方法文档可以写多长”的反例，不是要照抄的模板。
 
 **我们的现状/问题**：
 
-- 已有 5 个工具和详细描述，但缺少随包自动注册的 skill/playbook，Agent 需要自己理解「先分析→配对→确认→对比」、何时使用模型辅助、哪些操作需要人工确认。
-- 没有角色/权限模型；这对我们不是必需，但一个只读复检/诊断预设可能有用。
-- 没有案例/知识沉淀；每次分析的经验只留在当前会话或 `debug.json`。
-- 打包清单（`package.json` files）包含当前必需文件，但没有方法文档、skill 资产。
+- 五个工具的参数和部分边界已经有模型可见的说明：`maxDepth: 0` 已在参数 schema（`index.js:213-214`），结果尾部也写明候选元素未必是同一语义组件（`index.js:894`）；README 有 Agent 用法（`README.md:67,83`）但不在模型默认上下文。2026-12-16 当前会话的 request/header 中，5 个 `design_fidelity_*` 工具的 schema 约 9,698 字符（40 个工具共 47,108 字符）；5 个工具的 schema 文本里 `confirm`、`确认`、`restart`、`重启`、`过期`、`内存` 均为 0 次出现。缺口主要是**跨工具选择、分析生命周期（Host 内存最近 32 次，重启/淘汰即过期，`README.md:65`）、用户确认约定、模型辅助的数据范围（`README.md:36`）与预算提醒**，不是参数说明。
+- 页面流程要求对不确定候选先确认（`README.md:51`），但工具层的 `design_fidelity_pages.compare` 只校验 analysis 快照与两侧 id 存在（`analysis.js:239-244`），不校验这条配对是否经过确认。skill 不能把这条变成强制约束；若确认是硬要求，应改工具接口或校验层。
+- 没有随包 skill 或 Agent 预设。`design_fidelity_*` 在 Host 层注册（`index.js:598-635`），会被各预设继承；DSH 的 `ctx.tools.restrict()` 只能限制继承工具，预设自己的注册、独立 prompt section 与 skill 目录仍可能保留（DSH 0.3.0-rc.2 的 `@deepseek-ai/dsh-tools` 文档）。因此“只读复检”预设不是权限边界：即使不挂 shell，`design_fidelity_*` 仍会启动浏览器、点击和滚动。真正限制文件改写的是 DSH 的 permission preset（sandbox + approval），不是 agent preset。
+- 没有项目级知识库，也还没有“已确认差异”的语义：当前结果只有候选区域、选择器和样式差异，没有 pass/fail、稳定身份或基线；`project-config.js` 也尚无 `knownIssues` 等字段。参考实现的知识库案例带 passed/failed 状态，建立在其契约、评审和判定体系上，不能直接搬进当前“只发现并解释差异”的定位。
+- `package.json` 的 `files` 包含当前必需文件，但没有 skill 资产（当前也没有 skill）。
+
+**本轮只读复核（2026-12-16，本机单用户样本，不是用户调研）**：
+
+- 99 个会话中 95 个出现 `available_skills` 目录，目录正文中位 1,973 字符；86 次 `skill` 工具调用、涉及 72 个会话，全部加载 `dsh-doc`。这说明 skill 目录/加载链路可用，不能说明新增 UX skill 的收益。
+- 99 个会话中只有 11 个调用过 `design_fidelity_*`，共 34 次（check 13、pages 10、setup 6、explore 3、environment 2）；这 11 个会话的首条用户消息都明显属于本插件的开发/调试。34 次中 3 次失败（2 次 environment 渲染错误、1 次 pages 非 lossless JSON），从错误文本看是实现/输出校验问题，不是 Agent 用错流程。以上不能外推为用户需求，也没有有/无 skill 的对照数据。
+- DSH 机制核对：Host 插件注册的 skill 进入全局层，目录只展示 `description`，正文按需加载并作为普通工具结果；标准预设的 tool-result-pruner 阈值是 8,192 字符。当前 Web/Desktop 的 standard/cordis/ptc 预设都挂载 `tool-skill`，所以新增的全局 skill 会在这些预设的会话目录出现。
 
 **建议与落地约束**：
 
-- 先加一个轻量 skill（例如 `skills/design-fidelity/SKILL.md`），由插件加载时通过可选 `ctx.inject(['skills'])` 注册，内容覆盖：
-  - 推荐工具顺序与状态确认要求；
-  - `design_fidelity_pages` analyze/compare 的用法与限制；
-  - 模型辅助配对何时开启、哪些数据会发送；
-  - 如何从差异区域/选择器定位代码；
-  - 安全约束（测试环境、禁止误点、深度 0 的含义）。
-- 可选加一个只读「UX 复检」预设，不要一次引入五预设体系。
-- 可选增加轻量项目知识文件（如 `knownIssues`/案例摘要）随项目配置或报告根保存，避免完整知识库 CLI 的复杂度。
+- **把 2.7 降为“先验证、再决定”，不把 P1-4 当作既定改进。** 用 3–5 个真实任务做有/无 skill 的对照（同模型、同设置，并平衡任务顺序），记录：首次选对工具/参数的概率、无效调用与重试次数、轮次和耗时、是否把候选说成已确认、以及新增目录条目的 token 成本。没有可测收益就不做，不能把“存在 skill 文件”当作验收。
+- **若验证通过，只做一个轻量 skill。** 例如 `skills/design-fidelity/SKILL.md`，由插件加载时通过可选 `ctx.inject(['skills'])` → `skills.register()` 注册，缺 skills service 时跳过注册。内容只写 schema 没覆盖的跨工具方法：何时用 `design_fidelity_check` / `design_fidelity_pages` / `explore` / `setup` / `environment`；analyze → 用户确认配对 → compare 的约定及工具并不强制确认；分析的内存生命周期；模型辅助何时开启、发送什么；默认探索预算和直接 check 的显式动作与自动探索过滤的边界。不要重复参数规则（`maxDepth: 0` 等），不要照抄 README，不要声称可以根据候选选择器定位源码——插件只给几何候选，不提供源码位置或严重度。
+- **按 DSH 的 skill 机制控制成本。** 触发语写进 `description`（目录只显示描述）；正文控制在 8,192 字符以内，超出部分做成按需读取的 reference；不要复制参考实现 61,808 字节的 `SKILL.md`。同步更新 `package.json` 的 `files` 白名单；缺 skills service 时不影响工具挂载。
+- **不把 skill 当护栏。** 模型可以不加载 skill；`design_fidelity_pages.compare` 也不会因为 skill 写了“先确认”而拒绝。需要保证的规则放在工具描述、结果渲染或工具校验里；skill 只做软性的流程和解释引导。
+- **只读复检预设现在不做。** 若以后确实有独立复检/委派角色需求，最多评估一个最小预设，并用 `ctx.tools.restrict` 等措施明确边界；不要用“不挂 shell”宣称只读，也不要引入五人预设体系。
+- **知识库先不做。** 在 2.2 的显式绑定提供带状态作用域的稳定身份、2.5 的确认基线有语义之前，案例会把候选/猜测写成经验；它也与 2.6 的 `knownIssues` 形成两个事实来源。将来若反复使用证据成立，先并入项目配置的单一 `knownIssues`/已确认偏差记录：可见、带原因和来源、不做静默抑制，不新增独立知识库 CLI。
 - 关于对方的设计源与评审门：其 Paper 直读、设计角色、五个预设和 `ui_review`/`designHash` 属于完整的「从零设计→实现→验收」闭环。当前我们聚焦「已有设计 HTML/页面 ↔ 实现页面」的差异诊断，**只借鉴哈希/评审/证据机制**；不为学习对方引入 Paper MCP 或设计角色，将来支持图片设计稿时再考虑设计图/Paper 导出脚本。
 - 权限上的边界按对方文档同样成立：预设级移除 shell 只作用于该预设，Host 平面挂载的工具仍可能被继承；`ui_rules` 只执行档案声明的命令，但命令继承用户权限、不是沙箱。因此我们不应引入 shell 规则执行，除非明确作为可选且高风险能力。
 
@@ -342,36 +369,53 @@
 
 ### 2.8 浏览器与采集工程细节
 
+**先给结论**：2.8 多数事项属于环境可用性、可选覆盖面与性能的外围增强，不会提高像素比较、候选元素或自动样式证据本身的可靠性，因此不宜作为 P1-5 整包承诺。优先做的是统一环境检查与实际启动、记录实际生效的浏览器条件；`executablePath`、显式 channel 候选和可选 HTTPS 证书忽略可作为小范围可用性增强。`playwright-core` 多路径解析、跨 compare 复用浏览器、`waitMs` 当前不建议做；动画冻结、DPR、fullPage 需要先验证需求和语义成本。fullPage 不能直接判为无需求：本地样本有 21/28 侧文档比视口高 10px 以上、12/28 高于 1.25 倍；但“有首屏以下内容”与“值得做整页状态比较”不是一件事。
+
 **对方实现**：`lib/browser.js`
 
 - 浏览器启动顺序：`executablePath` → `chromium` → `chrome` → `msedge`，逐个尝试并汇总失败原因。
 - `playwright-core` 解析顺序：包内依赖、`DSH_UI_RESTORE_PLAYWRIGHT`、profile 的 node_modules、DSH 安装目录。
-- 上下文写死 `ignoreHTTPSErrors: true`（`lib/browser.js:187`，不是可配置项）与 locale；注入 `FREEZE_STYLE` 冻结动画/过渡/光标；提供 `withBrowserSession` 复用浏览器。
-- `ui_capture` 支持 `fullPage`、`selector`、`dpr`、`waitMs`，返回真实像素尺寸、CSS 尺寸和 channel。
+- 上下文写死 `ignoreHTTPSErrors: true`（`lib/browser.js:187`，不是可配置项）与 locale；`openTarget` 在 `freezeAnimations !== false`（默认开启）时调用 `emulateMedia({ reducedMotion: 'reduce' })` 并注入 `FREEZE_STYLE`（animation/transition 的时长和延迟归零、迭代 1 次、caret-color 透明）。`withPage` 默认每次启动并关闭浏览器；`withBrowserSession` 是单次 launch 内顺序执行多任务的批处理入口。
+- `ui_capture` 接受 `fullPage`、`selector`、`dpr`、`waitMs`，返回 PNG 实际像素尺寸和 channel；但它的 `cssWidth`/`cssHeight` 只是请求的 viewport 宽高，selector 分支仍如此，`fullPage` 与 selector 同传时实际优先 selector、`fullPage` 仍只回显请求值。这能证明有这些参数，不能当作“已正确记录实际生效模式”的成熟实现。
 
-**我们的现状/问题**：
+**我们的现状/已核实事实**：
 
 - `engine.js:123` 用固定 `chromium.launch({ channel: browserChannel, headless: true })`，只尝试单一 channel；环境检查也只检测配置 channel（`environment.js`）。
-- `engine.js:141` 与 `explore.js:224` 都固定 `deviceScaleFactor: 1`；报告元信息写死“DPR 1”（`report.js:190`）；没有 fullPage；本地/远端页面等待已有 `settleView`/`waitForPageReady`（这点不错）。
+- `engine.js:141` 与 `explore.js:238` 都固定 `deviceScaleFactor: 1`；报告元信息写死“DPR 1”（`report.js:190`）；没有 fullPage；本地/远端页面等待已有 `settleView`/`waitForPageReady`（这点不错）。
 - 已有动画处理：截图时 `animations: 'disabled'`，本地页 `settleView` 会 finish 短动画；但没有统一注入冻结样式，也没有可选的 HTTPS 证书忽略（默认保持证书校验）。
 - 缺少 `executablePath` 自定义浏览器、profile/DSH 安装目录解析 playwright 的兜底。
+- `design_fidelity_check` 先做环境预检，预检内部启动一次浏览器；随后 `comparePages` 再次启动浏览器（`index.js:720,726`、`environment.js:118`、`engine.js:123`）。对比本身的设计稿、应用页和像素比较共用一个 browser，探索一整轮也共用一个；缺的是跨 compare 复用。
 - 我们的优势：环境预检、可复制安装命令、缺浏览器时的明确错误；探索时的安全路由拦截和状态探索去重是对方没有的。
+
+**本机复核数据（2026-12-16；开发/测试样本，不是用户需求证据）**：
+
+- 14 份 `result.json` 中设计/应用两侧共 28 个截图全部是 viewport，14/14 为 DPR 1、`dimensionsMatch: true`、`threshold: 16`、`browserChannel: chrome`。样本集中在同一个心理原型和两个 fixture，没有 DPR/fullPage 的使用记录，也没有同状态重复对比，无法据此量化动画抖动率。
+- 同一批样本中，28 个侧文档有 21 个比视口高 10px 以上，12 个高于 1.25 倍，最大 3.49 倍：首屏以下内容客观存在，fullPage 不是凭空需求。
+- 14 条 `diagnostics` 中 browser-launch 的中位数为 270ms（172–368ms），单次对比总耗时中位数约 5.9 秒；同一分析连续生成 8 个报告的一批，浏览器启动合计 1,796ms、总计 43,355ms，占 4.14%。
+- 本机连续 3 次 `checkEnvironment` 为 837ms、504ms、431ms；当前 `design_fidelity_check` 的预检和对比各启动一次浏览器，预检重复启动可能比跨 compare 复用更值得优先处理。
+- 实测 `chrome` 可启动，`msedge` 与 Playwright 自带 `chromium` 不存在且立即失败；缺 channel 的主要代价不是尝试耗时，而是不同浏览器构建造成结果条件不可比。
+
+**价值判断**：
+
+- 2.8 的改动不提高像素差异定位、候选元素或同名文本样式证据的可靠性。可兑换的收益只有三类：环境兼容性（少一些“装不上/起不来”的死路）、可选覆盖（DPR/fullPage 才涉及）、少量速度（浏览器复用）。
+- 代价是环境条件变多：不同浏览器构建、DPR、全页截图和样式注入都会改变页面呈现或证据坐标；若不记录实际条件和模式，同一配置在不同机器或不同次运行的结果更难解释。动画冻结和 fullPage 还会改变被测页面或状态语义，不是中性的工程开关。
+- 本地数据只能说明目前没有使用记录，不能证明需求不存在；网络可用性、DPR/fullPage、动画噪声都要用真实样本或对照实验验证。
 
 **建议与落地约束**：
 
-- 保留环境预检，扩展为支持：
-  - channel 尝试顺序（配置数组）+ `executablePath`；
-  - 如引入 HTTPS 证书忽略，必须显式配置且默认保持证书校验（不要照搬对方的写死 `true`）；
-  - playwright 解析兜底（包内 → 环境变量 → profile → 安装目录）；
-  - 采集参数 `dpr`、`fullPage`（以及等待时间）。
-- 环境检查与回退策略必须一致：`environment.js` 应返回每个 channel 的尝试结果和实际可用 channel；`browserChannel` 保持单字符串兼容，同时可新增 `channels` 数组，`executablePath` 优先级最高。
-- `fullPage` 与单个 `selector` 同时传入时明确定义优先级并写 warning，结果中记录实际截图模式；保持缺浏览器时不创建不完整报告目录的现有约束。
-- 批量对比时复用浏览器实例，减少每组重新启动开销；注意当前 `compare-pair` 每次经 `comparePages` 启动并关闭浏览器（`engine.js:123-124,302`），跨请求复用需要设计生命周期、取消和崩溃恢复。
-- 保留并继续强化双侧探索的安全限制（GET/HEAD/OPTIONS 白名单、禁止跨站导航、WebSocket 隔离、跳过提交型操作）。
+- **先做：统一解析并记录实际条件。** 环境检查与实际启动共用同一套解析，检查结果返回每个 channel 的尝试和实际命中项；结果元信息记录实际 channel、浏览器版本、是否回退。`browserChannel` 保持单字符串兼容，`executablePath` 优先级最高。当前两者都是单 channel，已经一致；这项主要是防止以后加候选或自定义路径后出现“预检说可用、实际换了浏览器”的漂移。
+- **优先评估消除同一调用的重复启动。** `design_fidelity_check` 的预检和 `comparePages` 各启动一次浏览器，本机预检测得 431–837ms，大于对比自身的启动耗时中位数。先确认取消生命周期和“缺浏览器时不创建不完整报告目录”不变，再决定是否让两者承担同一次启动；不要直接把跨请求浏览器池当答案。
+- **按需的小范围可用性增强。** `executablePath` 只放宿主级插件配置，不放项目配置文件（否则仓库可以指定任意可执行文件）；候选 channel 必须显式配置，默认仍只尝试 `chrome`，如发生回退要记录实际 channel、浏览器版本并提示结果条件可能不同。可选 HTTPS 证书忽略必须默认关闭、显式开启并在结果中记录，不要照搬对方的写死 `true`。
+- **当前不做：** playwright-core 多路径解析（自有依赖 + 明确安装错误更可维护；当前 profile 的顶层 `playwright-core` 来自 `dsh-ui-restore` 的依赖，不是本插件的契约，跨插件解析可能引入版本漂移）；跨 compare 浏览器池（本机 8 组批次启动只占 4.14%，却要处理取消、崩溃和并发；当前取消会关闭整个 browser）；新增 `waitMs`（已有 `wait`/`waitFor` 动作和就绪等待，固定睡眠不能证明就绪）。也不要默认静默轮换浏览器。
+- **先验证再决定：动画冻结。** 截图已用 `animations: 'disabled'`，本地页 `settleView` 会快进短动画，但没有同状态重复对比数据，无法算出动画造成的实际抖动。全局注入会改变页面的 transition/animation 状态与回调；若验证后采用，也只能显式开启、限定在采集阶段，不能默认注入。
+- **DPR/fullPage 是独立能力，不随本项捆绑。** DPR 2 会使像素数变为 4 倍，并且 `mapCandidates`、文本证据 `area`、样式 `imageBox`、`captureOrigin` 等坐标消费者都要先按截图 px 除以 DPR 转换；当前 14 份样本全是 DPR 1。fullPage 要先定义 fixed/sticky、懒加载、虚拟列表、滚动位置和与 selector 的优先级，再定义整页坐标；不能只加一个布尔参数。若将来实现，两侧必须使用同一 DPR，fullPage 的高度差按 2.1 单列，不自动对齐。
+- **保留现有约束：** 环境预检只读、不自动安装、缺浏览器时不产生不完整报告目录；保留允许的浏览方法、同源导航限制、WebSocket 隔离和提交型动作跳过；保留 `waitForPageReady`/`settleView`。`fullPage` 与 selector 同传时若将来实现，须明确定义优先级并在结果中记录实际截图模式。
 
 ---
 
 ### 2.9 测试、夹具与工程化
+
+**先给结论**：2.9 不是独立的用户功能，价值取决于它保护了哪些证据。值得投入的是贴着 P0/P1 新语义走的确定性测试与夹具：尺寸不一致时的未比较面积与分母、产物完整性、跨重启持久化、显式绑定等；参考实现的 golden、lint、覆盖率、性能门槛、CI、发布脚本只按条件取舍，不应作为“工程化补齐”阶段整体照搬。本机实测：测试基本盘不差（95 项，含 Chrome 端到端），但缺 Chrome 时 0 失败、32 跳过；代码覆盖率对 `inpage.js`/`client.js` 结构性失真；未归一化的 golden 每次会因时间字段变化；`bench:coverage` 是探索质量基准，不是性能门槛。
 
 **对方实现**：
 
@@ -379,29 +423,37 @@
 - `package.json` 提供 `selftest`、`selftest:browser`、`coverage`、`check` 等脚本。
 - 路径安全、哈希绑定、报告资产校验等都有自测覆盖。
 
-**我们的现状/优势**：
+**我们的现状/已核实事实**（2026-12-16 本机，Node 26.3.0 且有 Chrome；开发/测试样本，不是用户数据）：
 
-- 已有较完整的 `tests/` 单测与 Chrome 冒烟：`engine-smoke.test.js`、`paired-smoke.test.js`、`routes.test.js`、`pairing.test.js`、`project-config.test.js`、`report.test.js`、`explore.test.js` 等，以及 `npm run check` / `npm test` / `npm run smoke`。
-- 缺少：
-  - 结果 schema/契约的 golden fixture 测试；
-  - 报告资产校验测试（当前没有该功能）；
-  - 跨重启持久化（分析 manifest）测试；
-  - 基线回归测试；
-  - 实际引入 DPR/fullPage 后的坐标变换测试（候选区域与样式 box-line 坐标；报告叠加框目前不存在，如新增需单独测试）；
-  - 性能基线/性能门槛断言：当前已有 `bench/coverage.js`、`fixtures/coverage.html` 与 `package.json` 的 `bench:coverage`，但未接入 CI 或作为断言；
-  - lint（目前只有 `node --check` 语法检查）。
+- 17 个测试文件，配 `npm run check` / `npm test` / `npm run smoke` / `npm run bench:coverage`；已有 Chrome 冒烟、探索、配对、路由鉴权、配置、报告等测试。
+- 有 Chrome 时 `npm test`：95 个测试，93 通过，2 跳过（需 `UX_DESIGN_URL` / `UX_APP_URL` 的外部样例）；两次整套耗时 42.9 秒 / 36.4 秒。93 个有耗时的测试累计 151.4 秒；≥1 秒的 25 个测试占 148.3 秒（约 98%），耗时主要在 Chrome 端到端。
+- 在临时拷贝中把 Chrome 探测路径改成不存在（不改本仓库）：63 通过、32 跳过、0 失败、0.26 秒。缺 Chrome 时套件同样是“全绿”，只是约 1/3 的测试没跑；现有“找不到 Chrome 就跳过”的逻辑适合本地开发，不能用于 CI 的通过判定。
+- Node 26 内置覆盖率：全文件行 70.11%、分支 81.47%、函数 84.59%；但 `inpage.js` 只有 3.65% 行（函数在 `page.evaluate` 中执行，Node 覆盖率看不到），`client.js`（7,235 行）不在表中，`bench/coverage.js` 43.93%。覆盖率对浏览器侧代码失真，不适合作为质量门槛，也不需要为此引入 c8。
+- 同一 fixture 连续两次 `comparePages`：两份 `result.json` 同为约 13.5KB、结构相同，但有 8 个叶子值不同（`generatedAt`、`diagnostics.elapsedMs`、6 个 `timings`）。未归一化的 golden 每次都会失败。仓库当前没有 golden/.snap 文件；抽查一份 `result.json` 含 6 处 `/Users/` 绝对路径。
+- `bench:coverage` 是 14 个目标的探索质量基准（accuracy / recall / replaySuccessRate），`--strict` 只在 accuracy 或 recall 不为 1 时退出码非 0，不判耗时；一次保存的运行约 32.8 秒（explore 23.8 秒 + verification 8.9 秒）；`--baseline` 比较要求 scenario（含 browserVersion）完全一致。把它称为“性能基线/性能门槛”是误称。`tests/coverage.test.js` 覆盖了评分函数和 14 个目标的独立可达路径，但完整基准不在 `npm test` 中。
+- 工程现状：无 `.github` 工作流、无 lint 配置、无 devDependencies；`npm run check` 仅对 19 个顶层 JS 做 `node --check`（不含 tests/bench）。19/19 个顶层 JS 在 `package.json` 的 `files`（25 条）中，但没有测试检查白名单，新增模块漏列只能到安装后暴露。git 历史为 2026-12-15 起的 26 个提交、同一作者，尚无 PR/多人协作样本。
+- 与 P0/P1 直接相关的缺口：现有测试从未直接调用 `analyzeImages`；`dimensionsMatch`、`totalPixels` 只出现在静态报告数据、路由 mock 和诊断文本里，没有断言。P0-1 的尺寸不一致、未比较面积和分母语义没有直接测试。
+
+**价值判断**：
+
+- **高价值、应随改动一起做**：为新增语义写确定性单测。P0-1 的边界与分母不变式、P0-2 的产物完整性、P0-3 的重启恢复与路径边界、P1-1 的重复文本/无名称图标/容器圆角/缺失选择器/容差；若以后引入 DPR/fullPage，再补坐标消费者测试。它们直接保护“数字和结论不被悄悄改错”，也是向后兼容承诺（同尺寸结果不变）的护栏。
+- **中高价值**：把临时验证固化成夹具和测试，尤其是自动证据的盲区；用跨领域 fixture 防止学生场景词表过拟合。合成夹具只能证明机制存在，不能证明发生频率或业务重要性。
+- **按条件做**：golden 先归一化时间字段并只做字段/类型契约断言，不做整份快照；lint 可先小范围试跑看告警质量；CI 在有 PR/多人协作后再上，且必须让缺 Chrome 失败；`bench:coverage --strict` 在改探索逻辑时手跑或定期跑，只作质量门槛，不设耗时阈值。
+- **当前不做**：c8（Node 26 自带覆盖率）、发布脚本 `release.mjs`（插件私有、按本地目录安装）、覆盖率百分比门槛、性能耗时阈值。
+- **数据边界**：以上是本机开发/测试样本，不是用户需求数据。没有测量：写测试/维护成本、lint 实际告警、CI 的实际收益、漏测缺陷率。因此 lint/CI/golden 的“延后”是基于成本与收益的工程判断，不是数据结论；要用数据决定可做小试验（临时跑一次 linter 统计告警；归一化 golden 连跑两次；`bench:coverage` 连跑 5–10 次看耗时分布）。
 
 **建议与落地约束**：
 
-- 为新增的像素比较边界/未比较面积统计、契约比较、几何断言、契约哈希、基线归档分别加确定性单测；若按 2.4 实现自包含导出，再测相对路径改写、转义、体积提示和导出副本完整性。若实际引入 DPR/fullPage，再补相应坐标变换测试。
-- 在 `tests/engine-smoke.test.js` 及探索/分析测试中加入尺寸不一致时共同区/两侧独有面积断言；若引入 DPR=2、fullPage，再加入不同宽高、selector/viewport 混合、滚动偏移非零时的候选坐标与文本证据 area / 样式坐标断言（报告叠加框若实现再单独断言）；注意现有 `engine-smoke.test.js` 在没有本机 Chrome 时跳过。
-- 引入 lint 或至少增加静态检查脚本；保持现有测试不被削弱。
+- **不新立“2.9 阶段”。** 将测试写入对应工作项的验收：P0-1 补 `analyzeImages` 的尺寸不一致（设计/实现分别更宽、更高、宽高比不同）断言，并断言未比较面积不计入 `changedPixels` / `differencePercent` / 分母，同尺寸结果不变；P0-2 补缺图/空文件可检出；P0-3 补重启后 manifest 可恢复、非法路径与未认证请求被拒；P1-1 用固定夹具覆盖重复文本、无名称图标、容器圆角、缺失选择器、容差与无默认 verdict。若实际引入 DPR/fullPage，再补混合 selector/viewport、非零滚动、候选坐标与文本 area / 样式 box-line 坐标断言。保持现有测试不被削弱。
+- **两个成本很低的小项现在做**：`package.json files` 白名单测试（确保新增模块不会漏列）；给 Chrome 相关测试加“必须找到 Chrome，否则失败”的 CI 模式（本地仍可跳过）。可顺带把 `check` + `test` 合成一个 `verify` 脚本。
+- **基准不要改名成性能门槛**：改探索逻辑时运行 `bench:coverage --strict`，记录 elapsed 但只作趋势；不在 CI 中设耗时阈值。若把基准接入 CI，需接受其 scenario 中的 browserVersion 一致性要求；跨环境基线会判不可比。
+- **延后四项**：golden（先归一化时间字段并只做契约断言）、lint（先试跑看告警质量，只开小规则集）、CI（有协作需求后再上，最小化即可）、性能门槛（没有 SLA 和噪声模型）。不引入 c8、`release.mjs`。
 
 ---
 
 ## 3. 我们当前代码中已识别的具体问题清单
 
-按影响排序（☐ 待处理，作为改进工作项）；其中 12–14 是待验证的报告增强机会，不应仅因能力缺失直接排入 P0：
+按影响排序（☐ 待处理，作为改进工作项）；其中 12–15 是需求未验证的增强机会，不应仅因能力缺失直接排入 P0 或视为已承诺的 P1 项：
 
 1. **尺寸不一致时，未比较区域只有 warning、没有量化**：`inpage.js:19` 取宽高最小值，只比较左上重叠区；`totalPixels` 与 `differencePercent` 的分母都是重叠区。默认同视口同 DPR 的两张视口截图本来同尺寸，当前 12 份样本也全部 `dimensionsMatch: true`；selector 或未来 fullPage 才更常触发。应单列一起比较的面积与两侧独有面积，不应以缩放或居中填补。
 2. **量化字段已经够用，不应把 `score` 当还原度；截断覆盖可按需补**：现有 `changedPixels`/`totalPixels`/`differencePercent` 已表达整体像素差，报告也已并排展示三图（`report.js:208-224`）；再增整体 `score`/`diffRatio` 或左右拼图没有新信息。`droppedRegions` 可由 `totalRegionCount` 减展示数得到，`droppedPixels` 是可选的低优先级覆盖率补全；当前 12 份样本均未发生区域截断。
@@ -417,14 +469,14 @@
 12. **报告的外部可携带性有限，但需求未验证**：报告依赖相对路径图片和 DSH 内 owner 路由，单拷 HTML 会破图；这只影响对外分享，不影响当前侧栏内查看。本机 13 份样本 HTML 中位约 53KB、三张 PNG 合计约 805KB，内联估算中位约 1.1MB，且没有外发频率数据。先验证外发需求，再决定是否做按需自包含导出（2.4）。
 13. **没有可靠的修复清单，不要用自动候选凑**：现有区域、候选和样式差异只是定位证据；几何候选不保证语义对应，也没有源码位置或业务严重度，不能推出修复方向。P1-1 前最多生成标明“自动候选、未确认”的待核对索引；基线对比和历史趋势属 2.5，不是报告模板缺口。
 14. **报告正文硬编码中文**：`report.js` 未接入 `locale/` 文件；仅在确认有非中文用户后再做。届时报告语言应由独立于 `capture.locale` 的配置决定。
-15. **缺少基线回归能力**：不能「接受当前画面为基线」并进行后续回归、历史归档、stale 检测。
-16. **项目配置字段不足**：`project-config.js` 仅单视口与少量字段；无多设备、knownIssues、选择器别名、契约路径、基线/审计配置。
-17. **配对语义存在领域硬编码**：`pairing.js:1-8` 依赖中文/英文学生场景词表做 detail/empty 分类，其他项目泛化需要清理或配置化，并用跨领域 fixture 验证。
-18. **缺少随包 skill/方法文档**：Agent 使用流程与安全约束没有通过 `ctx.inject(['skills'], ...)` → `skillCtx.skills.register()` 自动提供给模型（参考对方 `lib/skill.js:87-91`；缺少 skills service 时应跳过注册而不影响工具挂载）。
-19. **无案例/知识沉淀**：没有项目级 knownIssues 案例库或协作沉淀机制（即使不做完整 CLI，也应提供最小记录方式）。
-20. **浏览器启动无回退与自定义路径**：只支持单一 `browserChannel`，无 `chromium → chrome → msedge` 回退、无 `executablePath`；也未提供可选的 HTTPS 证书忽略（默认保持校验是安全优势）。
-21. **缺少多设备/DPR/fullPage 采集能力（独立能力，按需）**：`explore.js:224` / `engine.js:141` 固定 DPR，`report.js:190` 写死“DPR 1”，不能满足 H5、Retina、长页面场景；相关 DOM 坐标转换也尚未实现。引入时两侧使用同一 DPR，不因此增加画布缩放；fullPage 的高度差应按 2.1 单列，不能自动对齐。
-22. **工程化仍缺 lint 与 CI 性能门槛**：语法检查为 `node --check`、测试为 `node --test`，已有 `bench:coverage` 与 `bench/coverage.js`、`fixtures/coverage.html`，但缺少 lint、golden fixture 和 CI 中的性能基线/回归断言。
+15. **基线/参考快照能力缺失，但需求未验证**：没有「用户确认过的实现画面作为基线」的跨轮对照、版本归档或条件不匹配提示。它依赖 P0-3 持久化，并新增「已确认状态」的产品语义；目前没有复查频率、误报或增量价值数据，因此按 2.5 先验证，不直接排入 P1-2。也不能把「每次回归都要重新分析」当理由：同一 `analysisId` 可以多次 `compare`，缺的是跨会话持久化。
+16. **项目配置只是页面默认值，不是全入口共用的“夹具声明”**：`project-config.js` 仅有基础字段；`design_fidelity_check` 不读取它（`index.js:733-737` 用内置默认），页面路由用表单 `body.config`。字段不多本身不是缺陷：多设备、knownIssues、选择器别名、契约/基线配置分别是 2.2、2.5、多设备采集的派生项（见 2.6）；扩字段前还要处理 `normalizeConfig` 丢弃未知字段及旧版本保存的问题。
+17. **配对语义存在领域硬编码（独立小项）**：`pairing.js:1-8` 依赖中文/英文学生场景词表做 detail/empty 分类，其他项目泛化需要清理/泛化，并补跨领域 fixture 验证；这是代码泛化问题，不依赖扩大项目配置。
+18. **Agent 方法化仍待验证，不是“补一个 skill 就补齐”**：5 个工具的 schema 已说明参数（当前会话中 5 个工具约 9,698 字符，且已有 `maxDepth: 0` 等），但跨工具选择、分析生命周期（内存 32 次、重启过期）和确认约定不在模型可见文本里；是否用轻量 skill 补、能否带来可测收益尚未验证（见 2.7）。
+19. **项目知识沉淀尚无成立前提**：没有“已确认差异”的语义和稳定标识，也没有知识库的使用频率、复用或误报数据；现在建设会把候选固化为经验，并与 2.6 的 `knownIssues` 重叠。应先有 2.2 的显式绑定等前置，再考虑单一项目级备注，不另起知识库 CLI。
+20. **浏览器环境只有单一路径，但不是整包补齐的优先项**：只支持单一 `browserChannel`，无 `executablePath`、无候选 channel 回退与可选 HTTPS 证书忽略。环境预检本身会启动浏览器，`design_fidelity_check` 随后又在 `comparePages` 再启动一次；本机 3 次预检 431–837ms，大于跨 compare 复用浏览器的可省空间。优先统一解析、记录实际 channel/版本并处理重复预检；`executablePath`/显式候选/ignoreHTTPS 是小范围可用性增强；playwright 多路径解析、跨 compare 浏览器池、`waitMs` 当前不建议做（见 2.8）。
+21. **DPR/fullPage 是未验证需求的独立采集能力**：当前固定 DPR 1、无 fullPage。但本机样本中 21/28 侧文档比视口高 10px 以上、12/28 高于 1.25 倍，说明首屏以下内容确实存在，不能把 fullPage 当作无需求。它需要先定义 sticky/懒加载/虚拟列表、滚动位置、与 selector 的优先级，以及 DPR 下的坐标消费者；引入时两侧使用同一 DPR，不因此增加画布缩放；fullPage 的高度差应按 2.1 单列，不能自动对齐。
+22. **工程化缺口要按证据质量取舍，不能照清单补齐**：`npm test` 有 Chrome 时 95 项、93 通过、2 跳过（42.9/36.4 秒）；临时去掉 Chrome 则 63 通过、32 跳过、0 失败 → CI 可能假绿。Node 内置覆盖率总行 70.11%，但 `inpage.js` 仅 3.65%，`client.js` 不在统计内 → 不宜作门槛。`bench:coverage --strict` 只判 accuracy/recall，不是性能门槛（约 32.8 秒）。无 CI、无 lint，`files` 白名单无测试。P0-1 的 `analyzeImages` 尺寸差异/未比较面积语义没有直接测试（详见 2.9）。
 23. **分析配对/重放无法跨会话复用**：重启后 Host 内存中的配对/动作路径丢失，需重新分析（报告、截图、result.json 仍保存在磁盘）；契约与基线功能尚未实现，目前不存在其哈希过期检查。
 
 ---
@@ -448,11 +500,11 @@
 | --- | --- |
 | 默认复合 `verdict = pass/fail` 作为唯一结论 | 我们的定位是发现并解释差异，默认输出应保持证据性；可做**可选**契约门禁，不应改变默认行为。 |
 | 默认把截图 contain 缩放到设计画布并报告整体 `score` | 我们比较的是同条件采集的活页面，同尺寸是正常路径；缩放会掩盖几何差，居中会制造假差异，`score` 不表示还原度或严重度（见 2.1）。 |
-| 五个固定 Agent 预设 | 对诊断工具过重；先通过 skill + 可选单只读预设解决使用引导即可。 |
+| 五个固定 Agent 预设 | 对诊断工具过重；先用一个待验证的轻量 skill 解决使用引导，暂不做只读预设。 |
 | `ui_rules` 执行 shell 命令 | 引入命令执行/权限风险；我们当前不执行项目命令、不启动服务，是安全优势。命令继承用户权限且不是沙箱。 |
 | 强制所有产物写入项目工作区 | 我们使用 DSH profile 报告根有隐私/隔离考虑；应保留默认位置，额外提供可选导出/项目级共享。 |
 | 只能以静态 `ui-spec` 为主入口 | 我们的自动探索和配对是核心价值，契约应作为补充层，不替代发现流程。 |
-| 固定评审/知识库的重流程 | 可以借鉴 `knownIssues`、案例记录思想，但不必引入完整五人角色、复杂知识根 CLI 和发布流水。 |
+| 固定评审/知识库的重流程 | `knownIssues` 已在 2.6 评估；在确认语义成立前不引入知识库/案例记录，也不引入完整五人角色、复杂知识根 CLI 和发布流水。 |
 | Paper MCP / 设计角色 / from-scratch 设计包 | 属于「从零设计→实现」的闭环，当前我们只做「已有设计 HTML/页面 ↔ 实现页面」诊断；将来支持图片设计稿时再按需引入。 |
 
 ---
@@ -465,7 +517,7 @@
 
 - **P0-1 像素比较边界与覆盖率**
   - 涉及：`inpage.js`、`engine.js`、`report.js`、`tests/engine-smoke.test.js`、`tests/report.test.js`
-  - 内容：保持原始像素坐标、现有阈值和“只比较左上重叠区”，不做缩放或居中。尺寸不一致时除现有 warning 外，单列共同比较区、设计独有区、实现独有区及各自占比；独有区不算 changed pixels，也不混入现有百分比分母，同时保留两侧原始尺寸和采集模式。可按需增加“前 N 个差异区域覆盖多少 changed pixels”的覆盖率。不新增全局 `score`/`diffRatio` 近义字段或通过线，不为此做 side-by-side 拼图、白底合成；DPR/fullPage 不在本项捆绑，若做则按 2.1 独立设计并先与 2.6 的 `devices[]` 统一。
+  - 内容：保持原始像素坐标、现有阈值和“只比较左上重叠区”，不做缩放或居中。尺寸不一致时除现有 warning 外，单列共同比较区、设计独有区、实现独有区及各自占比；独有区不算 changed pixels，也不混入现有百分比分母，同时保留两侧原始尺寸和采集模式。可按需增加“前 N 个差异区域覆盖多少 changed pixels”的覆盖率。不新增全局 `score`/`diffRatio` 近义字段或通过线，不为此做 side-by-side 拼图、白底合成；DPR/fullPage 不在本项捆绑，若做则按 2.1 独立设计，并与 2.6 讨论的采集条件/设备档设计统一。
   - 验收：同尺寸结果完全不变；selector 造成的尺寸不一致不做缩放，报告能看出共同区、设计独有区、实现独有区及其占比；未参与比较的像素不计入 `changedPixels`/`differencePercent`；新增断言覆盖两侧更宽/更高/宽高比不同。若将来引入 DPR/fullPage，再单独验收坐标、候选和文本证据。
 - **P0-2 产物完整性与最小来源记录**
   - 涉及：`engine.js`、`analysis.js`、`index.js`、`report.js`、`summarize-result.js`、相关测试
@@ -479,27 +531,33 @@
 
 ### P1：提升核心能力与长期价值
 
+（P1-2、P1-4 为待验证项，验证通过前不实施，也不算本轮承诺；其余 P1 项按各自「先验证」条件推进。）
+
 - **P1-1 显式语义绑定 + 有限属性比较（先验证，再扩）**
   - 涉及：新增绑定/检查模块（例如 `binding.js` / `probe.js`）、`inpage.js`、`engine.js`、`project-config.js`、`client.js`、`report.js`
   - 先验证：用真实页面比较现有自动证据与新增检查，记录增量真缺陷、误报、制作耗时和改动后复用率；无证据不扩为完整契约/几何体系。
   - 内容：把已确认的 `designSelector`↔`appSelector` 与两侧各自动作保存为带状态作用域的检查（不依赖临时分析配对 id）；同状态实时比较设计侧/实现侧计算样式；属性白名单、显式小范围数值容差、`selectorMisses`（标明侧别）、重复/隐藏命中规则；报告分栏且不输出整体 verdict。字面期望值、哈希 stale、几何断言、严重级/门禁均为后续可选项（见 2.2）。
   - 验收：固定夹具上的重复同名按钮改色、无名称图标改背景、卡片容器改圆角，在当前自动样式证据为 0 时显式绑定能报出属性差及两侧选择器；缺失选择器按侧报告；重复/多状态按定义处理；容差有确定性测试；无默认 pass/fail。几何/审计另立验证门槛。
-- **P1-2 基线与回归**
-  - 涉及：新增基线模块、`analysis.js`、`routes.js`、`report.js`、`client.js`
-  - 内容：接受当前状态为基线、按同一路径/选择器重放对比、基线版本归档、stale 检测、报告对比段；基线标识使用入口 URL + 动作路径 + 选择器/状态指纹 + 设备条件等稳定指纹（不使用单次分析的配对 id）；定义「实现页 vs 基线」第三比较模式与现有设计↔实现配对/候选/样式证据/报告 schema 的关系；明确基线存储位置与隐私边界；跨 run 基线记录设备/DPR/locale/外观/动作/截图 hash；重放基于状态校验，失效时标 stale。
-  - 验收：二次篡改页面样式可得到退化结果；基线重新保存不覆盖历史；条件不匹配或 hash 变化/重放失效的基线被识别为 stale。
-- **P1-3 项目配置扩展与去硬编码**
-  - 涉及：`project-config.js`、`client.js`、`pairing.js`、`index.js`
-  - 内容：多设备/DPR（定义分析/devices 选择/配对报告/manifest 的设备维度、旧 width/height 兼容与优先级）、knownIssues（区分标注与抑制，抑制项显式列出）、选择器别名/语义词表、契约/基线路径；将 `pairing.js` 领域词表移出核心或配置化；保留配置 revision 冲突保护与旧配置兼容；明确新增字段非法值策略，不改变现有 `normalizeConfig` 的 `SetupError` 契约。
-  - 验收：同一套配对逻辑换一个领域的 fixture 仍能基于结构信号工作；旧配置文件可读；配置冲突仍返回明确错误；多设备报告/重放标识可区分。
-- **P1-4 Agent skill 自动注册与轻量方法沉淀**
+- **P1-2 基线与参考快照（先验证，验证通过前不实施）**
+  - 先验证：按 2.5 用 5–10 个真实复查样本判断需求频率、设计对比看不到的回归、噪声误报、重放成功率与耗时；没有这些数据就不立项。它以 P0-3 持久化为前置，不能把「复用已有分析/配对数据」当成现状。
+  - 内容（仅验证通过后）：用户明确命名并确认的单个参考快照；把长期基线 ID、目标规格（入口 URL + 动作 + 选择器）和采集条件快照、基线文件 hash 分开；用 P0-3 的持久化重放路径到达同一状态后，按现有像素比较生成基线对照段（新增/消失区域、changedPixels/differencePercent 变化）；旧版本归档；条件不匹配或无法确认到同一状态时明确提示。第一版只做像素与当前侧候选；样式级回归需另存基线 DOM/样式快照，另行评估。
+  - 涉及（仅验证通过后）：新增基线模块、`analysis.js`、`routes.js`、`report.js`、`client.js`
+  - 不做：默认自动接受基线、全状态自动基线、趋势图、score/pass/fail、改善/退化结论、用基线替代设计对比。
+  - 验收（仅在验证通过并实现后）：用户显式确认/重新保存不覆盖历史；条件不匹配、无法重放或基线文件 hash 不一致可识别；二次修改页面样式能得到相对基线的像素变化；默认设计↔实现流程与不判定通过的定位不变。
+- **P1-3 配对领域词表去硬编码（独立小项）**
+  - 涉及：`pairing.js`、`tests/pairing.test.js` 及相关 fixture
+  - 内容：把 `pairing.js` 的 `DETAIL_LABEL`/`EMPTY_LABEL` 学生场景词移出核心，优先用通用结构信号（必要时才考虑可选术语配置），并补跨领域 fixture。2.6 其余配置字段随对应能力落地：`selectors` 归 P1-1，`baseline` 归 2.5/P1-2，`specs` 等 2.2 有结论后再做，`devices[]` 先验证需求，运行时采集能力按 2.1/2.8 独立评估；当前不新增这些 schema 字段。
+  - 先验证/验收：跨领域 fixture 上不依赖学生词表仍能按结构信号工作；现有学生场景测试不退化；旧配置仍可读、冲突仍报错；不为未验证字段增加 UI/schema。若以后扩配置，先统一各入口条件解析并记录实际生效条件，保留 `normalizeConfig` 的 `SetupError` 契约与未知字段/版本策略。
+- **P1-4 Agent skill 小样本验证（先验证，再决定是否随包）**
+  - 先验证：用 3–5 个真实任务做有/无 skill 的对照（同模型、同设置），记录首次选对工具、无效调用/重试、轮次、耗时与 token、把候选说成已确认结论的次数，以及 skill 目录增量；没有可测收益就不做（见 2.7）。只考虑一个轻量 skill；暂不做只读预设和知识库。
   - 涉及：新增 `skills/` 资产、`index.js`、`package.json`、README
-  - 内容：可选 `ctx.inject(['skills'], skillCtx => skillCtx.effect(() => skillCtx.skills.register(...)))` 注册使用方法和安全边界（缺少 skills service 时跳过注册）；可选只读复检预设；knownIssues/案例最小记录；不引入 shell 规则执行；同步更新 `package.json` 的 `files` 白名单，纳入新增的 skill 与所有新增核心模块（如 `spec.js`/`probe.js`/`baseline.js`）。
-  - 验收：缺 skills service 时不影响工具挂载；skill 能指导正确调用顺序；构建发布包包含所有新增文件。
-- **P1-5 浏览器层增强**
-  - 涉及：`environment.js`、`engine.js`、`explore.js`
-  - 内容：channel 回退顺序、`executablePath`、可选的 HTTPS 证书忽略（默认保持校验）、playwright 多路径解析、批量对比复用浏览器（设计跨请求生命周期/取消/崩溃恢复）；环境检查与回退一致，返回每个 channel 尝试结果与实际可用 channel；fullPage/selector 优先级明确。
-  - 验收：主 channel 不可用时可自动回退；环境检查报告每个 channel 尝试结果与实际命中 channel；缺浏览器不产生不完整报告目录。
+  - 内容（仅验证确有收益后）：通过可选 `ctx.inject(['skills'])` → `skills.register()` 注册一个简短 skill，只写工具 schema 未覆盖的跨工具方法和边界（工具选择、分析生命周期、确认约定、预算、模型辅助数据范围）；不重复参数说明，不照抄参考实现的 61.8KB SKILL；安全约束若属硬要求，应在工具层强制而不是只写 skill；同步更新 `package.json` 的 `files` 白名单。
+  - 验收：缺 skills service 时不注册也不影响工具挂载；发布包包含 skill 资产；对照实验显示可测收益；skill 正文与工具 schema 无重复，长度控制在 8,192 字符以内（标准预设工具结果裁剪阈值）。
+- **P1-5 浏览器解析与采集条件（只做 2.8 的小项；大能力另验证）**
+  - 涉及：`environment.js`、`engine.js`、`explore.js`、`report.js`、`index.js`
+  - 内容：统一环境检查与实际启动的浏览器解析，返回每个尝试及实际命中结果；结果记录实际 channel、浏览器版本和是否回退（版本字段随 P0-2）。宿主级配置支持 `executablePath` 与显式 channel 候选；`browserChannel` 保持兼容，默认仍为 `chrome`，不默认静默轮换。可选的 `ignoreHTTPSErrors` 必须默认关闭并显式开启。评估消除 `design_fidelity_check` 预检与 `comparePages` 的重复启动，先确认取消生命周期和“缺浏览器不创建不完整报告目录”不变。
+  - 不做（本项内）：playwright-core 多路径解析、跨 compare 浏览器池、`waitMs`；DPR/fullPage/动画冻结属于另需验证的采集能力，不随本项搭车。
+  - 验收：环境检查报告的尝试顺序与实际启动一致，任一候选被选中后报告记录实际 channel、版本与是否回退；显式 `executablePath` 优先；缺浏览器时不产生不完整报告目录；`chrome` 默认行为不变。只有显式配置候选后，才验收自动回退。
 - **P1-6 证据来源哈希与配置来源（有明确使用场景再做）**
   - 先验证：报告是否会被再次打开、分享或作为验收依据，是否出现过配置或条件混用；没有这些需求时只保留 P0-2 的最小记录。
   - 涉及：`engine.js`、`analysis.js`、`report.js`、`routes.js`（如需读取时校验）、相关测试
@@ -515,8 +573,8 @@
 
 - SARIF 2.1.0 / JUnit XML 导出（有稳定可复现的判定、规则/发现标识和确定的 CI 使用方后再评估）；
 - 风格指标（色板/明度/饱和/边缘密度/填充率）作为参考证据；
-- benchmark / lint / golden fixtures / CI 流程完善；
-- 更丰富的知识库/案例共享；
+- 通用工程化按 2.9 的结论按需做：探索质量基准在改探索逻辑时手跑（`bench:coverage --strict`），lint、golden、CI、性能门槛不整体立项；
+- 更丰富的知识库/案例共享（须先有 2.2 的确认语义与 2.6 的 `knownIssues`，不另建一套）；
 - 有真实需求与误报数据后，再评估字面期望值/哈希 stale/门禁、更多几何断言（`withinViewport`/`noOverlap`/`notClipped`/`visible`）和页面审计模式；
 - 如将来需要支持图片/Paper 设计稿，再评估设计图导出与 Paper 相关脚本。
 
@@ -529,13 +587,13 @@
 | 像素差 | `inpage.js:19` `analyzeImages`、`engine.js:155` 调用 | `lib/diff.js` `diffImages`、`resampleRgb`、`findRegions` |
 | 文本样式证据 | `inpage.js:447` `collectTextElements`、`engine.js:604` `buildStyleFindings` | `lib/probe.js` `pageReadStyles`、`lib/spec.js` `compareProperty` |
 | 页面审计/几何 | 无 | `lib/probe.js` `pageAudit`、`lib/spec.js` `validateExpect` |
-| 截图 | `engine.js:328` `captureSide`、`explore.js:321-323` `saveScreenshot`（DPR 固定见 `explore.js:224`） | `lib/browser.js` `capturePage`（fullPage/dpr/channels） |
+| 截图 | `engine.js:328` `captureSide`、`explore.js:321-323` `saveScreenshot`（DPR 固定见 `explore.js:238`） | `lib/browser.js` `capturePage`（fullPage/dpr/channels） |
 | 报告 | `report.js:44` `renderReport` | `lib/report.js` `buildReport`、`renderMarkdown`、`renderHtml`、`buildFixList`、`validateReportAssets` |
 | 配置/档案 | `project-config.js` | `lib/profile.js`、`profiles/`、`schemas/ui-spec.schema.json` |
 | 配对 | `pairing.js`、`model-pairing.js`、`analysis.js` | 无自动配对；依赖设计源/契约 |
-| 基线与回归 | 无 | `lib/baseline.js` `saveBaseline`、`compareBaseline`、`listBaselines` |
+| 基线与回归 | 无（2.5 待验证，未立项） | `lib/baseline.js`、`scripts/baseline.mjs`；run 内 CLI 截图对比 |
 | 评审/规则 | 无 | `lib/review.js`、`ui_rules`（`lib/index.js`）、`evaluateRulesGate`（`lib/report.js`） |
-| Agent 集成 | `index.js` 注册 5 个工具、`client.js` 侧栏页面 | `lib/skill.js` + `skills/ui-restore/SKILL.md`、`cordis.patch.yml` 五个预设 |
+| Agent 集成 | `index.js` 注册 5 个工具、`client.js` 侧栏页面；无 skill/预设（2.7 待验证） | `lib/skill.js` + `skills/ui-restore/SKILL.md`、`cordis.patch.yml` 五个预设 |
 | 路径安全 | owner 路由校验、配置根校验、报告/探索预览路径使用无签名 base64 编码（不是鉴权 token，靠目录规则 + realpath 边界） | `lib/paths.js` `assertWorkspacePath`、`lib/review.js` 不跟符号链接 |
 | 环境/浏览器 | `environment.js` 预检与安装提示 | `lib/browser.js` 多 channel 回退与 playwright 解析 |
 
@@ -545,7 +603,8 @@
 
 1. 保持默认行为向后兼容：现有 `design_fidelity_check`、`design_fidelity_pages`、配置格式、报告字段不删不改名；新增字段作为扩展。现有 `threshold` 参数（1–255 像素通道差）必须保留语义与兼容性；不新增全局 `score` 或 `scoreThreshold` 通过线。像素阈值只作为灵敏度，保留逐次覆盖语义并记录实际生效值；不要把正常覆盖升级为 warning，也不要引入 declared/effective 的强制锁定。
 2. 不改变我们「默认不自动判定最终结论」的产品定位；契约判定/门禁必须显式开启并标明是显式期望还是自动候选。
-3. 所有新增比较逻辑必须有确定性夹具测试；边界（尺寸不一致时的共同区/独有区、未比较面积不进入分母、空资产、选择器缺失、失效哈希、重启恢复、基线条件不匹配）纳入测试；若未来引入 DPR/fullPage，再把相应坐标边界纳入测试。
+3. 所有新增比较逻辑必须有确定性夹具测试；边界（尺寸不一致时的共同区/独有区、未比较面积不进入分母、空资产、选择器缺失、失效哈希、重启恢复）纳入测试；若 2.5 验证通过并实施基线，再把基线条件不匹配纳入测试；若未来引入 DPR/fullPage，再把相应坐标边界纳入测试。
 4. 保留已有安全与并发设计：探索请求限制、配置 revision 写锁、报告路由 owner 校验、环境只读预检；新增 manifest/导出一律明确路径校验规则与鉴权边界（现有 `isTaskArtifactDir` 对报告根的直接子目录判定过宽，不能直接复用到 manifest；base64 路径编码不是鉴权 token；新增报告文件需更新路由白名单与 CSP）。自包含导出必须是用户主动触发的离界动作，说明会带走的内容；导出文件不再受 owner 路由鉴权保护。
-5. 领域词表和项目语义放在配置/fixture，不写死在核心配对算法里。
+5. 领域词表不写死在核心配对算法里：优先用通用结构信号和 fixture 验证（跨领域对照）；确有项目专用术语需求时，再考虑可选配置，不先做术语表 schema。
 6. 像素比较保持原始像素、左上重叠与现有阈值，不做缩放或居中对齐；尺寸不同的未比较面积必须单列。契约选择器、持久化位置和（若实际引入的）DPR/fullPage 坐标模型仍须在实现前确定；不能先做采集缩放再临时补 DOM 坐标转换、文本证据 area/样式坐标，也不能假设报告已有图像叠加框（当前无叠加框，如新增须单独定义坐标与测试）。
+7. 测试与工程化按 2.9 取舍：测试跟着新语义验收走，不设覆盖率百分比或耗时门槛；存在浏览器依赖的测试在 CI 中不得以“缺 Chrome → skip → 全绿”通过；`package.json` 的 `files` 白名单要有测试守护。
