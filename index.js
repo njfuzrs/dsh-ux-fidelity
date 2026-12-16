@@ -4,7 +4,7 @@
  * the DSH process model.
  */
 
-import { comparePages } from './engine.js'
+import { ACTION_LIMITS, ACTION_TYPES, WAIT_STATES, comparePages } from './engine.js'
 import { analysisOptions, createPageAnalyses } from './analysis.js'
 import { assertEnvironmentReady, checkEnvironment, renderEnvironmentResult } from './environment.js'
 import { exploreDesign, resolveExploreOptions, summarizeExploreResult } from './explore.js'
@@ -26,7 +26,8 @@ const DEFAULTS = {
 
 const ACTION_SCHEMA = {
   type: 'array',
-  description: '截图前在这个页面上依次执行的动作，用来进入同一状态。',
+  maxItems: ACTION_LIMITS.count,
+  description: '按顺序执行。显式滚动或悬停后保留当前视口。',
   items: {
     type: 'object',
     additionalProperties: false,
@@ -34,36 +35,37 @@ const ACTION_SCHEMA = {
     properties: {
       type: {
         type: 'string',
-        enum: ['click', 'fill', 'press', 'waitFor', 'wait'],
-        description: '动作类型。',
+        enum: ACTION_TYPES,
       },
       selector: {
         type: 'string',
-        description: 'Playwright 选择器。click/fill/waitFor 必填；press 可选，省略时向页面发送按键。',
+        description: 'Playwright 选择器。wait 不用；press 可省略以向页面发键；其余必填。',
       },
       value: {
         type: 'string',
-        description: 'fill 写入的文本。',
+        description: 'fill 的文本（省略清空），或 select 必填的选项值。',
       },
+      top: { type: 'integer', minimum: 0, maximum: ACTION_LIMITS.offset, description: 'scroll 纵向位置（px，必填）。' },
+      left: { type: 'integer', minimum: 0, maximum: ACTION_LIMITS.offset, description: 'scroll 横向位置（px，可选）。' },
       key: {
         type: 'string',
-        description: 'press 的按键，例如 Enter 或 Escape。',
+        description: 'press 必填，如 Enter 或 Escape。',
       },
       state: {
         type: 'string',
-        enum: ['attached', 'detached', 'hidden', 'visible'],
+        enum: WAIT_STATES,
         description: 'waitFor 等待的元素状态，默认 visible。',
       },
       ms: {
         type: 'integer',
         minimum: 0,
-        maximum: 30000,
-        description: 'wait 等待的毫秒数。',
+        maximum: ACTION_LIMITS.waitMs,
+        description: 'wait 毫秒数，默认 500。',
       },
       timeoutMs: {
         type: 'integer',
-        minimum: 500,
-        maximum: 120000,
+        minimum: ACTION_LIMITS.minTimeoutMs,
+        maximum: ACTION_LIMITS.maxTimeoutMs,
         description: '这个动作的超时时间，默认 15000ms。',
       },
     },
@@ -209,10 +211,10 @@ const RESULT_SCHEMA = {
 }
 
 const EXPLORE_BUDGET_LABELS = {
-  maxDepth: '从入口最多点击的步数（0 表示只采集入口）',
+  maxDepth: '从入口最多交互的步数（0 表示只采集入口）',
   maxStates: '最多保留的界面状态数',
-  maxActionsPerState: '每个状态最多尝试的点击数',
-  maxDurationMs: '探索时限（毫秒）',
+  maxActionsPerState: '每个状态最多尝试的动作数',
+  maxDurationMs: '单侧时间上限（毫秒，队列耗尽即停）',
 }
 const EXPLORE_BUDGET_FIELDS = Object.fromEntries(
   Object.entries(EXPLORE_LIMITS).map(([field, limit]) => [field, {
@@ -398,19 +400,26 @@ const EXPLORE_PARAMETERS = {
   },
 }
 
-const EXPLORE_ACTION_SCHEMA = {
-  type: 'array',
-  description: '从入口到达该状态的动作序列；可直接作为 designActions 使用。',
+const VERIFICATION_STATUS = { type: 'string', enum: ['verified', 'unverified', 'failed', 'entry'] }
+
+// DSH 0.3's output schemas support shapes and enums, but numeric and array
+// limits are input-only. Keep the same action fields without those keywords.
+const { maxItems: _actionLimit, ...actionOutput } = ACTION_SCHEMA
+const EXPLORE_PATH_SCHEMA = {
+  ...actionOutput,
+  description: '从入口到达该状态的动作序列；可作为 designActions 使用。',
   items: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['type'],
-    properties: {
-      type: { type: 'string', enum: ['click', 'fill', 'press', 'waitFor', 'wait'] },
-      selector: { type: 'string' },
-      ms: { type: 'integer' },
-    },
+    ...ACTION_SCHEMA.items,
+    properties: Object.fromEntries(Object.entries(ACTION_SCHEMA.items.properties)
+      .map(([key, { minimum: _min, maximum: _max, ...field }]) => [key, field])),
   },
+}
+
+// DSH's output schema accepts a boolean additionalProperties. Type known
+// counters explicitly while allowing newer effect/phase names in old clients.
+function numericMap(keys) {
+  return { type: 'object', additionalProperties: true,
+    properties: Object.fromEntries(keys.map((key) => [key, { type: 'number' }])) }
 }
 
 const EXPLORE_STATE_SCHEMA = {
@@ -447,11 +456,13 @@ const EXPLORE_STATE_SCHEMA = {
     isOverlay: { type: 'boolean' },
     textSample: { type: 'string' },
     pathSummary: { type: 'array', items: { type: 'string' } },
-    pathActions: EXPLORE_ACTION_SCHEMA,
+    pathActions: EXPLORE_PATH_SCHEMA,
     screenshot: { type: 'string' },
     screenshotPath: { type: 'string' },
     replayable: { type: 'boolean' },
     pathVerified: { type: 'boolean' },
+    verificationStatus: VERIFICATION_STATUS,
+    discoveredAtMs: { type: 'integer' },
     actionCount: { type: 'integer' },
     actionTotal: { type: 'integer' },
   },
@@ -504,6 +515,8 @@ const EXPLORE_RESULT_SCHEMA = {
         reachedMaxStates: { type: 'boolean' },
         reachedActionLimit: { type: 'boolean' },
         reachedScanLimit: { type: 'boolean' },
+        reachedScrollLimit: { type: 'boolean' },
+        finishedEarly: { type: 'boolean' },
         timedOut: { type: 'boolean' },
         unexpandedStateCount: { type: 'integer' },
       },
@@ -533,12 +546,52 @@ const EXPLORE_RESULT_SCHEMA = {
         pathReplayFailureCount: { type: 'integer' },
         externalNavigationCount: { type: 'integer' },
         blockedCandidateCount: { type: 'integer' },
+        stopReason: { type: 'string' },
+        incompleteReasons: { type: 'array', items: { type: 'string' } },
+        scanFailureCount: { type: 'integer' },
+        scrollFailureCount: { type: 'integer' },
+        pendingActionCount: { type: 'integer' },
+        verifiedStateCount: { type: 'integer' },
+        unverifiedStateCount: { type: 'integer' },
+        failedVerificationCount: { type: 'integer' },
+        policyBlockedRequestCount: { type: 'integer' },
+        scrollStops: { type: 'integer' },
+        revealedByScroll: { type: 'integer' },
+        skippedEquivalent: { type: 'integer' },
+        offscreen: { type: 'integer' },
+        lastDiscoveryMs: { type: 'integer' },
+        edgeEffects: numericMap(['state', 'overlay', 'navigate', 'revisit', 'data', 'noop', 'failed', 'replay-failed', 'external', 'budget', 'time-limit']),
+        phaseMs: numericMap(['open', 'settle', 'replay', 'verify', 'action', 'capture', 'scan', 'screenshot', 'scroll']),
         dialogCount: { type: 'integer' },
         popupCount: { type: 'integer' },
         elapsedMs: { type: 'integer' },
       },
     },
     summary: { type: 'string' },
+  },
+}
+
+// Paired previews contain no executable actions. Diagnostics are optional so
+// errors and older results without structured exploration stats still render.
+const PAGE_SIDE_SCHEMA = {
+  type: 'object', required: ['status', 'states', 'warnings'],
+  properties: {
+    status: { type: 'string', enum: ['done', 'partial', 'error'] }, error: { type: 'string' },
+    warnings: { type: 'array', items: { type: 'string' } },
+    elapsedMs: { type: 'integer' }, probeCount: { type: 'integer' }, loadErrorCount: { type: 'integer' },
+    states: {
+      type: 'array', items: { type: 'object', properties: {
+        id: { type: 'string' }, name: { type: 'string' }, entry: { type: 'boolean' }, depth: { type: 'integer' },
+        isOverlay: { type: 'boolean' }, screenshotPath: { type: 'string' }, replayable: { type: 'boolean' },
+        pathSummary: EXPLORE_STATE_SCHEMA.properties.pathSummary,
+        verificationStatus: VERIFICATION_STATUS, discoveredAtMs: { type: 'integer' },
+      } },
+    },
+    limits: { type: 'object', properties: EXPLORE_RESULT_SCHEMA.properties.truncated.properties },
+    stats: { type: 'object', properties: {
+      ...EXPLORE_RESULT_SCHEMA.properties.stats.properties, revisitCount: { type: 'integer' },
+    } },
+    issues: numericMap(['consoleErrorCount', 'pageErrorCount', 'httpErrorCount', 'requestFailureCount', 'dialogCount', 'popupCount', 'crashCount']),
   },
 }
 
@@ -584,7 +637,7 @@ export function apply(ctx, rawConfig) {
 function createPagesTool(ctx, config, active, analyses) {
   return {
     name: 'design_fidelity_pages',
-    description: 'Analyze supplied design and app URLs together. Clicks navigational controls in isolated browsers; use test pages, not live personal data. Returns paired views and local screenshots. Compare one chosen pair by its analysisId, designId and appId; paths are revalidated.',
+    description: 'Explore both URLs with browser interactions and pair views. Use isolated test data, not live personal data. Returns local screenshot paths and coverage diagnostics. Compare by analysisId, designId and appId; paths are revalidated.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['action'],
       properties: {
@@ -608,7 +661,8 @@ function createPagesTool(ctx, config, active, analyses) {
           } },
         } },
         { type: 'object', required: ['analysisId', 'pairs', 'sides'], properties: {
-          analysisId: { type: 'string' }, pairs: { type: 'array', items: { type: 'object' } }, sides: { type: 'object' },
+          analysisId: { type: 'string' }, pairs: { type: 'array', items: { type: 'object' } },
+          sides: { type: 'object', required: ['design', 'app'], properties: { design: PAGE_SIDE_SCHEMA, app: PAGE_SIDE_SCHEMA } },
           modelStatus: { type: 'string' }, modelSelection: { type: 'object' },
         } },
         RESULT_SCHEMA,
@@ -621,8 +675,11 @@ function createPagesTool(ctx, config, active, analyses) {
         if (value.modelStatus) lines.push(`模型辅助：${value.modelStatus}`)
         if (value.modelSelection) lines.push(`配对模型：${value.modelSelection.provider} / ${value.modelSelection.model}`)
         for (const [label, side] of Object.entries(sides)) {
-          lines.push(`${label}: ${side.status}, ${side.states.length} ${side.error || ''}`, ...side.warnings)
-          for (const state of side.states) lines.push(`${state.id} ${state.name}: ${state.screenshotPath || '—'}`)
+          lines.push(`${label}: ${side.status} · ${side.states.length} 个画面${side.error ? ` · ${side.error}` : ''}`,
+            ...diagnosticLines(side.stats, side.limits, side), ...side.warnings)
+          for (const state of side.states) {
+            lines.push(`${state.id} ${state.name}${verificationLabel(state)}: ${state.screenshotPath || '—'}`)
+          }
         }
         for (const pair of pairs) lines.push(`${pair.name}: ${pair.designId || '—'} ↔ ${pair.appId || '—'} · ${pair.status} ${pair.reason || ''}`)
         return [{ type: 'text', text: lines.join('\n') }]
@@ -650,16 +707,9 @@ function createTool(config, active) {
   return {
     name: 'design_fidelity_check',
     description:
-      'Compare a design HTML prototype with an implemented page in headless Chrome and write a local visual-diff report. '
-      + 'Use after building UI or changing CSS to find pages/regions whose rendered colors, borders, spacing, layout, '
-      + 'or typography differ. Supply already-running URLs; this tool does not start servers or sign in. '
-      + 'Use width/height/selector/actions to reach the same viewport and state. It returns pixel-difference regions, '
-      + 'candidate app selectors, computed-style differences for uniquely matched text elements, warnings, and the report path. '
-      + 'Browser pages should show the same data and state; '
-      + 'otherwise findings may be caused by content differences. Requires Google Chrome installed on this machine; '
-      + 'the tool checks the runtime environment first and returns an actionable error when playwright-core or the browser is missing '
-      + '(use design_fidelity_environment to inspect the environment separately). '
-      + 'Screenshots and reports stay local; only the summary, warnings, candidate selectors and computed-style differences are returned to the model.',
+      'Compare a design prototype and implementation in headless Chrome. Use matching data, viewports, selectors and action paths. '
+      + 'Actions interact with the real pages; use test data and avoid sensitive or destructive inputs. Does not start servers or sign in. '
+      + 'Returns pixel-difference regions, candidate selectors, computed-style differences for unique text, warnings and a local report path.',
     parameters: PARAMETERS,
     output: {
       schema: RESULT_SCHEMA,
@@ -766,15 +816,9 @@ function createExploreTool(config, active) {
   return {
     name: 'design_fidelity_explore',
     description:
-      'Explore a design HTML prototype by actually opening and clicking it in headless Chrome. '
-      + 'It returns a graph-derived list of reachable UI states and shortest replayable click paths, '
-      + 'with each state screenshot path and an action sequence that can be used as designActions. '
-      + 'Use this before manually writing designActions: pick a discovered state, apply its path, then compare. '
-      + 'The explorer merges data variants into one page-level state and records data-only changes as edges. '
-      + 'It only clicks visible controls; forms, login, file uploads, and data setup are not explored. '
-      + 'It stores screenshots and explore.json locally, does not start servers or sign in, and requires Google Chrome. '
-      + 'Bound exploration with maxDepth, maxStates, maxActionsPerState, and maxDurationMs; larger limits take longer. '
-      + 'Only the design side is explored by this tool; implementation-side action mapping is a separate step.',
+      'Explore only a design prototype in headless Chrome before writing designActions. Uses real browser interactions, including scrolling, '
+      + 'hover, selection, keyboard and synthetic search; use isolated test pages, not personal data. Returns discovered views, verification status, action paths for '
+      + 'designActions, coverage diagnostics and local screenshot/graph paths. Data variants may merge. Does not start servers or sign in.',
     parameters: EXPLORE_PARAMETERS,
     output: {
       schema: EXPLORE_RESULT_SCHEMA,
@@ -855,6 +899,36 @@ function formatExploreBudget(budget) {
   return `深度 ${budget.maxDepth} · 最多 ${budget.maxStates} 个状态 · 每个状态最多 ${budget.maxActionsPerState} 个动作 · 时限 ${budget.maxDurationMs} 毫秒`
 }
 
+function diagnosticLines(stats = {}, limits = {}, run = stats) {
+  const lines = []
+  if (stats.stopReason) {
+    const note = stats.stopReason === 'queue-exhausted' ? '（候选处理完毕，不代表全覆盖）' : ''
+    lines.push(`- 结束原因：${stats.stopReason}${note}`)
+  }
+  if (stats.incompleteReasons?.length) lines.push(`- 未完成原因：${stats.incompleteReasons.join('、')}`)
+  if (limits.reachedScrollLimit) lines.push('- 滚动扫描已达上限')
+  const add = (title, items) => {
+    const parts = Object.entries(items).filter(([, n]) => Number.isFinite(n)).map(([label, n]) => `${label} ${n}`)
+    if (parts.length) lines.push(`- ${title}：${parts.join(' · ')}`)
+  }
+  add('路径重放验证', { 已验证: stats.verifiedStateCount, 未验证: stats.unverifiedStateCount, 失败: stats.failedVerificationCount })
+  add('交互', { 尝试: run.probeCount, 待处理: stats.pendingActionCount, 等价跳过: stats.skippedEquivalent,
+    屏外: stats.offscreen, 滚动次数: stats.scrollStops, 滚动发现: stats.revealedByScroll })
+  add('异常', { 扫描失败: stats.scanFailureCount, 滚动失败: stats.scrollFailureCount, 动作失败: stats.clickFailureCount,
+    路径重放失败: stats.pathReplayFailureCount, 策略拦截请求: stats.policyBlockedRequestCount })
+  add('动作结果', stats.edgeEffects ?? { 回访: stats.revisitCount })
+  add('时间（毫秒）', { 总用时: run.elapsedMs, 最后发现: stats.lastDiscoveryMs })
+  if (stats.phaseMs) add('阶段累计（毫秒，并行任务可能重叠）', stats.phaseMs)
+  return lines
+}
+
+function verificationLabel(state) {
+  if (state.replayable === false) return state.verificationStatus === 'failed' ? ' · 验证失败' : ' · 不可对比'
+  const labels = { verified: '已验证', unverified: '未验证', failed: '验证失败', entry: '入口' }
+  const status = state.verificationStatus ?? (state.pathVerified === false ? 'unverified' : undefined)
+  return labels[status] ? ` · ${labels[status]}` : ''
+}
+
 function renderExploreResult(_args, value) {
   const lines = [
     '**设计稿页面地图已生成**',
@@ -864,22 +938,23 @@ function renderExploreResult(_args, value) {
     `- 界面状态：${value.stateCount} 个`,
     `- 动作边：${value.edgeCount} 条`,
     `- 本次探索：${formatExploreBudget(value.truncated)}`,
+    ...diagnosticLines(value.stats, value.truncated),
     `- 输出目录：${value.outputDir}`,
     `- 完整图：${value.resultPath}`,
   ]
   const statesToShow = value.states.slice(0, 40)
   if (statesToShow.length > 0) {
-    lines.push('', '**可重放路径**')
+    lines.push('', '**已发现的路径**')
     for (const state of statesToShow) {
       if (state.entry) {
         lines.push(`- ${state.id} · ${state.name} · 入口状态，无需动作`)
         continue
       }
-      lines.push(`- ${state.id} · ${state.name} · 深度 ${state.depth} · ${state.pathSummary.join(' → ') || '—'}`)
-      const clicks = state.pathActions
-        .filter((action) => action.type === 'click')
-        .map((action) => `click \`${inlineCode(action.selector)}\``)
-      if (clicks.length > 0) lines.push(`  动作：${clicks.join(' → ')}`)
+      lines.push(`- ${state.id} · ${state.name}${verificationLabel(state)} · 深度 ${state.depth} · ${state.pathSummary.join(' → ') || '—'}`)
+      if (state.pathActions.length > 0) {
+        const path = JSON.stringify(state.pathActions).replace(/`/g, '\\u0060')
+        lines.push(path.length <= 1600 ? `  动作：\`${path}\`` : '  动作路径较长，详见完整图的 pathActions。')
+      }
     }
     if (value.states.length > statesToShow.length) {
       lines.push(`- 还有 ${value.states.length - statesToShow.length} 个状态未在消息中展开，请查看完整图。`)
@@ -891,7 +966,7 @@ function renderExploreResult(_args, value) {
   }
   lines.push(
     '',
-    '这些路径只驱动设计稿一侧。自动探索只执行点击动作；表单填写、登录态和数据准备仍需另行处理。',
+    '路径只驱动设计稿一侧。请核对目标画面与重放验证状态；登录态和测试数据需另行准备。',
   )
   return [{ type: 'text', text: lines.join('\n') }]
 }

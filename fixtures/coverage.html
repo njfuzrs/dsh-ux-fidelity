@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>交互覆盖工作台</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 24px; color: #182033; background: #fff; font: 16px/1.5 system-ui, sans-serif; }
+  h1, h2, p { margin: 0 0 12px; }
+  nav, [role="tablist"], fieldset { display: flex; flex-wrap: wrap; gap: 8px; }
+  section, aside { padding: 16px; border: 1px solid #c9d2e6; }
+  #conditional { grid-template-columns: minmax(180px, 1fr) 2fr; gap: 12px; display: grid; }
+  button, label { padding: 6px 10px; line-height: 24px; }
+  button { border: 1px solid #8b9bb8; border-radius: 4px; background: #fff; color: inherit; cursor: pointer; }
+  button[aria-pressed="true"], button[aria-selected="true"], label:has(input:checked) { background: #dae7ff; }
+  button:focus, input:focus, label:focus-within { outline: none; }
+  #queue-scroll { height: 148px; overflow-y: auto; border: 1px solid #c9d2e6; padding: 8px; }
+  #queue-spacer { height: 384px; }
+  #queue-end { min-height: 40px; }
+  #surface-shell { height: 0; }
+  .backdrop { position: fixed; z-index: 2; inset: 0; display: grid; place-items: center; background: #28365455; }
+  .panel { width: 288px; border: 1px solid #8b9bb8; background: #fff; padding: 16px; }
+  #times label { position: relative; cursor: pointer; }
+  #times input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  #series-summary { padding: 12px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div id="home">
+    <h1>交互覆盖工作台</h1>
+    <nav aria-label="工作台模块">
+      <button type="button" data-target="conditional">查看条件联动</button>
+      <button type="button" data-target="queue">查看滚动列表</button>
+      <button type="button" data-target="records">查看记录模块</button>
+      <button type="button" data-target="trajectory">查看轨迹模块</button>
+    </nav>
+  </div>
+
+  <button type="button" id="back" hidden>返回工作台</button>
+
+  <div id="conditional" hidden>
+    <aside aria-label="条件">
+      <button type="button" id="scope-toggle" aria-pressed="false">切换扩展范围</button>
+    </aside>
+    <section aria-label="结果">
+      <h1>条件联动</h1>
+      <p>在侧栏选择范围。</p>
+      <button type="button" id="conditional-details">查看条件详情</button>
+    </section>
+  </div>
+
+  <section id="queue" hidden>
+    <h1>滚动列表</h1>
+    <div id="queue-scroll" aria-label="记录队列" tabindex="0">
+      <div id="queue-spacer">队列起点</div>
+      <div id="queue-end">队列末尾</div>
+    </div>
+  </section>
+
+  <section id="records" hidden>
+    <h1>记录模块</h1>
+    <h2>浏览记录</h2>
+    <button type="button" id="show-records">查看工作记录</button>
+    <button type="button" id="show-rules">查看记录规则</button>
+  </section>
+
+  <section id="trajectory" hidden>
+    <div role="tablist" aria-label="工作区">
+      <button type="button" role="tab" aria-selected="true">行为分析</button>
+    </div>
+    <div role="tabpanel" aria-label="行为分析">
+      <h1>行为轨迹</h1>
+      <h2>时间分布</h2>
+      <div role="tablist" aria-label="图表类型">
+        <button type="button" role="tab" id="trend" aria-selected="true">变化趋势</button>
+        <button type="button" role="tab" id="distribution" aria-selected="false">区间分布</button>
+      </div>
+      <fieldset id="times">
+        <legend>时间范围</legend>
+        <label><input type="radio" id="week" name="period" checked>本周</label>
+        <label><input type="radio" id="month" name="period">本月</label>
+      </fieldset>
+      <p id="series-summary">变化趋势 · 本周</p>
+    </div>
+  </section>
+</main>
+
+<div id="surface-shell"></div>
+
+<script>
+  const byId = (id) => document.getElementById(id)
+  const surface = byId('surface-shell')
+
+  function showSection(id) {
+    for (const section of ['home', 'conditional', 'queue', 'records', 'trajectory']) {
+      byId(section).hidden = section !== id
+    }
+    byId('back').hidden = id === 'home'
+    byId('scope-toggle').setAttribute('aria-pressed', 'false')
+    byId('queue-scroll').scrollTop = 0
+    byId('week').checked = true
+    selectSeries('trend')
+  }
+
+  for (const button of document.querySelectorAll('#home button')) {
+    button.addEventListener('click', () => showSection(button.dataset.target))
+  }
+  byId('back').addEventListener('click', () => showSection('home'))
+
+  const panels = {
+    conditional: { title: '范围说明', content: '<p>扩展范围已选中。</p>' },
+    queue: { title: '队列详情', content: '<p>这一项在滚动后加载。</p>' },
+    list: { title: '工作记录', content: '<p>样本记录</p><button type="button" id="show-record-form">查看记录表单</button>' },
+    form: { title: '记录表单', content: '<label>备注 <input readonly value="样本备注"></label>' },
+    rules: { title: '记录规则', content: '<p>当前工作台仅供浏览。</p>' },
+  }
+
+  function showPanel(id) {
+    const panel = panels[id]
+    surface.innerHTML = `<div class="backdrop"><div class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <h2 id="panel-title">${panel.title}</h2>${panel.content}<button type="button" id="close-panel">关闭</button>
+    </div></div>`
+    byId('close-panel').addEventListener('click', () => {
+      if (id === 'form') showPanel('list')
+      else surface.replaceChildren()
+    })
+    byId('show-record-form')?.addEventListener('click', () => showPanel('form'))
+  }
+
+  byId('scope-toggle').addEventListener('click', (event) => {
+    const toggle = event.currentTarget
+    toggle.setAttribute('aria-pressed', String(toggle.getAttribute('aria-pressed') !== 'true'))
+  })
+  byId('conditional-details').addEventListener('click', () => {
+    if (byId('scope-toggle').getAttribute('aria-pressed') === 'true') showPanel('conditional')
+  })
+
+  const scrollbox = byId('queue-scroll')
+  let loading = false
+  scrollbox.addEventListener('scroll', () => {
+    if (loading || scrollbox.scrollTop + scrollbox.clientHeight < scrollbox.scrollHeight - 1) return
+    loading = true
+    setTimeout(() => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = '查看队列详情'
+      button.addEventListener('click', () => showPanel('queue'))
+      byId('queue-end').replaceChildren(button)
+    }, 350)
+  })
+
+  byId('show-records').addEventListener('click', () => showPanel('list'))
+  byId('show-rules').addEventListener('click', () => showPanel('rules'))
+
+  function selectSeries(id) {
+    for (const tab of ['trend', 'distribution']) {
+      byId(tab).setAttribute('aria-selected', String(tab === id))
+    }
+    const period = byId('month').checked ? '本月' : '本周'
+    byId('series-summary').textContent = `${byId(id).textContent} · ${period}`
+  }
+
+  for (const tab of ['trend', 'distribution']) {
+    byId(tab).addEventListener('click', () => selectSeries(tab))
+  }
+  byId('times').addEventListener('change', () => {
+    selectSeries(byId('trend').getAttribute('aria-selected') === 'true' ? 'trend' : 'distribution')
+  })
+</script>
+</body>
+</html>

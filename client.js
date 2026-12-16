@@ -173,8 +173,8 @@ window.__ModuleLoader__.load({
       helpHeight: '浏览器视口的高度（像素），默认 900，范围 240–3000，决定首屏能显示多少内容。两侧始终使用相同高度；修改后需要重新分析并重新勾选画面。',
       helpLocale: '浏览器页面使用的语言（locale），例如 zh-CN 或 en-US。它会影响页面语言、日期和数字格式，以及其他依赖语言的文案。两侧始终使用同一个语言，避免语言不同造成假差异。',
       helpColorScheme: '设置浏览器 prefers-color-scheme，决定页面按浅色还是深色主题渲染。两侧必须一致，否则颜色和对比度差异不能作为还原度依据。',
-      helpMaxDepth: '从入口画面开始，最多连续点击多少步。数值越大，越可能发现深层页面或弹窗，但耗时也越长；设为 0 表示只采集入口画面。超过深度的状态不会继续展开。',
-      helpMaxActions: '在每一个画面中，最多尝试点击多少个可交互控件。插件会跳过可识别的提交、删除、退出等操作，只执行浏览型点击。数值越大，探索越充分，耗时也越长。',
+      helpMaxDepth: '从入口画面开始，最多连续交互多少步。点击或切换选项各算一步，滚动补扫不计步。设为 0 时只采集入口。',
+      helpMaxActions: '每个画面最多尝试的候选动作数。同一个下拉框的不同选项分别计数。插件会跳过可识别的提交、删除、退出等操作。',
       helpMaxStates: '每侧最多保留多少个页面或弹窗画面（包含入口）。达到上限后会停止发现新画面，并在分析详情中标记为触达上限。',
       helpMaxDuration: '每侧一次探索最多持续多少秒。达到时间上限时会返回已经发现的部分结果并标记为触达上限；调大可以覆盖更多路径，但也会等待更久。',
       helpModelAssist: '开启后，对于规则无法确定且有多个候选的画面，插件会把界面和操作类别、路径深度、弹窗标记以及规则评分和证据发送给所选的 DSH 模型，让模型给出候选排序建议。模型只调整候选顺序，不会自动确认配对；关闭时只使用本地规则。该设置只保存在当前页面，请只使用脱敏测试数据。',
@@ -242,8 +242,8 @@ window.__ModuleLoader__.load({
       pagesIntroEntry: '只截取两侧的入口画面，不会自动点击控件。',
       pagesSettings: '本次分析设置',
       pagesPerSide: '每侧上限',
-      pagesDepthLimit: '每条路径从入口最多点击 {maxDepth} 步',
-      pagesActionLimit: '每个画面最多尝试 {maxActionsPerState} 个控件',
+      pagesDepthLimit: '每条路径从入口最多交互 {maxDepth} 步',
+      pagesActionLimit: '每个画面最多尝试 {maxActionsPerState} 个动作',
       pagesViewLimit: '最多保留 {maxStates} 个画面',
       pagesTimeLimit: '最长探索 {seconds} 秒',
       pagesRulesOnly: '未启用，仅按本地规则配对',
@@ -260,7 +260,7 @@ window.__ModuleLoader__.load({
       pagesReplace: '分析完成后会替换当前截图，需重新勾选。',
       pagesConfigMismatch: '分析范围或模型设置已修改，重新分析后生效。',
       pagesPassive: '只采集两侧首次打开的画面，不点击控件。',
-      pagesActive: '将在两侧自动点击页面控件。请使用测试环境和测试数据。',
+      pagesActive: '将在两侧滚动、点击控件，并可切换本地原型的视图选项。请使用测试环境和测试数据。',
       pagesProgress: '正在查找页面',
       pagesPairing: '正在匹配两侧画面',
       livePrepare: '正在准备分析',
@@ -275,7 +275,7 @@ window.__ModuleLoader__.load({
       liveElapsed: '已用时 {time}',
       liveRemaining: '距探索上限 {time}',
       liveTimeout: '已达到探索时限',
-      liveLayer: '第 {depth} 层 · 已检查 {done}/{total} 个控件',
+      liveLayer: '第 {depth} 层 · 已检查 {done}/{total} 个动作',
       liveAttempts: '尝试 {count} 次',
       liveAll: '查看全部',
       liveRecent: '只看最新 3 个',
@@ -287,7 +287,7 @@ window.__ModuleLoader__.load({
       pagesPartialHint: '部分页面可能未被发现。可以先对比已有配对，或调整范围后重新分析。',
       pagesNone: '没有找到页面。请检查入口或查看分析详情后重试。',
       pagesDetails: '分析详情',
-      pagesDebugStored: '对比完成后，调试 JSON 会随报告保存在同一目录（debug.json）。可能包含页面文字和本机路径，分享前请脱敏。',
+      pagesDebugStored: '分析结束或取消时，诊断摘要保存在任务目录的 debug.json。对比后报告目录也会保留一份。原始截图和探索日志可能含敏感信息，请勿直接分享。',
       analysisEyebrow: 'ANALYSIS REPORT',
       analysisDialogSubtitle: '本次探索的条件、范围与结果',
       analysisBodyLabel: '分析详情内容',
@@ -314,18 +314,55 @@ window.__ModuleLoader__.load({
       analysisSectionSides: '两侧探索',
       analysisSectionPairs: '配对结果',
       analysisNoFindings: '本次没有触达上限，也没有发现页面级异常。',
+      analysisQueueDone: '已处理完当前队列。时限是上限，不代表所有业务状态均已覆盖。',
+      analysisQueueShort: '候选队列已空',
+      analysisPartialShort: '结果不完整',
+      analysisEarlyShort: '手动结束',
+      analysisEntryShort: '仅采集入口',
+      analysisUnavailable: '不能对比',
+      analysisCaptureMissing: '截图缺失或页面加载失败，无法加入对比。',
+      analysisGap: '未完成：{reasons}',
+      analysisScanLabel: '候选扫描失败',
+      analysisScrollLabel: '滚动未完成',
+      analysisPendingLabel: '尚有待处理动作',
+      analysisCaptureLabel: '截图失败',
+      analysisVerifyLabel: '部分路径尚未验证',
+      analysisEntryOnly: '按设置只采集入口，未执行交互。',
+      analysisStopReason: '结束原因：',
+      analysisIncomplete: '部分动作、路径或截图未能完成，请检查原始提示。',
+      analysisScanFailure: '有 {count} 个画面未能采集候选动作，请重试。',
+      analysisScrollLimit: '滚动扫描上限',
+      analysisScrollLimited: '滚动范围未全部扫描，可能遗漏延迟出现的控件。',
+      analysisScrollFailure: '滚动补扫失败 {count} 次，部分区域可能未被检查。',
+      analysisRemaining: '待探索动作 {pending} · 未展开画面 {views}',
+      analysisPolicyBlocked: '浏览策略拦截',
+      analysisPolicyDetail: '浏览模式累计拦截 {count} 次请求（含重放时的重复请求）。依赖这些请求的内容可能未加载。',
+      analysisReplayTotals: '路径重放：已验证 {verified} · 未验证 {unknown} · 失败 {failed}',
+      analysisReplayHint: '未验证表示尚未重放，不代表路径失败。对比时会重新验证。',
+      analysisStateVerified: '已重放',
+      analysisStateUnverified: '未验证',
+      analysisOutcomes: '交互结果：新画面 {found} · 复访 {revisit} · 数据变化 {data} · 无变化 {noop} · 失败 {failed}',
+      analysisOtherOutcomes: '其他结果 {count} 次（如外部跳转或达到上限）',
+      analysisMoreMetrics: '查看扫描和耗时明细',
+      analysisActionFilter: '过滤候选 {blocked} 次 · 跳过同区域等价动作 {skipped} 次',
+      analysisEfficiency: '每分钟新增 {rate} 个画面（不含入口）',
+      analysisLastDiscovery: '最后发现画面在第 {last} 秒，此后运行 {tail} 秒',
+      analysisPhaseTime: '累计任务用时（秒，部分工作并行）',
+      analysisPhases: '开页 {open} · 等待稳定 {settle} · 重放 {replay} · 验证 {verify} · 交互 {action} · 采集 {capture} · 扫描 {scan} · 截图 {screenshot} · 滚动 {scroll}',
+      analysisScrollDetail: '滚动补扫 {stops} 次，新增 {added} 个候选动作',
+      analysisProbeDetail: '跳过 {skipped} 个同区域等价动作；状态跳转中有 {revisits} 次复访',
       analysisFindingDepth: '深度上限',
       analysisFindingDepthDetail: '更深的界面状态没有继续展开。',
       analysisFindingStates: '画面数量上限',
       analysisFindingStatesDetail: '达到画面数量上限，已停止继续探索。',
-      analysisFindingActions: '控件数量上限',
-      analysisFindingActionsDetail: '部分状态的可点击元素超过上限，只探索了优先级最高的动作。',
+      analysisFindingActions: '动作数量上限',
+      analysisFindingActionsDetail: '部分画面的候选动作超过上限，只探索了优先级最高的动作。',
       analysisFindingScan: 'DOM 扫描上限',
       analysisFindingScanDetail: '部分状态的 DOM 扫描达到元素数量上限，可能遗漏可点击元素。',
       analysisFindingTime: '时间上限',
       analysisFindingTimeDetail: '探索达到时间上限，结果是部分结果。',
-      analysisFindingClicks: '点击失败',
-      analysisFindingClicksDetail: '有 {count} 个动作未能在当前截图中点击成功，已记录但未继续执行。',
+      analysisFindingClicks: '交互失败',
+      analysisFindingClicksDetail: '有 {count} 个动作未能执行或采集结果，未继续探索这些分支。',
       analysisFindingPathReplay: '路径重放失败',
       analysisFindingPathReplayDetail: '有 {count} 次路径重放失败，相关分支已停止继续探索。',
       analysisFindingLoadErrors: '画面加载失败',
@@ -341,8 +378,8 @@ window.__ModuleLoader__.load({
       analysisFindingCrashes: '页面崩溃',
       analysisFindingCrashesDetail: '探索期间页面发生 {count} 次崩溃。',
       analysisFindingNote: '提示',
-      analysisLimitDepth: '点击深度',
-      analysisLimitActions: '界面控件',
+      analysisLimitDepth: '交互深度',
+      analysisLimitActions: '候选动作',
       analysisLimitStates: '画面数量',
       analysisLimitTime: '探索时长',
       analysisLimitDepthValue: '{value} 步',
@@ -359,7 +396,7 @@ window.__ModuleLoader__.load({
       analysisStateDepth: '深度 {depth}',
       analysisStateUnreplayable: '不可重放',
       analysisUsageStates: '画面',
-      analysisUsageAttempts: '尝试点击',
+      analysisUsageAttempts: '尝试交互',
       analysisUsageTime: '用时',
       analysisUsageLimit: '上限 {value}',
       analysisUsageTransitions: '状态跳转 {count}',
@@ -368,7 +405,7 @@ window.__ModuleLoader__.load({
       analysisPairReady: '可对比',
       analysisPairReview: '待确认',
       analysisPairUnmatched: '未配对',
-      analysisCandidates: '候选 {count}',
+      analysisCandidates: '规则推荐 {suggested} · 可手选 {count}',
       analysisPairCount: '共 {count} 组',
       analysisNoPairs: '没有可展示的配对。',
       analysisNotDiscovered: '未发现',
@@ -432,7 +469,7 @@ window.__ModuleLoader__.load({
       batchChanged: '页面未能回到所选状态，请返回上一步重新分析。',
       exploreRerun: '重新分析',
       exploreRange: '分析范围',
-      exploreRangeValues: '{maxDepth} 步 · 每界面 {maxActionsPerState} 个控件 · 最多 {maxStates} 个界面 · {maxDurationMs} 秒',
+      exploreRangeValues: '{maxDepth} 步 · 每界面 {maxActionsPerState} 个动作 · 最多 {maxStates} 个界面 · {maxDurationMs} 秒',
       exploreRangeLoading: '正在读取分析参数…',
       exploreRangeLoadError: '无法读取分析参数。',
       exploreRangeRetry: '重试读取参数',
@@ -442,8 +479,8 @@ window.__ModuleLoader__.load({
       exploreRangeInvalid: '请输入 {min}–{max} 范围内的整数。',
       exploreRangeInvalidTime: '请输入 {min}–{max} 秒，最多保留三位小数。',
       exploreRangeEntryOnly: '设为 0 只截取入口画面，不点击控件。',
-      exploreRangeMaxDepth: '每条路径最多点击（步）',
-      exploreRangeMaxActions: '每个界面最多尝试的控件数',
+      exploreRangeMaxDepth: '每条路径最多交互（步）',
+      exploreRangeMaxActions: '每个界面最多尝试的动作数',
       exploreRangeMaxStates: '最多保留的界面数（含入口）',
       exploreRangeMaxDuration: '最长探索时间（秒）',
       exploreFailed: '分析失败',
@@ -589,8 +626,8 @@ window.__ModuleLoader__.load({
       helpHeight: 'Browser viewport height in pixels. Default 900, range 240–3000. It determines how much appears above the fold. Both sides always use the same height; re-analyze and select views again after changing it.',
       helpLocale: 'The locale used by the browser page, for example zh-CN or en-US. It affects page language, date and number formats, and other locale-dependent copy. Both sides always use the same locale to avoid false differences.',
       helpColorScheme: 'Sets the browser’s prefers-color-scheme, so pages render in light or dark theme. Both sides must match; otherwise color and contrast differences are not a fidelity finding.',
-      helpMaxDepth: 'Maximum consecutive clicks from the entry view. Larger values can reach deeper pages or dialogs but take longer. 0 captures only the entry view. Views beyond this depth are not expanded.',
-      helpMaxActions: 'Maximum interactive controls tried in each view. The explorer skips recognizable submit, delete, and sign-out actions and only performs navigational clicks. Larger values explore more choices and take longer.',
+      helpMaxDepth: 'Maximum steps from the entry view. Each click or option change counts as one step; scroll scans do not count. 0 captures only the entry view.',
+      helpMaxActions: 'Maximum actions tried per view. Different choices in one view selector count separately. Recognizable submit, delete, and sign-out actions are skipped.',
       helpMaxStates: 'Maximum views (including the entry) kept per side. When reached, the explorer stops discovering new views, and analysis details mark the limit as reached.',
       helpMaxDuration: 'Maximum exploration seconds for each side. When time runs out, the plugin returns the views found so far and marks the limit as reached. Larger values cover more paths but wait longer.',
       helpModelAssist: 'When on, views with multiple candidates that matching rules cannot resolve are sent to the selected DSH model with UI and action categories, path depth, dialog flags, and rule scores and evidence. The model only ranks candidates and never confirms a match. Off uses local rules only. This setting stays on this page. Use sanitized test data only.',
@@ -658,8 +695,8 @@ window.__ModuleLoader__.load({
       pagesIntroEntry: 'Only the initial views are captured, without clicking any controls.',
       pagesSettings: 'Settings for this analysis',
       pagesPerSide: 'Limits per side',
-      pagesDepthLimit: 'Max. clicks per path from entry: {maxDepth}',
-      pagesActionLimit: 'Max. controls tried per view: {maxActionsPerState}',
+      pagesDepthLimit: 'Max. steps per path from entry: {maxDepth}',
+      pagesActionLimit: 'Max. actions tried per view: {maxActionsPerState}',
       pagesViewLimit: 'Max. views kept: {maxStates}',
       pagesTimeLimit: 'Exploration time limit: {seconds} s',
       pagesRulesOnly: 'Off — matching uses local rules only',
@@ -676,7 +713,7 @@ window.__ModuleLoader__.load({
       pagesFinishFailed: 'Could not finish early. Analysis is still running. Please retry.',
       pagesFinishedEarly: 'Exploration ended early. Pairs are based on the views found so far.',
       pagesPassive: 'Capture only the two initial views without clicking any controls.',
-      pagesActive: 'Analysis clicks controls on both sides automatically. Use test environments and test data.',
+      pagesActive: 'Analysis scrolls and clicks on both sides, and may switch view options in local prototypes. Use test environments and test data.',
       pagesProgress: 'Finding views',
       pagesPairing: 'Matching views',
       livePrepare: 'Preparing analysis',
@@ -703,7 +740,7 @@ window.__ModuleLoader__.load({
       pagesPartialHint: 'Some views may be missing. Compare available pairs or adjust the scope and analyze again.',
       pagesNone: 'No views found. Check the entries or analysis details and try again.',
       pagesDetails: 'Analysis details',
-      pagesDebugStored: 'After a comparison, the debug JSON is saved next to its report as debug.json. It may include page text and local paths; review before sharing.',
+      pagesDebugStored: 'Analysis writes debug.json in the run directory even on cancellation. A copy is also saved with each comparison report. Original images and exploration logs can contain sensitive data.',
       analysisEyebrow: 'ANALYSIS REPORT',
       analysisDialogSubtitle: 'Conditions, scope and results of this run',
       analysisBodyLabel: 'Analysis details content',
@@ -730,6 +767,43 @@ window.__ModuleLoader__.load({
       analysisSectionSides: 'Exploration by side',
       analysisSectionPairs: 'Pairing results',
       analysisNoFindings: 'No limits were reached and no page-level issues were found.',
+      analysisQueueDone: 'No eligible actions remain. The time limit is a ceiling, not a guarantee of full coverage.',
+      analysisQueueShort: 'Queue exhausted',
+      analysisPartialShort: 'Partial results',
+      analysisEarlyShort: 'Ended manually',
+      analysisEntryShort: 'Entry only',
+      analysisUnavailable: 'Cannot compare',
+      analysisCaptureMissing: 'The screenshot is missing or the page did not load. This view cannot be compared.',
+      analysisGap: 'Incomplete: {reasons}',
+      analysisScanLabel: 'Action scan failed',
+      analysisScrollLabel: 'Scroll incomplete',
+      analysisPendingLabel: 'Pending actions',
+      analysisCaptureLabel: 'Screenshot failed',
+      analysisVerifyLabel: 'Unverified paths',
+      analysisEntryOnly: 'Only the entry was captured, as configured. No interactions were attempted.',
+      analysisStopReason: 'Reason for stopping: ',
+      analysisIncomplete: 'Some actions, paths or captures failed. Check the notes.',
+      analysisScanFailure: 'Could not collect actions in {count} views. Try again.',
+      analysisScrollLimit: 'Scroll scan limit',
+      analysisScrollLimited: 'Some scrollable areas were not fully scanned. Controls that appear later may be missing.',
+      analysisScrollFailure: '{count} scroll scans failed. Some areas may not have been checked.',
+      analysisRemaining: 'Pending actions: {pending} · Unexpanded views: {views}',
+      analysisPolicyBlocked: 'Blocked by browsing policy',
+      analysisPolicyDetail: 'View-only mode blocked {count} requests, including repeats during replay. Dependent content may be missing.',
+      analysisReplayTotals: 'Path replays: {verified} verified · {unknown} unverified · {failed} failed',
+      analysisReplayHint: 'Unverified paths have not been replayed. They are not failures and will be checked at comparison time.',
+      analysisStateVerified: 'Replayed',
+      analysisStateUnverified: 'Unverified',
+      analysisOutcomes: 'Outcomes: {found} new views · {revisit} revisits · {data} data changes · {noop} unchanged · {failed} failed',
+      analysisOtherOutcomes: '{count} other outcomes, such as external navigation or limits',
+      analysisMoreMetrics: 'Scan details and timing',
+      analysisActionFilter: 'Filtered candidates: {blocked} · Equivalent actions skipped: {skipped}',
+      analysisEfficiency: '{rate} new views per minute, excluding the entry',
+      analysisLastDiscovery: 'Last view found at {last} s; {tail} s elapsed afterward',
+      analysisPhaseTime: 'Total worker time in seconds (some tasks overlap)',
+      analysisPhases: 'Open {open} · Settle {settle} · Replay {replay} · Verify {verify} · Interact {action} · Capture {capture} · Scan {scan} · Screenshot {screenshot} · Scroll {scroll}',
+      analysisScrollDetail: '{stops} scroll scans found {added} new candidate actions',
+      analysisProbeDetail: '{skipped} equivalent actions skipped in the same regions; transitions include {revisits} revisits',
       analysisFindingDepth: 'Depth limit',
       analysisFindingDepthDetail: 'Deeper views were not expanded.',
       analysisFindingStates: 'View limit',
@@ -740,8 +814,8 @@ window.__ModuleLoader__.load({
       analysisFindingScanDetail: 'Some views hit the DOM element scan limit; clickable elements may be missing.',
       analysisFindingTime: 'Time limit',
       analysisFindingTimeDetail: 'The exploration time limit was reached; results are partial.',
-      analysisFindingClicks: 'Click failures',
-      analysisFindingClicksDetail: '{count} actions could not be clicked in the current view; they were recorded but not continued.',
+      analysisFindingClicks: 'Interaction failures',
+      analysisFindingClicksDetail: '{count} actions could not be completed or captured. Their branches were not explored further.',
       analysisFindingPathReplay: 'Path replay failures',
       analysisFindingPathReplayDetail: '{count} path replays failed; affected branches stopped exploring.',
       analysisFindingLoadErrors: 'View load errors',
@@ -757,8 +831,8 @@ window.__ModuleLoader__.load({
       analysisFindingCrashes: 'Page crashes',
       analysisFindingCrashesDetail: 'The page crashed {count} times during exploration.',
       analysisFindingNote: 'Note',
-      analysisLimitDepth: 'Click depth',
-      analysisLimitActions: 'Controls per view',
+      analysisLimitDepth: 'Interaction depth',
+      analysisLimitActions: 'Actions per view',
       analysisLimitStates: 'Views',
       analysisLimitTime: 'Exploration time',
       analysisLimitDepthValue: '{value} steps',
@@ -775,7 +849,7 @@ window.__ModuleLoader__.load({
       analysisStateDepth: 'Depth {depth}',
       analysisStateUnreplayable: 'Not replayable',
       analysisUsageStates: 'Views',
-      analysisUsageAttempts: 'Click attempts',
+      analysisUsageAttempts: 'Attempts',
       analysisUsageTime: 'Time',
       analysisUsageLimit: 'Limit {value}',
       analysisUsageTransitions: '{count} transitions',
@@ -784,7 +858,7 @@ window.__ModuleLoader__.load({
       analysisPairReady: 'Ready',
       analysisPairReview: 'Needs review',
       analysisPairUnmatched: 'Unpaired',
-      analysisCandidates: '{count} candidates',
+      analysisCandidates: '{suggested} recommended · {count} selectable',
       analysisPairCount: '{count} pairs',
       analysisNoPairs: 'No pairs to show.',
       analysisNotDiscovered: 'Not found',
@@ -848,7 +922,7 @@ window.__ModuleLoader__.load({
       batchChanged: 'Could not return to the selected view. Go back and analyze again.',
       exploreRerun: 'Analyze again',
       exploreRange: 'Exploration limits',
-      exploreRangeValues: '{maxDepth} steps · {maxActionsPerState} controls per view · up to {maxStates} views · {maxDurationMs} s',
+      exploreRangeValues: '{maxDepth} steps · {maxActionsPerState} actions per view · up to {maxStates} views · {maxDurationMs} s',
       exploreRangeLoading: 'Loading exploration limits…',
       exploreRangeLoadError: 'Could not load exploration limits.',
       exploreRangeRetry: 'Retry loading limits',
@@ -858,8 +932,8 @@ window.__ModuleLoader__.load({
       exploreRangeInvalid: 'Enter an integer from {min} to {max}.',
       exploreRangeInvalidTime: 'Enter {min}–{max} seconds with up to three decimal places.',
       exploreRangeEntryOnly: 'Use 0 to capture the entry view without clicking.',
-      exploreRangeMaxDepth: 'Maximum clicks per path from entry',
-      exploreRangeMaxActions: 'Maximum controls tried per view',
+      exploreRangeMaxDepth: 'Maximum steps per path from entry',
+      exploreRangeMaxActions: 'Maximum actions tried per view',
       exploreRangeMaxStates: 'Maximum views to keep (including the entry)',
       exploreRangeMaxDuration: 'Maximum exploration time (seconds)',
       exploreFailed: 'Analysis failed',
@@ -2422,6 +2496,9 @@ button.dsh-df-link {
 .dsh-df-analysis-side-title { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.4; }
 .dsh-df-analysis-side-head .dsh-df-analysis-status { margin-left: auto; }
 .dsh-df-analysis-side-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dsh-df-analysis-scan { display: grid; gap: 4px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.dsh-df-analysis-scan strong { color: var(--dsw-alias-label-primary); font-weight: 600; }
+.dsh-df-analysis-scan details[open] summary { margin-bottom: 6px; }
 .dsh-df-analysis-side-stat {
   display: flex;
   flex-direction: column;
@@ -2523,13 +2600,11 @@ button.dsh-df-link {
 }
 .dsh-df-analysis-state-name {
   min-width: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--dsw-alias-label-primary);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .dsh-df-analysis-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .dsh-df-analysis-tag {
@@ -5014,6 +5089,7 @@ button.dsh-df-link {
     }
 
     function rowIssue(row, t) {
+      if ([row.design, row.app].some((s) => s?.replayable === false && s.verificationStatus && s.verificationStatus !== 'failed')) return t('analysisCaptureMissing')
       if (row.design?.replayable === false || row.app?.replayable === false) return t('pagesUnreplayable')
       if (row.changed) return ''
       if (row.reason === 'entry-state-different') return t('pagesEntryDiff')
@@ -5337,7 +5413,7 @@ button.dsh-df-link {
         }
         groups.set(groupKey, { ...finding, key: groupKey, sides: sideKey ? [sideKey] : [] })
       }
-      const timeSeconds = (ms) => (Number.isInteger(ms) && ms >= 0 ? Math.round(ms / 1000) : null)
+      const timeSeconds = (ms) => (Number.isInteger(ms) && ms >= 0 ? ms / 1000 : null)
       for (const sideKey of ['design', 'app']) {
         const side = analysis?.sides?.[sideKey]
         if (!plainObject(side) || side.status === 'error') continue
@@ -5394,6 +5470,12 @@ button.dsh-df-link {
               value: value === null ? '' : exploreText(t('analysisLimitScanValue'), { value }),
             })
           }
+          if (sideLimits.reachedScrollLimit) {
+            push(sideKey, {
+              code: 'scroll', order: 36, tone: 'warn', icon: 'search',
+              title: t('analysisScrollLimit'), detail: t('analysisScrollLimited'),
+            })
+          }
           if (sideLimits.timedOut) {
             const value = timeSeconds(Number.isInteger(sideLimits.maxDurationMs)
               ? sideLimits.maxDurationMs : limits.maxDurationMs)
@@ -5405,6 +5487,24 @@ button.dsh-df-link {
           }
         }
         if (sideStats) {
+          if (sideStats.scanFailureCount > 0) {
+            push(sideKey, {
+              code: 'scan-failed', order: 45, tone: 'warn', icon: 'search', title: t('analysisFindingNote'),
+              detail: exploreText(t('analysisScanFailure'), { count: sideStats.scanFailureCount }),
+            })
+          }
+          if (sideStats.scrollFailureCount > 0) {
+            push(sideKey, {
+              code: 'scroll-failed', order: 46, tone: 'warn', icon: 'search', title: t('analysisFindingNote'),
+              detail: exploreText(t('analysisScrollFailure'), { count: sideStats.scrollFailureCount }),
+            })
+          }
+          if (sideStats.policyBlockedRequestCount > 0) {
+            push(sideKey, {
+              code: 'policy', order: 81, tone: 'warn', icon: 'globe', title: t('analysisPolicyBlocked'),
+              detail: exploreText(t('analysisPolicyDetail'), { count: sideStats.policyBlockedRequestCount }),
+            })
+          }
           if (sideStats.clickFailureCount > 0) {
             push(sideKey, {
               code: 'clicks', order: 50, tone: 'warn', icon: 'cursor',
@@ -5487,6 +5587,86 @@ button.dsh-df-link {
       h(DetailIcon, { name: 'chevron', size: 14 }))
     }
 
+    function shortStopReason(side, t) {
+      if (side.status === 'error') return t('pagesSideError')
+      const reason = side.stats?.stopReason
+      if (reason === 'queue-exhausted' && (side.status === 'partial' || side.stats.incompleteReasons?.length)) return t('analysisPartialShort')
+      const label = {
+        'queue-exhausted': 'analysisQueueShort', 'entry-only': 'analysisEntryShort', 'user-finish': 'analysisEarlyShort',
+        'time-limit': 'analysisFindingTime', 'state-limit': 'analysisFindingStates', 'depth-limit': 'analysisFindingDepth',
+        'action-limit': 'analysisFindingActions', 'scan-limit': 'analysisFindingScan', 'scroll-limit': 'analysisScrollLimit',
+        incomplete: 'analysisPartialShort', cancelled: 'pagesCancelled', error: 'pagesSideError',
+      }[reason]
+      return label ? t(label) : t(sideStatusKey(side.status))
+    }
+
+    function AnalysisMetrics({ side, t }) {
+      const scan = side.stats
+      if (!scan) return null
+      const reason = {
+        'queue-exhausted': 'analysisQueueDone', 'entry-only': 'analysisEntryOnly', 'user-finish': 'pagesFinishedEarly',
+        'time-limit': 'analysisFindingTimeDetail', 'state-limit': 'analysisFindingStatesDetail',
+        'depth-limit': 'analysisFindingDepthDetail', 'action-limit': 'analysisFindingActionsDetail',
+        'scan-limit': 'analysisFindingScanDetail', 'scroll-limit': 'analysisScrollLimited', incomplete: 'analysisIncomplete',
+        cancelled: 'pagesCancelled', error: 'pagesSideError',
+      }[scan.stopReason]
+      const entryOnly = scan.stopReason === 'entry-only'
+      const effects = scan.edgeEffects
+      const seconds = (ms) => Number.isFinite(ms) ? (ms / 1000).toFixed(1) : '—'
+      const count = (n) => Number.isInteger(n) && n >= 0 ? n : '—'
+      const lines = []
+      const details = []
+      const gaps = { 'scan-failed': 'analysisScanLabel', 'scroll-failed': 'analysisScrollLabel', 'action-failed': 'analysisFindingClicks',
+        'replay-failed': 'analysisFindingPathReplay', 'screenshot-failed': 'analysisCaptureLabel', 'load-error': 'analysisFindingLoadErrors',
+        'pending-actions': 'analysisPendingLabel', 'verification-pending': 'analysisVerifyLabel' }
+      const reasons = (scan.incompleteReasons || []).map((key) => gaps[key]).filter(Boolean).map((key) => t(key))
+      if (reason) lines.push(h('div', { key: 'reason' }, h('strong', null, t('analysisStopReason')),
+        reasons.length && scan.stopReason === 'queue-exhausted' ? t('analysisQueueShort') : t(reason)))
+      if (reasons.length) lines.push(h('div', { key: 'gaps' }, exploreText(t('analysisGap'), { reasons: reasons.join(' · ') })))
+      if (!entryOnly && Number.isInteger(scan.verifiedStateCount)) {
+        lines.push(h('div', { key: 'replay' }, exploreText(t('analysisReplayTotals'), {
+          verified: scan.verifiedStateCount, unknown: count(scan.unverifiedStateCount), failed: count(scan.failedVerificationCount),
+        })))
+        if (scan.unverifiedStateCount) lines.push(h('div', { key: 'unverified' }, t('analysisReplayHint')))
+      }
+      if (plainObject(effects) && side.probeCount > 0) {
+        const found = (effects.state || 0) + (effects.overlay || 0) + (effects.navigate || 0)
+        const failed = (effects.failed || 0) + (effects['replay-failed'] || 0)
+        const other = side.probeCount - found - failed - (effects.revisit || 0) - (effects.data || 0) - (effects.noop || 0)
+        lines.push(h('div', { key: 'outcomes' }, exploreText(t('analysisOutcomes'), {
+          found, failed, revisit: effects.revisit || 0, data: effects.data || 0, noop: effects.noop || 0,
+        })))
+        if (other > 0) lines.push(h('div', { key: 'other' }, exploreText(t('analysisOtherOutcomes'), { count: other })))
+        if (side.elapsedMs > 0) details.push(exploreText(t('analysisEfficiency'), { rate: (60000 * found / side.elapsedMs).toFixed(2) }))
+      }
+      if (!entryOnly && (Number.isInteger(scan.pendingActionCount) || side.limits?.unexpandedStateCount > 0)) {
+        lines.push(h('div', { key: 'remaining' }, exploreText(t('analysisRemaining'), {
+          pending: count(scan.pendingActionCount), views: count(side.limits?.unexpandedStateCount),
+        })))
+      }
+      if (!entryOnly && Number.isInteger(scan.scrollStops)) details.push(exploreText(t('analysisScrollDetail'), {
+        stops: scan.scrollStops, added: count(scan.revealedByScroll),
+      }))
+      if (!entryOnly && Number.isInteger(scan.skippedEquivalent)) details.push(effects
+        ? exploreText(t('analysisActionFilter'), { blocked: count(scan.blockedCandidateCount), skipped: scan.skippedEquivalent })
+        : exploreText(t('analysisProbeDetail'), { revisits: count(scan.revisitCount), skipped: scan.skippedEquivalent }))
+      if (!entryOnly && Number.isFinite(scan.lastDiscoveryMs) && Number.isFinite(side.elapsedMs)) {
+        details.push(exploreText(t('analysisLastDiscovery'), {
+          last: seconds(scan.lastDiscoveryMs), tail: seconds(Math.max(0, side.elapsedMs - scan.lastDiscoveryMs)),
+        }))
+      }
+      if (plainObject(scan.phaseMs)) {
+        const phases = ['open', 'settle', 'replay', 'verify', 'action', 'capture', 'scan', 'screenshot', 'scroll']
+        details.push(t('analysisPhaseTime'), exploreText(t('analysisPhases'),
+          Object.fromEntries(phases.map((key) => [key, seconds(scan.phaseMs[key])]))))
+      }
+      if (!lines.length && !details.length) return null
+      return h('div', { className: 'dsh-df-analysis-scan' }, lines,
+        details.length ? h('details', { className: 'dsh-df-analysis-raw' },
+          h('summary', null, t('analysisMoreMetrics')),
+          details.map((line, index) => h('div', { key: index }, line))) : null)
+    }
+
     function AnalysisSideCard({ sideKey, side, limits, t }) {
       const safeSide = plainObject(side) ? side : { status: 'error', states: [], warnings: [] }
       const states = Array.isArray(safeSide.states) ? safeSide.states : []
@@ -5525,7 +5705,7 @@ button.dsh-df-link {
           elapsed === null ? '—' : (elapsed / 1000).toFixed(1),
           elapsed === null ? null : t('analysisUnitSeconds'),
           timeMax ? exploreText(t('analysisUsageLimit'), {
-            value: exploreText(t('analysisTimeValue'), { value: Math.round(timeMax / 1000) }),
+            value: exploreText(t('analysisTimeValue'), { value: timeMax / 1000 }),
           }) : null,
           safeSide.limits?.timedOut === true))
       const rawWarnings = Array.isArray(safeSide.warnings)
@@ -5533,6 +5713,7 @@ button.dsh-df-link {
       return h('div', { className: `dsh-df-analysis-side is-${sideKey}` },
         header,
         stats,
+        h(AnalysisMetrics, { side: safeSide, t }),
         h('div', { className: 'dsh-df-analysis-states-head' },
           h('span', { className: 'dsh-df-analysis-states-title' }, t('analysisStatesTitle'))),
         states.length === 0
@@ -5550,7 +5731,12 @@ button.dsh-df-link {
               })
             }
             if (state.replayable === false) {
-              tags.push({ key: 'unreplayable', className: 'is-warn', label: t('analysisStateUnreplayable') })
+              tags.push({ key: 'unreplayable', className: 'is-warn', label: t(state.verificationStatus === 'failed' ? 'analysisStateUnreplayable' : 'analysisUnavailable') })
+            }
+            if (state.verificationStatus === 'verified') {
+              tags.push({ key: 'verified', className: '', label: t('analysisStateVerified') })
+            } else if (state.verificationStatus === 'unverified') {
+              tags.push({ key: 'unverified', className: '', label: t('analysisStateUnverified') })
             }
             const path = Array.isArray(state.pathSummary) ? viewPath(state, t) : t('exploreEntryPath')
             return h('li', { key: `${state.id || 'state'}-${index}`, className: 'dsh-df-analysis-state' },
@@ -5771,7 +5957,7 @@ button.dsh-df-link {
         limitItems.push({
           key: 'time', icon: 'clock', label: t('analysisLimitTime'),
           value: exploreText(t('analysisTimeValue'), {
-            value: Math.round(limits.maxDurationMs / 1000),
+            value: limits.maxDurationMs / 1000,
           }),
         })
       }
@@ -5854,7 +6040,8 @@ button.dsh-df-link {
         if (reason) meta.push(h('span', { key: 'reason' }, reason))
         if (showCandidates) {
           meta.push(h('span', { key: 'candidates' },
-            exploreText(t('analysisCandidates'), { count: candidates })))
+            exploreText(t('analysisCandidates'), { count: candidates,
+              suggested: row.candidates.filter((item) => row.candidateAppIds?.includes(item.id)).length })))
         }
         return h('li', { key: row?.id || `pair-${index}`, className: 'dsh-df-analysis-pair' },
           h('div', { className: 'dsh-df-analysis-pair-main' },
@@ -5863,13 +6050,13 @@ button.dsh-df-link {
                 designState ? h(StateThumb, { state: designState, mini: true }) : null,
                 h('span', {
                   className: 'dsh-df-analysis-pair-name', title: designState?.name || '',
-                }, designState?.name || t('analysisNotDiscovered'))),
+                }, designState?.name || missingView(row, sides.design, t))),
               h('span', { className: 'dsh-df-analysis-pair-arrow', 'aria-hidden': true }, '→'),
               h('div', { className: `dsh-df-analysis-pair-side is-app${appState ? '' : ' is-missing'}` },
                 appState ? h(StateThumb, { state: appState, mini: true }) : null,
                 h('span', {
                   className: 'dsh-df-analysis-pair-name', title: appState?.name || '',
-                }, appState?.name || t('analysisNotDiscovered')))),
+                }, appState?.name || missingView(row, sides.app, t)))),
             h('span', {
               className: `dsh-df-analysis-pair-status dsh-df-tone-${pairTone}`,
             }, t(pairStatusKey(pairState)))),
@@ -6838,8 +7025,11 @@ button.dsh-df-link {
           : analysisExpired ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, t('pagesExpired'))
             : !current ? null
               : h(React.Fragment, null,
-                Object.values(current.sides).some((side) => side.limits?.finishedEarly)
-                  ? h('p', { className: 'dsh-df-hint', role: 'status' }, t('pagesFinishedEarly')) : null,
+                Object.values(current.sides).some((side) => side.stats?.stopReason)
+                  ? h('p', { className: 'dsh-df-hint', role: 'status' }, ['design', 'app'].map((key) =>
+                    `${t(key === 'design' ? 'compareDesign' : 'compareApp')} · ${shortStopReason(current.sides[key], t)}`).join(' / '))
+                  : Object.values(current.sides).some((side) => side.limits?.finishedEarly)
+                    ? h('p', { className: 'dsh-df-hint', role: 'status' }, t('pagesFinishedEarly')) : null,
                 h('p', { className: 'dsh-df-copy' }, t(!rows.length ? 'pagesNone'
                   : needsAnalysis ? 'pagesRetryHint' : ready.length ? 'pagesHint' : 'pagesReviewHint')),
                 ['design', 'app'].map((key) => current.sides[key].status === 'error' ? h('p', {

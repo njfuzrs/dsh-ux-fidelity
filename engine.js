@@ -10,9 +10,23 @@ import { pathToFileURL } from 'node:url'
 
 import { analyzeImages, collectRegionCandidates, collectTextElements } from './inpage.js'
 import { renderReport } from './report.js'
-import { replayView, restrictToViewing } from './page-state.js'
+import { replayView, restrictToViewing, scrollView } from './page-state.js'
 
-const ACTION_TYPES = new Set(['click', 'fill', 'press', 'waitFor', 'wait'])
+// The Web route, CLI, tool parameters and exported exploration paths must
+// agree on a single action vocabulary. Keep replay-only metadata out of it.
+const ACTION_FIELDS = {
+  click: ['selector'],
+  hover: ['selector'],
+  select: ['selector', 'value'],
+  scroll: ['selector', 'top', 'left'],
+  fill: ['selector', 'value'],
+  press: ['selector', 'key'],
+  waitFor: ['selector', 'state'],
+  wait: ['ms'],
+}
+export const ACTION_TYPES = Object.freeze(Object.keys(ACTION_FIELDS))
+export const WAIT_STATES = Object.freeze(['attached', 'detached', 'hidden', 'visible'])
+export const ACTION_LIMITS = Object.freeze({ count: 1024, offset: 100_000_000, waitMs: 30000, minTimeoutMs: 500, maxTimeoutMs: 120000 })
 const MAX_REPORT_REGIONS = 12
 const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000
 
@@ -181,6 +195,11 @@ export async function comparePages(raw) {
     if (warnings.length > 0) {
       warnings.push('页面存在加载或响应异常时，视觉差异可能来自数据/状态不一致，请先核对后再判断还原度。')
     }
+    for (const [label, { issues }] of [['设计稿', designCapture], ['应用', appCapture]]) {
+      if (issues.policyBlockedRequestCount > 0) {
+        warnings.push(`${label}浏览策略主动拦截了 ${issues.policyBlockedRequestCount} 个请求，依赖这些请求的内容可能未加载。`)
+      }
+    }
     if (!diff.dimensionsMatch) {
       warnings.push(`截图尺寸不一致：设计稿 ${diff.designWidth}×${diff.designHeight}，应用 ${diff.targetWidth}×${diff.targetHeight}。本次只比较重叠区域。`)
     }
@@ -314,20 +333,29 @@ async function captureTarget(browser, side, contextOptions, signal) {
 async function captureSide(browser, side, contextOptions, signal) {
   const context = await browser.newContext(side.target
     ? { ...contextOptions, serviceWorkers: 'block', acceptDownloads: false } : contextOptions)
-  if (side.target) await restrictToViewing(context, side.url)
-  const page = await context.newPage()
-  page.setDefaultTimeout(15000)
-
   const issues = {
     failedRequestCount: 0,
     failedRequests: [],
     requestFailureCount: 0,
     requestFailures: [],
+    policyBlockedRequestCount: 0,
+    policyBlockedRequests: [],
     consoleErrorCount: 0,
     consoleErrors: [],
     pageErrorCount: 0,
     pageErrors: [],
   }
+  const blockedRequests = new WeakSet()
+  const blockedUrls = new Set()
+  if (side.target) await restrictToViewing(context, side.url, (request, reason) => {
+    blockedRequests.add(request)
+    // Keep exact URLs in memory only, to recognize Chrome's duplicate notice.
+    blockedUrls.add(request.url())
+    issues.policyBlockedRequestCount++
+    if (issues.policyBlockedRequests.length < 10) issues.policyBlockedRequests.push({ reason, method: request.method() })
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(15000)
 
   page.on('response', (response) => {
     const url = response.url()
@@ -340,7 +368,7 @@ async function captureSide(browser, side, contextOptions, signal) {
   page.on('requestfailed', (request) => {
     const failure = request.failure()
     const errorText = failure?.errorText || ''
-    if (errorText === 'net::ERR_ABORTED') return
+    if (errorText === 'net::ERR_ABORTED' || blockedRequests.has(request)) return
     issues.requestFailureCount += 1
     if (issues.requestFailures.length < 10) {
       issues.requestFailures.push({ url: clip(request.url(), 300), error: errorText || 'request failed' })
@@ -348,6 +376,7 @@ async function captureSide(browser, side, contextOptions, signal) {
   })
   page.on('console', (message) => {
     if (message.type() !== 'error') return
+    if (blockedUrls.has(message.location().url) && /^Failed to load resource: net::ERR_BLOCKED_BY_CLIENT(?:\.Inspector)?$/.test(message.text())) return
     issues.consoleErrorCount += 1
     if (issues.consoleErrors.length < 10) issues.consoleErrors.push(clip(message.text(), 300))
   })
@@ -370,7 +399,7 @@ async function captureSide(browser, side, contextOptions, signal) {
       const locator = page.locator(side.selector).first()
       await raceAbort(locator.waitFor({ state: 'visible', timeout: 15000 }), signal)
       await raceAbort(locator.scrollIntoViewIfNeeded({ timeout: 15000 }), signal)
-    } else if (!side.target) {
+    } else if (!side.target && !side.actions.some(({ type }) => type === 'scroll' || type === 'hover')) {
       await raceAbort(page.evaluate(() => {
         window.scrollTo(0, 0)
         document.documentElement.scrollTop = 0
@@ -464,9 +493,15 @@ async function waitForPageReady(page, signal) {
 
 async function runActions(page, actions, signal) {
   for (const action of actions) {
-    const timeout = boundedInteger(action.timeoutMs, 15000, 500, 120000, 'action.timeoutMs')
+    const timeout = action.timeoutMs ?? 15000
     if (action.type === 'click') {
       await raceAbort(page.locator(action.selector).first().click({ timeout }), signal)
+    } else if (action.type === 'hover') {
+      await raceAbort(page.locator(action.selector).first().hover({ timeout }), signal)
+    } else if (action.type === 'select') {
+      await raceAbort(page.locator(action.selector).selectOption({ value: action.value }, { timeout }), signal)
+    } else if (action.type === 'scroll') {
+      await raceAbort(scrollView(page, action, timeout), signal)
     } else if (action.type === 'fill') {
       await raceAbort(page.locator(action.selector).first().fill(action.value ?? '', { timeout }), signal)
     } else if (action.type === 'press') {
@@ -481,7 +516,7 @@ async function runActions(page, actions, signal) {
         timeout,
       }), signal)
     } else if (action.type === 'wait') {
-      await raceAbort(page.waitForTimeout(Math.min(boundedInteger(action.ms, 500, 0, 30000, 'action.ms'), 30000)), signal)
+      await raceAbort(page.waitForTimeout(action.ms ?? 500), signal)
     }
     await raceAbort(page.waitForTimeout(150), signal)
   }
@@ -680,30 +715,42 @@ function pushIssueWarnings(warnings, label, issues) {
 export function normalizeActions(value, key) {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) throw new Error(`${key} 必须是数组`)
-  return value.map((raw, index) => {
+  if (value.length > ACTION_LIMITS.count) throw new Error(`${key} 最多允许 ${ACTION_LIMITS.count} 个动作`)
+  return Array.from(value, (raw, index) => {
     const prefix = `${key}[${index}]`
-    if (!raw || typeof raw !== 'object') throw new Error(`${prefix} 必须是对象`)
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`${prefix} 必须是对象`)
     const type = requiredString(raw.type, `${prefix}.type`)
-    if (!ACTION_TYPES.has(type)) throw new Error(`${prefix}.type 不支持 "${type}"`)
-    const selector = typeof raw.selector === 'string' && raw.selector.trim() !== '' ? raw.selector.trim() : undefined
-    if (type === 'click' && !selector) throw new Error(`${prefix}.selector 必填`)
-    if (type === 'fill' && !selector) throw new Error(`${prefix}.selector 必填`)
-    if (type === 'waitFor' && !selector) throw new Error(`${prefix}.selector 必填`)
-    if (type === 'press' && (typeof raw.key !== 'string' || raw.key === '')) {
-      throw new Error(`${prefix}.key 必填`)
+    if (!ACTION_TYPES.includes(type)) throw new Error(`${prefix}.type 不支持 "${type}"`)
+    const fields = ACTION_FIELDS[type]
+    for (const field of Object.keys(raw)) {
+      if (field !== 'type' && field !== 'timeoutMs' && raw[field] !== undefined && !fields.includes(field)) {
+        throw new Error(`${prefix}.${field} 不适用于 ${type}`)
+      }
     }
-    if (type === 'waitFor' && raw.state !== undefined && !['attached', 'detached', 'hidden', 'visible'].includes(raw.state)) {
-      throw new Error(`${prefix}.state 必须是 attached/detached/hidden/visible`)
+    const action = { type }
+    if (fields.includes('selector') && (type !== 'press' || raw.selector !== undefined)) {
+      action.selector = requiredString(raw.selector, `${prefix}.selector`)
     }
-    return {
-      type,
-      selector,
-      value: typeof raw.value === 'string' ? raw.value : undefined,
-      key: typeof raw.key === 'string' ? raw.key : undefined,
-      state: type === 'waitFor' ? (raw.state || 'visible') : undefined,
-      timeoutMs: raw.timeoutMs === undefined ? undefined : boundedInteger(raw.timeoutMs, 15000, 500, 120000, `${prefix}.timeoutMs`),
-      ms: raw.ms === undefined ? undefined : boundedInteger(raw.ms, 500, 0, 30000, `${prefix}.ms`),
+    // Historically an omitted fill value means clear the input. Preserve
+    // whitespace, including an explicit single-space keyboard character.
+    if (type === 'select' || (type === 'fill' && raw.value !== undefined)) {
+      if (typeof raw.value !== 'string') throw new Error(`${prefix}.value 必须是字符串`)
+      action.value = raw.value
+    } else if (type === 'scroll') {
+      action.top = checkedInteger(raw.top, 0, ACTION_LIMITS.offset, `${prefix}.top`)
+      if (raw.left !== undefined) action.left = checkedInteger(raw.left, 0, ACTION_LIMITS.offset, `${prefix}.left`)
+    } else if (type === 'press') {
+      action.key = raw.key === ' ' ? raw.key : requiredString(raw.key, `${prefix}.key`)
+    } else if (type === 'waitFor') {
+      if (raw.state !== undefined && !WAIT_STATES.includes(raw.state)) throw new Error(`${prefix}.state 必须是 ${WAIT_STATES.join('/')}`)
+      action.state = raw.state ?? 'visible'
+    } else if (type === 'wait' && raw.ms !== undefined) {
+      action.ms = checkedInteger(raw.ms, 0, ACTION_LIMITS.waitMs, `${prefix}.ms`)
     }
+    if (raw.timeoutMs !== undefined) {
+      action.timeoutMs = checkedInteger(raw.timeoutMs, ACTION_LIMITS.minTimeoutMs, ACTION_LIMITS.maxTimeoutMs, `${prefix}.timeoutMs`)
+    }
+    return action
   })
 }
 
@@ -720,6 +767,10 @@ function optionalSelector(value) {
 
 function boundedInteger(value, fallback, min, max, name) {
   if (value === undefined || value === null) return fallback
+  return checkedInteger(value, min, max, name)
+}
+
+function checkedInteger(value, min, max, name) {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
     throw new Error(`${name} 必须是 ${min}–${max} 之间的整数`)
   }

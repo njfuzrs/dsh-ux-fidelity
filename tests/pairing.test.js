@@ -231,6 +231,19 @@ test('does not assign the same implementation screen to competing design states'
   assert.equal(byPairId(pairs, 'app:S1').status, 'unmatched')
 })
 
+test('preserves local view names and never auto-pairs incompatible choices under the same tab', () => {
+  const chart = (id, variant) => state(id, `统计 · ${variant}`, {
+    semantic: { activeTab: '统计', mainHeadings: ['行为趋势'], variant }, pathSummary: ['查看趋势'],
+  })
+  const design = side([state('S0', '首页'), chart('S1', '近七天'), chart('S2', '本月')])
+  const pairs = pairExploredStates(design, side([state('S0', '首页'), chart('S1', '本月'), chart('S2', '近七天')]))
+  assert.equal(byPairId(pairs, 'design:S1').name, '统计 · 近七天')
+  assert.equal(byPairId(pairs, 'design:S1').appId, 'S2')
+  assert.equal(byPairId(pairs, 'design:S2').appId, 'S1')
+  const other = pairExploredStates(design, side([state('S0', '首页'), chart('S1', '本年')]))
+  assert.equal(other.some((p) => p.designId === 'S1' && p.status === 'ready'), false)
+})
+
 test('uses the parent business page to separate dialogs with identical titles', () => {
   function dialog(id, parentStateId, action) {
     return state(id, '操作说明', {

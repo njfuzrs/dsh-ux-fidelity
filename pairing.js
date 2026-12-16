@@ -56,9 +56,11 @@ function describe(state) {
   )))
   const path = Array.isArray(state.pathSummary) ? state.pathSummary : []
   const mainName = semantic.mainHeadings?.find((item) => label(item, nameKey))
+  const variant = key(semantic.variant)
   const name = overlay
     ? text(state.overlayLabels?.[0]) || text(state.name)
-    : (active ? activeName : text(mainName)) || text(state.name) || text(state.headings?.[0])
+    : (variant || (active && stateName && stateName === primary && primary !== active) ? text(state.name) : '')
+      || (active ? activeName : text(mainName)) || text(state.name) || text(state.headings?.[0])
   return {
     id: state.id,
     name: `${name || '页面'}${!overlay && empty && !EMPTY_LABEL.test(key(name)) ? ' · 空态' : ''}`,
@@ -67,6 +69,7 @@ function describe(state) {
     depth: Number.isInteger(state.depth) ? state.depth : 0,
     kind: overlay ? 'overlay' : empty ? 'empty' : detail ? 'detail' : 'page',
     active,
+    variant,
     primary,
     fallbackName: key(state.name || state.title),
     headings: mainHeadings.length ? mainHeadings : headings,
@@ -139,6 +142,8 @@ function candidateFor(design, app, designParent, appParent, reject = () => null)
   const overlayConflict = design.overlayLabels.length > 0 && app.overlayLabels.length > 0 && !overlayMatch
   const activeMatch = same(design.active, app.active)
   const activeConflict = Boolean(design.active && app.active && !activeMatch)
+  const variantMatch = same(design.variant, app.variant)
+  const variantConflict = design.variant !== app.variant
   const titleMatch = same(design.primary, app.primary)
   const crossMatch = same(design.active, app.primary) || same(design.primary, app.active)
   const titleNear = closeLabels(design.primary, app.primary)
@@ -158,6 +163,8 @@ function candidateFor(design, app, designParent, appParent, reject = () => null)
   if (primaryScore === 0 && actionScore === 0) return reject('no-label-or-action-evidence')
 
   let score = primaryScore + actionScore
+  if (variantMatch) score += 6
+  if (variantConflict) score -= 4
   if (activeMatch && titleMatch && design.primary !== design.active) score += 2
   if (parentMatch) score += 3
   if (overlap(design.earlierActions, app.earlierActions)) score += 1
@@ -184,10 +191,10 @@ function candidateFor(design, app, designParent, appParent, reject = () => null)
     evidence: {
       overlayMatch, activeMatch, titleMatch, crossMatch, titleNear,
       terminalMatch, actionMatchesPage, parentMatch, fallbackMatch,
-      sample, activeConflict, overlayConflict, subviewConflict, uncoveredEntry,
+      sample, activeConflict, overlayConflict, subviewConflict, uncoveredEntry, variantMatch, variantConflict,
     },
     confident: primaryScore >= MIN_READY_SCORE && score >= MIN_READY_SCORE
-      && !activeConflict && !overlayConflict && !weakDialog && !subviewConflict && design.kind === app.kind,
+      && !activeConflict && !variantConflict && !overlayConflict && !weakDialog && !subviewConflict && design.kind === app.kind,
   } : reject('below-score-threshold')
 }
 

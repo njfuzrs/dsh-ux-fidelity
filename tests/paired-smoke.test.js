@@ -27,6 +27,7 @@ test('agent pages tool uses the paired service for entry-only analysis and chose
   const url = new URL('../fixtures/explore.html', import.meta.url).href
   await assert.rejects(pages.execute({ action: 'analyze', designUrl: url }), { code: 'entry-required' })
   const result = await pages.execute({ action: 'analyze', designUrl: url, appUrl: url, maxDepth: 0 })
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), result)
   assert.equal(result.pairs.length, 1)
   assert.equal(result.pairs[0].status, 'ready')
   assert.ok(pages.output.render({ action: 'analyze' }, result)[0].text.includes(result.analysisId))
