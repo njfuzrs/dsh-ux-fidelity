@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -176,15 +177,20 @@ export function scoreCoverage(verification, expected = COVERAGE_TARGETS) {
 
 async function loadPlugin(candidateRoot) {
   const root = await realpath(resolve(candidateRoot ?? PLUGIN_ROOT))
-  const source = ['explore.js', 'inpage.js', 'page-state.js', 'engine.js', 'project-config.js']
-  const optionalSource = ['exploration-diagnostics.js', 'exploration-scan.js']
+  // --plugin can select a pre-lib checkout. Import and hash the same layout.
+  const flat = !existsSync(join(root, 'lib/exploration/explore.js')) && existsSync(join(root, 'explore.js'))
+  const sourcePath = (file) => join(root, flat ? basename(file) : file)
+  const explorer = sourcePath('lib/exploration/explore.js')
+  const replay = sourcePath('lib/exploration/page-state.js')
+  const source = [explorer, sourcePath('lib/core/inpage.js'), replay, sourcePath('lib/core/engine.js'), sourcePath('lib/config/project-config.js')]
+  const optionalSource = ['lib/exploration/exploration-diagnostics.js', 'lib/exploration/exploration-scan.js'].map(sourcePath)
   const [{ exploreDesign }, { replayView }, files, optionalFiles] = await Promise.all([
-    import(pathToFileURL(join(root, 'explore.js')).href),
-    import(pathToFileURL(join(root, 'page-state.js')).href),
-    Promise.all(source.map((file) => readFile(join(root, file)))),
+    import(pathToFileURL(explorer).href),
+    import(pathToFileURL(replay).href),
+    Promise.all(source.map((file) => readFile(file))),
     Promise.all(optionalSource.map(async (file) => {
       try {
-        return await readFile(join(root, file))
+        return await readFile(file)
       } catch (error) {
         if (error?.code !== 'ENOENT') throw error
         return null

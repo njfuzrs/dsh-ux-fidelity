@@ -5,8 +5,8 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import test from 'node:test'
-import { exploreDesign } from '../explore.js'
-import { finishStats } from '../exploration-diagnostics.js'
+import { exploreDesign } from '../lib/exploration/explore.js'
+import { finishStats } from '../lib/exploration/exploration-diagnostics.js'
 
 const chrome = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'].some((path) => path && existsSync(path))

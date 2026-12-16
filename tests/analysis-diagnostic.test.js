@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink } from '
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import test from 'node:test'
-import { analysisOptions, createPageAnalyses } from '../analysis.js'
+import { analysisOptions, createPageAnalyses } from '../lib/core/analysis.js'
 
 async function optionsFor(t) {
   const parent = await realpath(tmpdir())

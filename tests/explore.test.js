@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { exploreDesign, normalizeExploreOptions, summarizeExploreResult } from '../explore.js'
-import { apply } from '../index.js'
-import { EXPLORE_LIMITS } from '../project-config.js'
+import { exploreDesign, normalizeExploreOptions, summarizeExploreResult } from '../lib/exploration/explore.js'
+import { apply } from 'dsh-ux-fidelity'
+import { EXPLORE_LIMITS } from '../lib/config/project-config.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const designUrl = join(root, 'fixtures/explore.html')

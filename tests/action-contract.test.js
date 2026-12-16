@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import test from 'node:test'
 
-import { comparePages, normalizeActions } from '../engine.js'
-import { exploreDesign } from '../explore.js'
-import { apply } from '../index.js'
+import { comparePages, normalizeActions } from '../lib/core/engine.js'
+import { exploreDesign } from '../lib/exploration/explore.js'
+import { apply } from 'dsh-ux-fidelity'
 
 const tools = {}
 apply({ effect: (fn) => fn(), inject() {}, get() {}, tools: { register(tool) { tools[tool.name] = tool } } })

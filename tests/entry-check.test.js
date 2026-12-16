@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { pathToFileURL } from 'node:url'
 
-import { checkEntryAddress, checkEntryAddresses } from '../entry-check.js'
+import { checkEntryAddress, checkEntryAddresses } from '../lib/config/entry-check.js'
 
 async function withServer(handler, fn) {
   const server = createServer(handler)

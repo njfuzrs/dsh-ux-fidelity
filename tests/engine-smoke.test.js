@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { comparePages } from '../engine.js'
-import { summarizeCheckResult } from '../summarize-result.js'
+import { comparePages } from '../lib/core/engine.js'
+import { summarizeCheckResult } from '../lib/report/summarize-result.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const designUrl = join(root, 'fixtures/design.html')

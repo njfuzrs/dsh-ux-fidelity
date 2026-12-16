@@ -25,7 +25,7 @@
 - 两种失败情况下都可以“重新检测”，也可以点“查看配置”先进入页面；运行环境未就绪时不能启动对比。
 - 检测只读，不会自动安装依赖或浏览器。
 
-页面顶部的流程为 **入口设置 → 页面解析 → 差异对比**，右上角始终有 **配置中心** 入口；第二步的“当前配置”摘要中也有“修改”链接。除两个入口地址外，页面上可配置的行为和参数都在配置中心统一设置；浏览器 channel 和像素阈值仍是宿主层插件配置（见下文“配置”）。
+页面顶部的流程为 **入口设置 → 页面解析 → 差异对比**，右上角始终有 **配置中心** 入口；第二步的设置摘要（分析前为“本次分析设置”，已有分析时为“当前配置”）中也有“修改设置”链接。除两个入口地址外，页面上可配置的行为和参数都在配置中心统一设置；浏览器 channel 和像素阈值仍是宿主层插件配置（见下文“配置”）。
 
 ### 配置中心
 
@@ -33,7 +33,7 @@
 
 1. **截图条件**：设置两侧共用的视口宽高（默认 1440 × 900，宽度 320–3840，高度 240–3000）、语言（默认 zh-CN）和外观（浅色/深色）。修改后需要重新分析并重新勾选画面。
 2. **分析范围**。每条路径的交互深度默认 8（0–20），每个画面的候选动作上限默认 100（1–500），每侧画面上限默认 120（1–300，含入口），每侧时间上限默认 3600 秒（10–14400）。点击、切换选项等动作各计一步。用于寻找控件的滚动补扫单独统计。没有更多候选动作时即可结束。深度为 0 或画面数为 1 时只截取入口。**恢复插件默认值**重置这四项，点击**应用**生效。
-3. **模型辅助配对**：开启后从 DSH 模型列表选择辅助配对的模型，列表按服务商分组并预选 DSH 默认模型；开启状态和模型选择只保存在当前页面，不写入项目配置。只发送固定的界面类别、路径深度、弹窗标记、规则评分和证据；模型只调整待确认候选的顺序，用户仍负责确认。调用失败、超时或没有候选时回退到规则结果。Agent 可在 `design_fidelity_pages` 的 `analyze` 操作中传 `modelAssist: true` 和 `pairingModel: { provider, model }`；省略 `pairingModel` 时使用 DSH 默认模型。
+3. **模型辅助配对**：开启后从 DSH 模型列表选择辅助配对的模型，列表按服务商分组并预选 DSH 默认模型；开启状态和模型选择只保存在当前页面，不写入项目配置。只发送映射为固定概念的界面和操作类别、路径深度、弹窗标记、候选序号、规则评分、数据是否不同和规则证据；模型只调整待确认候选的顺序，用户仍负责确认。调用失败、超时或没有候选时回退到规则结果。Agent 可在 `design_fidelity_pages` 的 `analyze` 操作中传 `modelAssist: true` 和 `pairingModel: { provider, model }`；省略 `pairingModel` 时使用 DSH 默认模型。
 4. **项目默认（可选）**：打开“使用项目配置”后，从项目根目录读取和保存 `dsh-ux-fidelity.config.json`。项目根目录是配置文件的读写位置，插件不会启动服务。页面会记住上次使用的项目；首次使用时，如果 DSH 里只有一个工作区会自动填入，有多个工作区时可从“DSH 工作区”列表选择，也可以点“选择目录”或输入绝对路径；monorepo 里的子项目请选择到具体项目目录。点 **读取配置** 会把文件中的入口地址、截图条件和分析范围填入表单，文件不存在时显示默认值；如果表单里有尚未应用的修改会先要求确认。分区里的“入口地址”只读展示当前将使用的地址，修改入口地址请回到第一步。点 **保存配置** 会把当前表单写入项目文件，并同时应用到当前页面；模型辅助配对不会写入项目文件。关闭开关或把项目根目录留空时，不读写配置文件，设置只在当前页面生效。项目文件已有 revision 校验，其他页面或 `design_fidelity_setup` 更新过文件时，保存会提示重新读取。
 
 ### 入口设置
@@ -52,7 +52,7 @@
 
 **调试数据。** **分析详情**显示每侧的结束原因、待探索动作、滚动发现、复访和路径验证。每侧的 `explore.json` 记录候选去向、滚动位置、画面归并依据、重放失败阶段、分阶段耗时和运行指纹。阶段耗时按浏览器任务累计，遇到并行预取时可以超过墙钟耗时。分析结束、失败或取消时会在任务目录写入脱敏的 `debug.json`，其中还包括配对证据。对比时会追加对比记录。原始截图和完整探索日志可能包含业务数据。
 
-**模型辅助配对。** 在 **配置中心** 的“模型辅助配对”分区开启后，从 DSH 模型列表选择本次使用的模型。列表按服务商分组，默认模型会标记并预选。只发送固定的界面类别、候选序号和规则证据。模型可调整待确认候选的顺序，用户仍负责确认。调用失败或达到时限时显示规则结果。Agent 可用 `design_fidelity_pages` 的 `models` 操作读取同一列表，再用 `analyze` 传 `modelAssist: true` 和 `pairingModel: { provider, model }`。省略 `pairingModel` 时使用 DSH 默认模型。
+**模型辅助配对。** 在 **配置中心** 的“模型辅助配对”分区开启后，从 DSH 模型列表选择本次使用的模型。列表按服务商分组，默认模型会标记并预选。只发送映射为固定概念的界面和操作类别、路径深度、弹窗标记、候选序号、规则评分、数据是否不同和规则证据。模型可调整待确认候选的顺序，用户仍负责确认。调用失败或达到时限时显示规则结果。Agent 可用 `design_fidelity_pages` 的 `models` 操作读取同一列表，再用 `analyze` 传 `modelAssist: true` 和 `pairingModel: { provider, model }`。省略 `pairingModel` 时使用 DSH 默认模型。
 
 ### 第三步：差异对比
 
@@ -62,11 +62,11 @@
 
 报告查看器使用页面内的对话框和 iframe，而不是 `target="_blank"`。Desktop 的页面运行在 `dsh-app://` 下，新窗口到该协议的链接会被主进程直接拒绝（`setWindowOpenHandler` 只对外部 http(s) 链接做系统浏览器跳转），所以原来的“查看报告”链接点击后没有反应；页面内加载则复用当前页面的认证上下文，也能避开浏览器对非用户手势弹窗的拦截。
 
-页面状态保存在内存和当前标签页的 `sessionStorage` 中。切到其他侧栏页面再回来，仍可看到入口、截图、配对、选择和本次报告。Host 在内存保留最近 32 次分析的重放路径；若重启、重载插件或历史分析被淘汰，需重新分析。已保存的项目配置不受影响。
+本轮页面状态（入口、截图、配对、选择和本次报告）保存在内存和当前标签页的 `sessionStorage` 中，切到其他侧栏页面再回来仍可看到；上次使用的项目目录和“使用项目配置”开关偏好保存在 `localStorage` 中，便于重新打开页面后恢复项目配置。Host 在内存保留最近 32 次分析的重放路径；若重启、重载插件或历史分析被淘汰，需重新分析。已保存的项目配置不受影响。
 
 Agent 可使用 `design_fidelity_pages`：`action: "analyze"` 传入 `designUrl`、`appUrl` 和可选采集参数，返回 `analysisId`、两侧截图及配对；`action: "compare"` 传入该次 `analysisId` 和选中的 `designId`、`appId`，只重放、对比这一组。需要自行指定动作或区域时，仍可直接使用 `design_fidelity_check`。
 
-`design_fidelity_check` 在启动浏览器前会先做同样的环境检查；不满足条件时直接返回包含安装命令或下载地址的明确错误，不会创建不完整的报告目录。`cli.js` 也使用同一预检。
+`design_fidelity_check` 在启动浏览器前会先做同样的环境检查；不满足条件时直接返回包含安装命令或下载地址的明确错误，不会创建不完整的报告目录。`lib/cli.js` 也使用同一预检。
 
 环境检查也可以由 Agent 通过 `design_fidelity_environment` 读取：
 
@@ -80,7 +80,7 @@ Agent 可使用 `design_fidelity_pages`：`action: "analyze"` 传入 `designUrl`
 
 页面和这个工具使用同一份校验和读写逻辑。配置文件位置固定为项目根目录的 `dsh-ux-fidelity.config.json`。
 
-设计稿自动探索也可由 Agent 调用 `design_fidelity_explore`。它返回每个状态的名称、路径摘要、可直接用作设计稿动作的路径、本地截图和 `explore.json`。完整结果中的 `edges` 记录每个动作的起点、效果和可用的终点。动作路径由真实浏览器操作产生。工具接受 `maxDepth`、`maxStates`、`maxActionsPerState` 以及以毫秒计的 `maxDurationMs`。参数优先级从高到低为本次显式传参、`projectRoot` 中的项目默认、插件默认。完整结果还包括视口和外观设置。
+设计稿自动探索也可由 Agent 调用 `design_fidelity_explore`。工具接受 `designUrl`、可选的 `projectRoot`（只读取其中的探索默认上限）、`width`、`height`、`locale`、`colorScheme`，以及 `maxDepth`、`maxStates`、`maxActionsPerState` 和以毫秒计的 `maxDurationMs`；探索上限的优先级从高到低为本次显式传参、`projectRoot` 中的项目默认、插件默认。工具返回精简结果：每个状态的名称、路径摘要、可直接用作设计稿动作的路径、本地截图路径、`explore.json` 路径、统计和警告。完整结果在 `explore.json` 中，还包含 `input`（视口、语言、外观和探索上限）、`edges`（每个动作的起点、效果和可用终点）以及运行指纹。动作路径由真实浏览器操作产生。
 
 页面读取配置时会记录文件的 revision，保存时把它带回去；如果配置在此期间被另一个页面或 `design_fidelity_setup` 更新，保存会返回冲突并提示重新读取，避免静默覆盖。配置中心里已有未应用的修改时，重新读取或切换项目会先要求确认。
 
@@ -149,7 +149,7 @@ Agent 可使用 `design_fidelity_pages`：`action: "analyze"` 传入 `designUrl`
 也可以不经过 DSH，直接运行引擎：
 
 ```bash
-node cli.js --design /absolute/path/design.html \
+node lib/cli.js --design /absolute/path/design.html \
   --app http://localhost:5173/page
 ```
 
@@ -157,7 +157,8 @@ node cli.js --design /absolute/path/design.html \
 
 - `pnpm install`：安装 `playwright-core`。
 - 目录与插件名为 `dsh-ux-fidelity`，`package.json`、`cordis.patch.yml`、Client 模块 id 和路由前缀保持一致。
-- `npm run check`：对全部 `.js` 文件做语法检查。
+- `lib/index.js` 和 `lib/client.js` 分别是 Host 和 Web 客户端入口，`lib/routes.js` 注册页面接口。运行代码按职责分在 `lib/core/`（对比与分析）、`lib/exploration/`（探索与回放）、`lib/pairing/`（配对）、`lib/report/`（报告）和 `lib/config/`（配置与预检）。
+- `npm run check`：递归检查 `lib/` 下的 JS 语法。新增运行模块放在 `lib/` 下即可随包发布，无需逐个修改 `files`。
 - `npm test`：运行单元测试和基于 `fixtures/` 的 Chrome 冒烟测试（本机没有 Chrome 时冒烟测试自动跳过）。
 - `npm run smoke`：只运行 Chrome 冒烟测试，用 `fixtures/design.html` 和 `fixtures/app.html` 生成临时报告并校验产物。
 
@@ -204,11 +205,11 @@ node cli.js --design /absolute/path/design.html \
 
 ## 本地集成测试
 
-`npm test` 使用独立临时目录验证双侧分析和重放。若要在已授权的测试环境复核“初始页面、整体分析、个体分析”样例，将 `UX_DESIGN_URL` 与 `UX_APP_URL` 设置为对应入口后执行 `node --test tests/paired-smoke.test.js`。未指定这两个变量时跳过该外部样例。
+`npm test` 使用独立临时目录验证双侧分析和重放。若要在已授权的测试环境复核“初始页面、整体分析、个体分析”样例，将 `UX_DESIGN_URL` 与 `UX_APP_URL` 设置为对应入口后执行 `node --test tests/paired-smoke.test.js`。未指定这两个变量时跳过该外部样例；额外设置 `UX_LARGE_EXAMPLE=1` 时还会使用默认上限并提前结束探索，复核已发现的配对。
 
 ### 探索覆盖基准
 
-基准在隔离的 Chrome 上下文中验证 14 个已知可达画面，核对 DOM、弹窗标题与截图，并计算有效画面数、准确率、召回率、重复、重放失败和分时覆盖率。对比时校验样例、判定代码、浏览器和探索预算。`--strict` 要求全部目标均能重放且无重复，`--plugin` 可指定另一份插件源码生成基线。
+基准在隔离的 Chrome 上下文中验证 14 个已知可达画面，核对 DOM、弹窗标题与截图，并计算有效画面数、准确率、召回率、重复、重放失败和分时覆盖率。对比时校验样例、判定代码、浏览器和探索预算。`--strict` 要求全部目标均能重放且无重复。`--plugin` 接受另一份插件的根目录（不是 `lib/` 子目录），也支持用迁移前的平铺版本生成基线。
 
 ```bash
 mkdir -p .tmp
@@ -216,4 +217,4 @@ npm run bench:coverage -- --output .tmp/coverage-baseline.json
 npm run bench:coverage -- --baseline .tmp/coverage-baseline.json --strict
 ```
 
-真实原型可使用 `node bench/mental-3.2.js <原型绝对路径>` 运行 43 个功能检查点的本地回放验收，也可传入一个已有的双侧分析 `explore.json`。设置 `UX_PROBES=64` 可与历史报告比较相同尝试次数。检查点脚本独立于插件，产物中的业务内容留在本机。
+真实原型可使用 `node bench/mental-3.2.js <原型绝对路径>` 运行 43 个功能检查点的本地回放验收，也可传入已有的单侧 `explore.json`（包括双侧分析任务中的 `design/explore.json`）。设置 `UX_PROBES=64` 可与历史报告比较相同尝试次数。插件运行时不依赖该检查点脚本，产物中的业务内容留在本机。

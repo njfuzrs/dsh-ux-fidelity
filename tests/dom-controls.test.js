@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import test, { after } from 'node:test'
 import { chromium } from 'playwright-core'
-import { captureExplorationState, collectExplorationActions } from '../inpage.js'
+import { captureExplorationState, collectExplorationActions } from '../lib/core/inpage.js'
 
 const hasChrome = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'].some((path) => path && existsSync(path))

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { dirname } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 
-import { assertEnvironmentReady, checkEnvironment, renderEnvironmentResult } from '../environment.js'
+import { assertEnvironmentReady, checkEnvironment, renderEnvironmentResult } from '../lib/config/environment.js'
 
 function fakeChromium(overrides = {}) {
   return {
@@ -38,7 +40,8 @@ test('checkEnvironment reports a missing playwright-core with an install command
   const playwright = report.checks.find((check) => check.id === 'playwright-core')
   const browser = report.checks.find((check) => check.id === 'browser')
   assert.equal(playwright.status, 'missing')
-  assert.match(playwright.installCommand, /pnpm install$/)
+  const pluginRoot = dirname(fileURLToPath(new URL('../package.json', import.meta.url)))
+  assert.ok(playwright.installCommand.endsWith(`"${pluginRoot}" && pnpm install`))
   assert.equal(browser.status, 'skipped')
 
   await assert.rejects(

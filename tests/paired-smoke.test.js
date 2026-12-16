@@ -4,8 +4,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import test from 'node:test'
-import { analysisOptions, createPageAnalyses } from '../analysis.js'
-import { apply } from '../index.js'
+import { analysisOptions, createPageAnalyses } from '../lib/core/analysis.js'
+import { apply } from 'dsh-ux-fidelity'
 
 const chrome = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable']
   .some((path) => path && existsSync(path))

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { renderReport } from '../report.js'
+import { renderReport } from '../lib/report/report.js'
 
 function baseResult(overrides = {}) {
   const side = {

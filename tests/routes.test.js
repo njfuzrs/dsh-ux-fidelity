@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 
-import { ROUTE_PREFIX, registerProjectRoutes } from '../routes.js'
+import { ROUTE_PREFIX, registerProjectRoutes } from '../lib/routes.js'
 
 const CONFIG_URL = `${ROUTE_PREFIX}/config`
 const ENTRY_CHECK_URL = `${ROUTE_PREFIX}/entry-check`

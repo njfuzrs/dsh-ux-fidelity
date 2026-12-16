@@ -11,7 +11,7 @@ import {
   normalizeConfig,
   readProjectConfig,
   saveProjectConfig,
-} from '../project-config.js'
+} from '../lib/config/project-config.js'
 
 async function withTempDir(fn) {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-ux-fidelity-config-'))

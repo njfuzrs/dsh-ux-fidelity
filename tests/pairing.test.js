@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { explainPairCandidates, pairExploredStates } from '../pairing.js'
-import { assistPairing, createModelPairer, listPairModels } from '../model-pairing.js'
+import { explainPairCandidates, pairExploredStates } from '../lib/pairing/pairing.js'
+import { assistPairing, createModelPairer, listPairModels } from '../lib/pairing/model-pairing.js'
 
 function state(id, name, options = {}) {
   const entry = id === 'S0'

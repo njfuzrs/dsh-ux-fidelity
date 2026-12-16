@@ -8,8 +8,8 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
-import { exploreDesign } from '../explore.js'
-import { clickView, restrictToViewing, settleView, verifyView } from '../page-state.js'
+import { exploreDesign } from '../lib/exploration/explore.js'
+import { clickView, restrictToViewing, settleView, verifyView } from '../lib/exploration/page-state.js'
 
 const checkpoints = [
   'alert', 'search', 'sidebar-folded',

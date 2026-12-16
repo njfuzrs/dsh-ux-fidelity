@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { apply } from '../index.js'
-import { resolveReportRoot } from '../report-root.js'
+import { apply } from 'dsh-ux-fidelity'
+import { resolveReportRoot } from '../lib/report/report-root.js'
 
 test('one report root follows the Host profile, then the CLI environment, never the workspace', () => {
   const host = join(tmpdir(), 'host')
