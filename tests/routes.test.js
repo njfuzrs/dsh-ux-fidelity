@@ -522,7 +522,7 @@ test('paired routes stream both sides, expose only previews and compare exactly 
     const options = { designUrl: 'http://design.test', appUrl: 'http://app.test', width: 1220, height: 730,
       colorScheme: 'dark', locale: 'zh-CN', maxDepth: 3, maxStates: 9, maxActionsPerState: 6, maxDurationMs: 20000 }
     assert.equal((await post('analyze', { ...options, appUrl: '' })).status, 400)
-    assert.equal((await post('analyze', { ...options, maxDepth: 6 })).status, 400)
+    assert.equal((await post('analyze', { ...options, maxDepth: 21 })).status, 400)
     assert.equal(calls.length, 0)
     const response = await post('analyze', { ...options, projectRoot: root, outputDir: root })
     assert.match(response.headers['content-type'], /ndjson/)
@@ -627,6 +627,50 @@ test('a preview is readable while exploration is running and a timeout only ends
   })
 })
 
+test('finish exploration keeps the stream, pairs previews and only affects its own active run', async () => {
+  const events = []
+  const signals = []
+  const gate = Promise.withResolvers()
+  const opened = Promise.withResolvers()
+  const [route] = registerRoutes({
+    assertEnvironment: async () => {},
+    runExplore: async ({ signal, finishSignal, onState }) => {
+      signals.push({ signal, finishSignal })
+      const entry = { id: 'S0', name: 'Start', entry: true, screenshot: 'S0.png', pathSummary: [] }
+      onState(1, entry)
+      if (signals.length === 2) opened.resolve()
+      await gate.promise
+      return { states: [entry], truncated: { finishedEarly: finishSignal.aborted } }
+    },
+  })
+  const req = Readable.from([Buffer.from(JSON.stringify({ designUrl: 'http://design.test', appUrl: 'http://app.test' }))])
+  req.method = 'POST'
+  req.url = `${ROUTE_PREFIX}/analyze`
+  const res = createResponse()
+  res.write = (chunk) => events.push(JSON.parse(chunk))
+  const analysis = route.handler(req, res, OWNER)
+  await opened.promise
+  const { runId } = events.at(-1)
+  const finish = (id, peer) => request(route, {
+    method: 'POST', url: `${ROUTE_PREFIX}/finish-exploration`, body: JSON.stringify({ runId: id }), peer,
+  })
+  try {
+    assert.equal((await finish(runId, { principal: { kind: 'guest' } })).status, 403)
+    assert.equal((await finish('another-run')).status, 410)
+    assert.ok(signals.every(({ finishSignal }) => !finishSignal.aborted))
+    assert.equal((await finish(runId)).status, 200)
+    assert.ok(signals.every(({ finishSignal, signal }) => finishSignal.aborted && !signal.aborted))
+  } finally {
+    gate.resolve()
+    await analysis
+  }
+  const { result } = events.at(-1)
+  assert.equal(result.sides.design.limits.finishedEarly, true)
+  assert.equal(result.sides.app.status, 'partial')
+  assert.equal(result.pairs[0].status, 'ready')
+  assert.equal((await finish(runId)).status, 410)
+})
+
 test('paired analysis keeps the successful side and identifies a failed side', async () => {
   const reportRoot = join(testProfile, 'no-artifacts')
   const [route] = registerRoutes({
@@ -656,10 +700,10 @@ test('GET explore returns owner-only budget metadata without running the browser
   const metadata = await request(route, { url: EXPLORE_URL })
   assert.equal(metadata.status, 200)
   assert.deepEqual(metadata.json, { limits: {
-    maxDepth: { minimum: 0, maximum: 5, default: 2 },
-    maxStates: { minimum: 1, maximum: 100, default: 12 },
-    maxActionsPerState: { minimum: 1, maximum: 60, default: 20 },
-    maxDurationMs: { minimum: 10000, maximum: 900000, default: 240000 },
+    maxDepth: { minimum: 0, maximum: 20, default: 8 },
+    maxStates: { minimum: 1, maximum: 300, default: 120 },
+    maxActionsPerState: { minimum: 1, maximum: 500, default: 100 },
+    maxDurationMs: { minimum: 10000, maximum: 14400000, default: 3600000 },
   } })
   const wrongMethod = await request(route, { method: 'PUT', url: EXPLORE_URL })
   assert.equal(wrongMethod.status, 405)
@@ -703,13 +747,13 @@ test('POST explore resolves run > project > built-in, validates before launch an
     const updated = await post(CONFIG_URL, {
       projectRoot, revision: saved.json.revision, config: { explore: { maxActionsPerState: 9 } },
     })
-    assert.deepEqual(updated.json.config.explore, { maxDepth: 4, maxStates: 22, maxActionsPerState: 9, maxDurationMs: 240000 })
+    assert.deepEqual(updated.json.config.explore, { maxDepth: 4, maxStates: 22, maxActionsPerState: 9, maxDurationMs: 3600000 })
     const badSave = await post(CONFIG_URL, {
-      projectRoot, revision: updated.json.revision, config: { explore: { maxStates: 101 } },
+      projectRoot, revision: updated.json.revision, config: { explore: { maxStates: 301 } },
     })
     assert.equal(badSave.status, 400)
     assert.equal(badSave.json.code, 'config-invalid')
-    for (const override of [{ maxDepth: 6 }, { maxStates: null }, { maxActionsPerState: '4' }, { maxDurationMs: 10000.5 }]) {
+    for (const override of [{ maxDepth: 21 }, { maxStates: null }, { maxActionsPerState: '4' }, { maxDurationMs: 10000.5 }]) {
       const bad = await post(EXPLORE_URL, { projectRoot, designUrl, ...override })
       assert.equal(bad.status, 400)
       assert.equal(bad.json.code, 'explore-invalid')
@@ -720,12 +764,12 @@ test('POST explore resolves run > project > built-in, validates before launch an
     assert.equal(run.status, 200)
     assert.equal(run.json.designUrl, designUrl)
     assert.deepEqual(run.json.truncated, {
-      maxDepth: 0, maxStates: 22, maxActionsPerState: 9, maxDurationMs: 240000,
+      maxDepth: 0, maxStates: 22, maxActionsPerState: 9, maxDurationMs: 3600000,
       reachedActionLimit: false, reachedScanLimit: true, maxScanElements: 8000,
     })
     const standalone = await post(EXPLORE_URL, { projectRoot: '', designUrl })
-    assert.equal(standalone.json.truncated.maxDepth, 2)
-    assert.equal(standalone.json.truncated.maxStates, 12)
+    assert.equal(standalone.json.truncated.maxDepth, 8)
+    assert.equal(standalone.json.truncated.maxStates, 120)
     assert.deepEqual((await request(route, { url: configUrl })).json, updated.json)
   })
 })

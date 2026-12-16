@@ -4,6 +4,7 @@
  * second copy of the config rules.
  */
 
+import { randomUUID } from 'node:crypto'
 import { readFile, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
@@ -29,6 +30,7 @@ const ENVIRONMENT_ROUTE = `${ROUTE_PREFIX}/environment`
 const ENTRY_CHECK_ROUTE = `${ROUTE_PREFIX}/entry-check`
 const CHECK_ROUTE = `${ROUTE_PREFIX}/check`
 const ANALYZE_ROUTE = `${ROUTE_PREFIX}/analyze`
+const FINISH_ROUTE = `${ROUTE_PREFIX}/finish-exploration`
 const MODELS_ROUTE = `${ROUTE_PREFIX}/models`
 const COMPARE_PAIR_ROUTE = `${ROUTE_PREFIX}/compare-pair`
 const EXPLORE_ROUTE = `${ROUTE_PREFIX}/explore`
@@ -64,7 +66,8 @@ export function registerProjectRoutes(ctx, options) {
   ctx.inject(['webServer'], (webCtx) => {
     webCtx.effect(() => {
       const controller = new AbortController()
-      const scope = { listModels: () => listPairModels(ctx), ...options, analyses: options.analyses ?? createPageAnalyses(options), signal: controller.signal }
+      const scope = { listModels: () => listPairModels(ctx), ...options, analyses: options.analyses ?? createPageAnalyses(options),
+        signal: controller.signal, explorations: new Map() }
       const unregister = webCtx.webServer.register({
         kind: 'prefix', auth: 'required', path: ROUTE_PREFIX,
         handler: (req, res, peer) => handleRequest(req, res, peer, scope),
@@ -112,7 +115,7 @@ async function handleRequest(req, res, peer, options) {
       return
     }
 
-    if (pathname === ANALYZE_ROUTE || pathname === COMPARE_PAIR_ROUTE) {
+    if (pathname === ANALYZE_ROUTE || pathname === COMPARE_PAIR_ROUTE || pathname === FINISH_ROUTE) {
       if (req.method !== 'POST') {
         res.writeHead(405, { allow: 'POST', 'content-type': 'application/json; charset=utf-8' })
         res.end(JSON.stringify({ code: 'method-not-allowed', message: '仅支持 POST。' }))
@@ -313,6 +316,13 @@ function previewForWeb({ screenshotPath, ...state }) {
 async function handlePages(req, res, pathname, options) {
   const body = await readJsonBody(req)
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new SetupError('invalid-body', '请求体必须是一个对象。')
+  if (pathname === FINISH_ROUTE) {
+    const finish = options.explorations.get(body.runId)
+    if (!finish) throw new SetupError('exploration-ended', '本次探索已结束。', 410)
+    finish.abort()
+    sendJson(res, 200, { finishing: true })
+    return
+  }
   const controller = new AbortController()
   const signal = AbortSignal.any([controller.signal, options.signal])
   const closed = () => { if (!res.writableEnded) controller.abort() }
@@ -333,9 +343,15 @@ async function handlePages(req, res, pathname, options) {
     const write = (event) => {
       if (!signal.aborted && !res.destroyed) res.write(`${JSON.stringify(event)}\n`)
     }
+    // Ending exploration retains this stream and allows pairing to finish.
+    // Disconnecting still cancels the entire analysis, including pairing.
+    const runId = randomUUID()
+    const finish = new AbortController()
+    options.explorations.set(runId, finish)
     try {
-      const result = await options.analyses.analyze(input, { signal, progress(event) {
-        write(event.preview ? { ...event, preview: previewForWeb(event.preview) } : event)
+      const result = await options.analyses.analyze(input, { signal, finishSignal: finish.signal, progress(event) {
+        if (event.phase !== 'explore') options.explorations.delete(runId)
+        write({ ...event, runId, ...(event.preview ? { preview: previewForWeb(event.preview) } : {}) })
       } })
       for (const side of Object.values(result.sides)) {
         side.states = side.states.map(previewForWeb)
@@ -344,6 +360,7 @@ async function handlePages(req, res, pathname, options) {
     } catch (error) {
       write({ type: 'error', code: error.code || 'analysis-failed', message: errorMessage(error) })
     } finally {
+      options.explorations.delete(runId)
       if (!res.destroyed) res.end()
     }
   } finally {

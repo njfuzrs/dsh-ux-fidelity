@@ -87,6 +87,7 @@ export function normalizeExploreOptions(raw, defaults) {
  *   maxDurationMs?: number,
  *   browserChannel?: string,
  *   signal?: AbortSignal,
+ *   finishSignal?: AbortSignal,
  *   paired?: boolean,
  *   onState?: (count: number, state: object) => void,
  *   onActivity?: (activity: object) => void,
@@ -360,10 +361,12 @@ export async function exploreDesign(raw) {
         if (timedOut) throw error
         addWarning(`state-${state.id}-screenshot`, `状态 ${state.id} 截图失败：${describeError(error)}`)
       }
-      if (state.depth < options.maxDepth) {
+      if (paired || state.depth < options.maxDepth) {
         try {
           const info = await readActions(page)
-          state.actions = info.actions
+          // Reaching a leaf at the configured depth doesn't omit a branch.
+          if (state.depth === options.maxDepth && info.totalActions > 0) truncated.reachedMaxDepth = true
+          state.actions = state.depth < options.maxDepth ? info.actions : []
           state.actionTotal = info.totalActions
           state.actionScan = info.actionScan
         } catch (error) {
@@ -386,7 +389,7 @@ export async function exploreDesign(raw) {
         addWarning('state-S0-screenshot', `状态 S0 截图失败：${describeError(error)}`)
         return null
       })
-      const rootActions = options.maxDepth > 0
+      const rootActions = options.maxDepth > 0 && options.maxStates > 1
         ? await readActions(rootOpen.page).catch((error) => {
           if (signal?.aborted) throw createAbortError()
           if (timedOut) throw error
@@ -595,39 +598,41 @@ export async function exploreDesign(raw) {
       expandedStateIds.add(node.id)
     }
 
-    // Sample one action per view before spending the rest of the budget on
-    // siblings in the same layer. Preserve breadth-first discovery and replay.
+    // Round-robin within each depth. Try distinct controls across the whole
+    // layer before repeated rows or shared navigation, preserving shortest paths.
     if (paired) {
       for (let depth = 0; depth < options.maxDepth && !budgetStopped && !timedOut; depth++) {
         const layer = states.filter((state) => state.depth === depth)
-        layerProgress = { depth: depth + 1, total: layer.reduce((sum, node) => sum + node.actions.length, 0), completed: 0 }
-        for (let actionIndex = 0; actionIndex < options.maxActionsPerState; actionIndex++) {
-          let found = false
-          for (const node of layer) {
-            ensureActive(signal)
-            if (timedOut || budgetStopped) break
-            const action = node.actions[actionIndex]
-            if (!action || node.stopProbing) {
-              if (!node.stopProbing) expandedStateIds.add(node.id)
-              continue
-            }
-            found = true
-            if (states.length >= options.maxStates) {
-              truncated.reachedMaxStates = true
-              budgetStopped = true
-              break
-            }
-            await probeAction(node, action)
-            if (!timedOut) layerProgress.completed++
-            if (!timedOut && !node.stopProbing && actionIndex + 1 === node.actions.length) expandedStateIds.add(node.id)
+        if (!layer.length) break
+        const pending = new Map(layer.map((node) => [node, node.actions.length]))
+        for (const node of layer) if (!node.actions.length) expandedStateIds.add(node.id)
+        const probes = layerProbes(layer)
+        layerProgress = { depth: depth + 1, total: probes.length, completed: 0 }
+        for (const [node, action] of probes) {
+          ensureActive(signal)
+          if (timedOut) break
+          if (node.stopProbing) continue
+          if (raw.finishSignal?.aborted) {
+            truncated.finishedEarly = true
+            budgetStopped = true
+            break
           }
-          if (!found || timedOut || budgetStopped) break
+          if (states.length >= options.maxStates) {
+            truncated.reachedMaxStates = true
+            budgetStopped = true
+            break
+          }
+          await probeAction(node, action)
+          if (timedOut) break
+          layerProgress.completed++
+          pending.set(node, pending.get(node) - 1)
+          if (!node.stopProbing && pending.get(node) === 0) expandedStateIds.add(node.id)
         }
         if (layerProgress.completed && !timedOut) activity('layerEnd')
       }
     }
 
-    if (options.maxDepth > 0 && states.some((state) => state.depth >= options.maxDepth)) {
+    if (!paired && options.maxDepth > 0 && states.some((state) => state.depth >= options.maxDepth)) {
       truncated.reachedMaxDepth = true
     }
     truncated.timedOut = timedOut
@@ -635,6 +640,9 @@ export async function exploreDesign(raw) {
       (state) => state.depth < options.maxDepth && !expandedStateIds.has(state.id),
     ).length
 
+    if (truncated.finishedEarly) {
+      addWarning('finish-early', '已按要求提前结束探索，保留已发现的画面。')
+    }
     if (truncated.reachedMaxStates) {
       addWarning('limit-states', `状态数量达到上限 ${options.maxStates}，已停止继续探索。`)
     }
@@ -770,6 +778,25 @@ export function summarizeExploreResult(result, options = {}) {
   return summary
 }
 
+function layerProbes(layer) {
+  const first = []
+  const later = []
+  const seen = new Set()
+  const width = Math.max(...layer.map((node) => node.actions.length))
+  for (let index = 0; index < width; index++) {
+    for (const node of layer) {
+      const action = node.actions[index]
+      if (!action) continue
+      const key = JSON.stringify([action.selector, action.label])
+      const repeated = index >= node.actionTotal - (node.actionScan?.deferredRepeatedActions ?? 0)
+      const queue = repeated || seen.has(key) ? later : first
+      queue.push([node, action])
+      seen.add(key)
+    }
+  }
+  return first.concat(later)
+}
+
 function publicStateOf(state) {
   return {
     id: state.id,
@@ -833,7 +860,8 @@ function buildSummary(stats, truncated) {
   const duration = formatDuration(stats.elapsedMs)
   let summary = `从设计稿入口自动发现 ${stats.stateCount} 个界面状态、${stats.transitionCount} 个状态跳转，尝试 ${stats.probeCount} 次点击，耗时 ${duration}。`
   if (truncated.timedOut) summary += '探索达到时间上限，当前是部分结果。'
-  else if (truncated.maxDepth === 0) summary += '按设置只采集入口，不执行点击。'
+  else if (truncated.finishedEarly) summary += '已提前结束探索，保留当前结果。'
+  else if (truncated.maxDepth === 0 || truncated.maxStates === 1) summary += '按设置只采集入口，不执行点击。'
   else if (truncated.reachedMaxStates) summary += '探索达到状态数量上限，当前是部分结果。'
   else if (truncated.reachedMaxDepth) summary += '探索达到深度上限，更深层的状态没有继续展开。'
   return summary

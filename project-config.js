@@ -11,10 +11,10 @@ export const CONFIG_FILE_NAME = 'dsh-ux-fidelity.config.json'
 
 // Shared by the engine, setup, tool schemas and the Web limits endpoint.
 export const EXPLORE_LIMITS = Object.freeze({
-  maxDepth: Object.freeze({ minimum: 0, maximum: 5, default: 2 }),
-  maxStates: Object.freeze({ minimum: 1, maximum: 100, default: 12 }),
-  maxActionsPerState: Object.freeze({ minimum: 1, maximum: 60, default: 20 }),
-  maxDurationMs: Object.freeze({ minimum: 10000, maximum: 900000, default: 240000 }),
+  maxDepth: Object.freeze({ minimum: 0, maximum: 20, default: 8 }),
+  maxStates: Object.freeze({ minimum: 1, maximum: 300, default: 120 }),
+  maxActionsPerState: Object.freeze({ minimum: 1, maximum: 500, default: 100 }),
+  maxDurationMs: Object.freeze({ minimum: 10000, maximum: 14_400_000, default: 3_600_000 }),
 })
 
 export const DEFAULT_CONFIG = Object.freeze({

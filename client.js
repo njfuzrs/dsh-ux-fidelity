@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
     const ENVIRONMENT_ROUTE = '/dsh-ux-fidelity/api/environment'
     const ENTRY_CHECK_ROUTE = '/dsh-ux-fidelity/api/entry-check'
     const ANALYZE_ROUTE = '/dsh-ux-fidelity/api/analyze'
+    const FINISH_ROUTE = '/dsh-ux-fidelity/api/finish-exploration'
     const MODELS_ROUTE = '/dsh-ux-fidelity/api/models'
     const COMPARE_ROUTE = '/dsh-ux-fidelity/api/compare-pair'
     const EXPLORE_ROUTE = '/dsh-ux-fidelity/api/explore'
@@ -134,7 +135,7 @@ window.__ModuleLoader__.load({
       configSectionCapture: '截图条件',
       configSectionCaptureDesc: '设计稿和页面共用同一组视口、语言和外观设置。',
       configSectionScope: '分析范围',
-      configSectionScopeDesc: '控制自动探索的深度和规模；所有上限由两侧分别计数。',
+      configSectionScopeDesc: '两侧分别探索，找不到更多可尝试的控件时就结束，不必用满以下上限。',
       configSectionModel: '模型辅助配对',
       configSectionModelDesc: '在规则匹配不确定时，让 DSH 模型对候选画面给出排序建议。',
       configSectionProject: '项目默认',
@@ -158,12 +159,7 @@ window.__ModuleLoader__.load({
       configReadReplaceTitle: '读取项目配置会替换当前表单',
       configReadConfirmBody: '读取会替换当前的入口地址、截图条件和分析范围；尚未应用的修改会丢失。',
       configSavedApplied: '配置已保存并应用到当前页面。',
-      configScopeCommonDesc: '使用项目默认范围；未读取项目配置时使用插件默认值。',
-      configScopeEntryDesc: '只采集两侧入口画面，不点击任何控件。',
-      configScopeCustomDesc: '手动设置点击深度、控件数量、画面数量与时间上限。',
-      configScopeRange: '当前范围：{range}',
-      configScopePreset: '范围预设',
-      configScopeCustomTitle: '自定义上限',
+      configScopeReset: '恢复插件默认值',
       configScopeInvalid: '请先修正分析范围中的输入。',
       configModelInactiveHint: '当前分析范围不点击控件，模型辅助配对不会启用。',
       configModelPrivacyHint: '只发送脱敏后的界面类别和规则证据，配对仍需你确认。',
@@ -177,10 +173,6 @@ window.__ModuleLoader__.load({
       helpHeight: '浏览器视口的高度（像素），默认 900，范围 240–3000，决定首屏能显示多少内容。两侧始终使用相同高度；修改后需要重新分析并重新勾选画面。',
       helpLocale: '浏览器页面使用的语言（locale），例如 zh-CN 或 en-US。它会影响页面语言、日期和数字格式，以及其他依赖语言的文案。两侧始终使用同一个语言，避免语言不同造成假差异。',
       helpColorScheme: '设置浏览器 prefers-color-scheme，决定页面按浅色还是深色主题渲染。两侧必须一致，否则颜色和对比度差异不能作为还原度依据。',
-      helpScope: '选择自动探索两侧页面的范围。“常用”使用项目配置中的分析范围，没有项目配置时使用插件默认值；“仅入口”只截取两侧首次打开的画面，不点击任何控件；“自定义”可以分别调整下面四项上限。',
-      helpScopeCommon: '常用：沿用项目默认值；尚未读取项目配置时使用插件默认值。',
-      helpScopeEntry: '仅入口：只采集两侧首次打开的画面，不点击控件。',
-      helpScopeCustom: '自定义：使用下面的四项上限，两侧分别计数。',
       helpMaxDepth: '从入口画面开始，最多连续点击多少步。数值越大，越可能发现深层页面或弹窗，但耗时也越长；设为 0 表示只采集入口画面。超过深度的状态不会继续展开。',
       helpMaxActions: '在每一个画面中，最多尝试点击多少个可交互控件。插件会跳过可识别的提交、删除、退出等操作，只执行浏览型点击。数值越大，探索越充分，耗时也越长。',
       helpMaxStates: '每侧最多保留多少个页面或弹窗画面（包含入口）。达到上限后会停止发现新画面，并在分析详情中标记为触达上限。',
@@ -258,14 +250,15 @@ window.__ModuleLoader__.load({
       pagesSetup: '设置并分析',
       pagesStart: '开始分析',
       pagesCancel: '取消分析',
+      pagesFinish: '结束探索并配对',
+      pagesFinishing: '正在完成当前操作…',
+      pagesFinishFailed: '未能提前结束，分析仍在继续。请重试。',
+      pagesFinishedEarly: '已提前结束探索，以下配对基于已发现的画面。',
       pagesCancelled: '已取消分析。',
       pagesSetupTitle: '确认分析设置',
       pagesCapture: '两侧使用相同的截图条件和分析范围，每侧单独计数。',
       pagesReplace: '分析完成后会替换当前截图，需重新勾选。',
       pagesConfigMismatch: '分析范围或模型设置已修改，重新分析后生效。',
-      pagesCommon: '常用',
-      pagesEntryOnly: '仅入口',
-      pagesCustom: '自定义',
       pagesPassive: '只采集两侧首次打开的画面，不点击控件。',
       pagesActive: '将在两侧自动点击页面控件。请使用测试环境和测试数据。',
       pagesProgress: '正在查找页面',
@@ -356,7 +349,6 @@ window.__ModuleLoader__.load({
       analysisLimitActionsValue: '{value} 个/界面',
       analysisLimitStatesValue: '{value} 个',
       analysisLimitScanValue: '{value} 个元素',
-      analysisLimitMode: '范围预设',
       analysisViewport: '视口',
       analysisEntries: '分析对象',
       analysisModelTitle: '模型辅助配对',
@@ -449,8 +441,8 @@ window.__ModuleLoader__.load({
       exploreRangeAllowed: '范围 {min}–{max}，插件默认 {value}。',
       exploreRangeInvalid: '请输入 {min}–{max} 范围内的整数。',
       exploreRangeInvalidTime: '请输入 {min}–{max} 秒，最多保留三位小数。',
-      exploreRangeEntryOnly: '0 步只采集入口截图。',
-      exploreRangeMaxDepth: '从入口最多点击（步）',
+      exploreRangeEntryOnly: '设为 0 只截取入口画面，不点击控件。',
+      exploreRangeMaxDepth: '每条路径最多点击（步）',
       exploreRangeMaxActions: '每个界面最多尝试的控件数',
       exploreRangeMaxStates: '最多保留的界面数（含入口）',
       exploreRangeMaxDuration: '最长探索时间（秒）',
@@ -559,7 +551,7 @@ window.__ModuleLoader__.load({
       configSectionCapture: 'Capture settings',
       configSectionCaptureDesc: 'The design and app share one viewport, locale, and appearance.',
       configSectionScope: 'Exploration limits',
-      configSectionScopeDesc: 'Bound how far and how wide the explorer goes. Each side counts its own limits.',
+      configSectionScopeDesc: 'Each side stops when there are no more controls to try. These limits are ceilings, not targets.',
       configSectionModel: 'Model-assisted pairing',
       configSectionModelDesc: 'Let a DSH model rank ambiguous candidates when matching rules are unsure.',
       configSectionProject: 'Project defaults',
@@ -583,12 +575,7 @@ window.__ModuleLoader__.load({
       configReadReplaceTitle: 'Reading the project config will replace the current form',
       configReadConfirmBody: 'Reading replaces the current entry addresses, capture settings, and exploration limits; unapplied edits will be lost.',
       configSavedApplied: 'Settings saved and applied to this page.',
-      configScopeCommonDesc: 'Use the project defaults, or the plugin defaults when no project config is loaded.',
-      configScopeEntryDesc: 'Capture only the two entry views without clicking any controls.',
-      configScopeCustomDesc: 'Set click depth, controls per view, view count, and time limit manually.',
-      configScopeRange: 'Current limits: {range}',
-      configScopePreset: 'Scope preset',
-      configScopeCustomTitle: 'Custom limits',
+      configScopeReset: 'Restore plugin defaults',
       configScopeInvalid: 'Fix the exploration limit inputs first.',
       configModelInactiveHint: 'These limits do not click controls, so model-assisted pairing is not active.',
       configModelPrivacyHint: 'Sends only sanitized UI categories and rule evidence; you still confirm every match.',
@@ -602,10 +589,6 @@ window.__ModuleLoader__.load({
       helpHeight: 'Browser viewport height in pixels. Default 900, range 240–3000. It determines how much appears above the fold. Both sides always use the same height; re-analyze and select views again after changing it.',
       helpLocale: 'The locale used by the browser page, for example zh-CN or en-US. It affects page language, date and number formats, and other locale-dependent copy. Both sides always use the same locale to avoid false differences.',
       helpColorScheme: 'Sets the browser’s prefers-color-scheme, so pages render in light or dark theme. Both sides must match; otherwise color and contrast differences are not a fidelity finding.',
-      helpScope: 'Choose how far the explorer goes on both sides. Standard uses the limits from project config, or plugin defaults when no project config is loaded; Entry only captures the two initial views without clicking; Custom lets you set the four limits below.',
-      helpScopeCommon: 'Standard: inherit the project defaults, or plugin defaults until a project config is read.',
-      helpScopeEntry: 'Entry only: capture the two initial views without clicking any controls.',
-      helpScopeCustom: 'Custom: use the four limits below, counted separately for each side.',
       helpMaxDepth: 'Maximum consecutive clicks from the entry view. Larger values can reach deeper pages or dialogs but take longer. 0 captures only the entry view. Views beyond this depth are not expanded.',
       helpMaxActions: 'Maximum interactive controls tried in each view. The explorer skips recognizable submit, delete, and sign-out actions and only performs navigational clicks. Larger values explore more choices and take longer.',
       helpMaxStates: 'Maximum views (including the entry) kept per side. When reached, the explorer stops discovering new views, and analysis details mark the limit as reached.',
@@ -688,9 +671,10 @@ window.__ModuleLoader__.load({
       pagesCapture: 'Both sides use the same capture settings and limits. Each limit applies independently to each side.',
       pagesReplace: 'A completed analysis replaces these screenshots and clears your selection.',
       pagesConfigMismatch: 'Exploration limits or model assistance changed; analyze again to apply them.',
-      pagesCommon: 'Standard',
-      pagesEntryOnly: 'Entry only',
-      pagesCustom: 'Custom',
+      pagesFinish: 'Stop exploring and pair views',
+      pagesFinishing: 'Finishing current action…',
+      pagesFinishFailed: 'Could not finish early. Analysis is still running. Please retry.',
+      pagesFinishedEarly: 'Exploration ended early. Pairs are based on the views found so far.',
       pagesPassive: 'Capture only the two initial views without clicking any controls.',
       pagesActive: 'Analysis clicks controls on both sides automatically. Use test environments and test data.',
       pagesProgress: 'Finding views',
@@ -781,7 +765,6 @@ window.__ModuleLoader__.load({
       analysisLimitActionsValue: '{value} per view',
       analysisLimitStatesValue: '{value}',
       analysisLimitScanValue: '{value} elements',
-      analysisLimitMode: 'Scope preset',
       analysisViewport: 'Viewport',
       analysisEntries: 'Analyzed entries',
       analysisModelTitle: 'Model-assisted pairing',
@@ -874,8 +857,8 @@ window.__ModuleLoader__.load({
       exploreRangeAllowed: 'Range {min}–{max}, plugin default {value}.',
       exploreRangeInvalid: 'Enter an integer from {min} to {max}.',
       exploreRangeInvalidTime: 'Enter {min}–{max} seconds with up to three decimal places.',
-      exploreRangeEntryOnly: 'Use 0 to capture only the entry view.',
-      exploreRangeMaxDepth: 'Maximum clicks from the entry',
+      exploreRangeEntryOnly: 'Use 0 to capture the entry view without clicking.',
+      exploreRangeMaxDepth: 'Maximum clicks per path from entry',
       exploreRangeMaxActions: 'Maximum controls tried per view',
       exploreRangeMaxStates: 'Maximum views to keep (including the entry)',
       exploreRangeMaxDuration: 'Maximum exploration time (seconds)',
@@ -1028,6 +1011,9 @@ window.__ModuleLoader__.load({
 }
 .dsh-df-flow-actions {
   display: flex;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  max-width: 100%;
   flex: none;
   align-items: center;
   justify-content: flex-end;
@@ -2485,9 +2471,6 @@ button.dsh-df-link {
   border-radius: inherit;
   background: var(--dsh-df-side);
 }
-.dsh-df-analysis-side-stat.is-warn .dsh-df-analysis-meter > span {
-  background: var(--dsw-alias-state-warn-primary);
-}
 .dsh-df-analysis-states-head { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
 .dsh-df-analysis-states-title { color: var(--dsw-alias-label-secondary); font-size: 11px; font-weight: 600; line-height: 1.4; }
 .dsh-df-analysis-states {
@@ -2811,9 +2794,7 @@ button.dsh-df-link {
 .dsh-df-dialog-body .dsh-df-grid { margin-top: 0; }
 .dsh-df-dialog-body .dsh-df-field-error { color: var(--dsw-alias-state-error-primary); margin: 0; font-size: 12px; }
 .dsh-df-capture-line { background: var(--dsw-alias-bg-layer-2); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
-.dsh-df-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
-.dsh-df-presets legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 500; }
-.dsh-df-presets label, .dsh-df-candidate {
+.dsh-df-candidate {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2823,8 +2804,7 @@ button.dsh-df-link {
   font-size: 13px;
   cursor: pointer;
 }
-.dsh-df-presets label { flex: 1 1 auto; }
-.dsh-df-presets label.is-current, .dsh-df-candidate.is-current {
+.dsh-df-candidate.is-current {
   border-color: var(--dsw-alias-brand-primary);
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent);
 }
@@ -3117,58 +3097,9 @@ button.dsh-df-link {
   gap: 14px 16px;
 }
 .dsh-df-config-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.dsh-df-config-subtitle {
-  margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.45;
-}
 .dsh-df-config-model-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .dsh-df-config-model-status .dsh-df-hint { flex: 1 1 240px; min-width: 0; }
-.dsh-df-scope-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.dsh-df-scope-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-  padding: 10px 11px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-base);
-  cursor: pointer;
-  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
-}
-.dsh-df-scope-option:hover {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2));
-}
-.dsh-df-scope-option.is-current {
-  border-color: var(--dsw-alias-brand-primary);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent);
-}
-.dsh-df-scope-option input { margin-top: 2px; }
-.dsh-df-scope-option input:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary);
-  outline-offset: 2px;
-}
-.dsh-df-scope-option-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.dsh-df-scope-option-title {
-  color: var(--dsw-alias-label-primary);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.dsh-df-scope-option-desc {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
+.dsh-df-config-section-head .dsh-df-link { flex: none; margin-inline-start: auto; }
 .dsh-df-config-foot {
   flex: none;
   display: flex;
@@ -3200,7 +3131,6 @@ button.dsh-df-link {
   .dsh-df-config-body { padding: 14px; gap: 14px; }
   .dsh-df-config-section { padding: 14px; }
   .dsh-df-config-grid { grid-template-columns: 1fr; }
-  .dsh-df-scope-options { grid-template-columns: 1fr; }
   .dsh-df-config-foot { padding: 12px 14px; }
   .dsh-df-config-actions { width: 100%; }
   .dsh-df-config-actions .dsh-df-button { flex: 1 1 120px; }
@@ -3208,8 +3138,7 @@ button.dsh-df-link {
 }
 @media (prefers-reduced-motion: reduce) {
   .dsh-df-config-dialog[open] { animation: none; }
-  .dsh-df-help-button,
-  .dsh-df-scope-option { transition: none; }
+  .dsh-df-help-button { transition: none; }
 }
 @media (max-width: 720px) {
   .dsh-df-inner { padding: 22px 14px 40px; }
@@ -3278,16 +3207,10 @@ button.dsh-df-link {
         : null
     }
 
-    function resolveExploreLimits({ mode, custom, projectDefaults, spec }) {
+    function resolveExploreLimits(values, spec) {
       if (!spec) return null
-      const defaults = exploreLimitsAllowed(projectDefaults, spec)
-        ? normalizeLimitValues(projectDefaults)
-        : Object.fromEntries(EXPLORE_LIMIT_FIELDS.map((key) => [key, spec[key].default]))
-      if (mode === 'entry') return { ...defaults, maxDepth: 0 }
-      if (mode === 'custom') {
-        return exploreLimitsAllowed(custom, spec) ? normalizeLimitValues(custom) : null
-      }
-      return defaults
+      const limits = Object.fromEntries(EXPLORE_LIMIT_FIELDS.map((key) => [key, values?.[key] ?? spec[key].default]))
+      return exploreLimitsAllowed(limits, spec) ? limits : null
     }
 
     function pairingModelOf(value) {
@@ -4177,14 +4100,8 @@ button.dsh-df-link {
         height: draft.height,
         locale: draft.locale,
         colorScheme: draft.colorScheme,
-        exploreMode: draft.exploreMode,
         limitInputs: draft.limitInputs,
       })
-    }
-
-    function scopeSummaryText(mode, limits, t) {
-      const modeKey = mode === 'entry' ? 'pagesEntryOnly' : mode === 'custom' ? 'pagesCustom' : 'pagesCommon'
-      return limits ? `${t(modeKey)} · ${exploreRangeText(limits, t)}` : t(modeKey)
     }
 
     function capturesEntryOnly(scope) {
@@ -4204,17 +4121,17 @@ button.dsh-df-link {
       if (!scope) {
         return pairingModel ? `${pairingModel.provider} / ${pairingModel.model}` : t('pagesModelChoose')
       }
-      if (scope.maxDepth <= 0) return t('configModelInactive')
+      if (capturesEntryOnly(scope)) return t('configModelInactive')
       return pairingModel ? `${pairingModel.provider} / ${pairingModel.model}` : t('pagesModelChoose')
     }
 
     function ConfigSummary({
-      t, form, mode, scope, planning, modelText, projectText, onEdit,
+      t, form, scope, planning, modelText, projectText, onEdit,
     }) {
       const items = [
         [t('configSummaryCapture'), captureSummary(form, t)],
-        [t('configSummaryScope'), scopeSummaryText(mode, planning ? null : scope, t)],
-        ...(planning ? [[t('pagesPerSide'), h(PlanLimits, { scope, t })]] : []),
+        planning ? [t('pagesPerSide'), h(PlanLimits, { scope, t })]
+          : [t('configSummaryScope'), !scope ? '—' : capturesEntryOnly(scope) ? t('pagesPassive') : exploreRangeText(scope, t)],
         [t(planning ? 'configSectionModel' : 'configSummaryModel'), modelText],
         [t('configSummaryProject'), projectText],
       ]
@@ -4341,15 +4258,14 @@ button.dsh-df-link {
     function ConfigCenter({
       t, form, savedForm, spec, projectExploreLimits,
       useConfig, projectRoot, loadedRoot, configPath, exists, revision,
-      exploreMode, exploreLimits, modelAssist, pairingModel,
+      exploreLimits, modelAssist, pairingModel,
       pickDirectory, workspaceHook, onApply, onClose,
     }) {
       const dialogRef = React.useRef(null)
       const titleId = React.useId()
       const descId = React.useId()
-      const scopeLabelId = React.useId()
       const [draft, setDraft] = React.useState(() => {
-        const initialLimits = readExploreLimitDraft(spec, exploreLimits ?? projectExploreLimits)
+        const initialLimits = readExploreLimitDraft(spec, exploreLimits)
         const storedModel = pairingModelOf(pairingModel)
         return {
           designUrl: form.designUrl,
@@ -4358,7 +4274,6 @@ button.dsh-df-link {
           height: form.height,
           locale: form.locale,
           colorScheme: form.colorScheme,
-          exploreMode: exploreMode === 'entry' || exploreMode === 'custom' ? exploreMode : 'common',
           limitInputs: initialLimits.inputs,
           modelAssist,
           modelKey: storedModel ? modelKeyOf(storedModel) : '',
@@ -4407,7 +4322,7 @@ button.dsh-df-link {
       }, [])
 
       const limitDraft = readExploreLimitDraft(spec, null, draft.limitInputs)
-      const customLimits = limitDraft.invalid.length ? null : normalizeLimitValues(limitDraft.values)
+      const resolvedScope = limitDraft.invalid.length ? null : limitDraft.values
       const draftForm = configFormOfDraft(draft)
       const formValidation = validateForm(draftForm, t)
       const captureErrors = {}
@@ -4416,16 +4331,7 @@ button.dsh-df-link {
       }
       const rootValue = project.root.trim()
       const projectReady = project.useConfig && project.loadedRoot !== '' && project.loadedRoot === rootValue
-      const scopeDefaults = projectReady ? project.projectExploreLimits : null
-      const resolvedScope = draft.exploreMode === 'custom'
-        ? customLimits
-        : resolveExploreLimits({
-          mode: draft.exploreMode, custom: null, projectDefaults: scopeDefaults, spec,
-        })
-      const draftDepth = draft.exploreMode === 'custom'
-        ? (customLimits ? customLimits.maxDepth : null)
-        : (resolvedScope ? resolvedScope.maxDepth : null)
-      const modelInactive = draftDepth === 0
+      const modelInactive = capturesEntryOnly(limitDraft.values)
       const useModel = draft.modelAssist && !modelInactive
       const modelGroups = new Map()
       for (const model of modelCatalog?.models ?? []) {
@@ -4476,12 +4382,8 @@ button.dsh-df-link {
       const readWouldDiscard = () => {
         if (draftDirty()) return true
         if (!sameForm(draftForm, savedSnapshot)) return true
-        if (draft.exploreMode !== 'common') return true
-        if (projectReady) {
-          const fileInputs = readExploreLimitDraft(spec, project.projectExploreLimits).inputs
-          if (JSON.stringify(fileInputs) !== JSON.stringify(draft.limitInputs)) return true
-        }
-        return false
+        const fileInputs = readExploreLimitDraft(spec, projectReady ? project.projectExploreLimits : null).inputs
+        return EXPLORE_LIMIT_FIELDS.some((key) => fileInputs[key] !== draft.limitInputs[key])
       }
 
       const readConfig = async (rootInput) => {
@@ -4500,7 +4402,6 @@ button.dsh-df-link {
           const nextDraft = {
             ...draft,
             ...nextForm,
-            exploreMode: 'common',
             limitInputs: readExploreLimitDraft(spec, nextLimits).inputs,
           }
           setDraft(nextDraft)
@@ -4577,16 +4478,6 @@ button.dsh-df-link {
       }
 
       const applyPayloadOf = (draftValues, projectValues, snapshot) => {
-        const nextLimitDraft = readExploreLimitDraft(spec, null, draftValues.limitInputs)
-        const nextCustom = nextLimitDraft.invalid.length
-          ? (storedExploreLimits(exploreLimits)
-            ?? resolveExploreLimits({
-              mode: 'common', custom: null,
-              projectDefaults: projectValues.useConfig && projectValues.loadedRoot === projectValues.root.trim()
-                ? projectValues.projectExploreLimits : null,
-              spec,
-            }))
-          : normalizeLimitValues(nextLimitDraft.values)
         let nextModel = pairingModelOf(pairingModel)
         const draftModel = modelFromKey(draftValues.modelKey)
         if (draftModel) nextModel = draftModel
@@ -4594,8 +4485,7 @@ button.dsh-df-link {
         return {
           form: configFormOfDraft(draftValues),
           savedForm: normalizeFormState(snapshot),
-          exploreMode: draftValues.exploreMode,
-          exploreLimits: nextCustom,
+          exploreLimits: resolvedScope,
           modelAssist: draftValues.modelAssist,
           pairingModel: nextModel,
           project: {
@@ -4620,7 +4510,7 @@ button.dsh-df-link {
           setProjectNotice({ kind: 'error', text: t('configReadBeforeSave') })
           return
         }
-        if (draft.exploreMode === 'custom' && limitDraft.invalid.length) {
+        if (!resolvedScope) {
           document.getElementById(exploreLimitInputId(limitDraft.invalid[0]))?.focus()
           setProjectNotice({ kind: 'error', text: t('configScopeInvalid') })
           return
@@ -4643,26 +4533,16 @@ button.dsh-df-link {
           if (Object.keys(focusErrors).length) focusFirstError(focusErrors, ENTRY_FIELD_IDS)
           return
         }
-        const saveLimits = draft.exploreMode === 'custom'
-          ? normalizeLimitValues(limitDraft.values)
-          : resolveExploreLimits({
-            mode: draft.exploreMode, custom: null,
-            projectDefaults: scopeDefaults, spec,
-          })
-        if (!saveLimits) {
-          setProjectNotice({ kind: 'error', text: t('configScopeInvalid') })
-          return
-        }
         setBusy('saving')
         setProjectNotice(null)
         setPendingRead(null)
         try {
           const saved = await requestConfig('POST', project.loadedRoot, {
             ...formValidation.patch,
-            explore: saveLimits,
+            explore: resolvedScope,
           }, project.revision)
           const nextForm = formFromConfig(saved.config)
-          const nextLimits = saved.config.explore ?? saveLimits
+          const nextLimits = saved.config.explore ?? resolvedScope
           const nextDraft = { ...draft, ...nextForm }
           const nextProject = {
             ...project,
@@ -4698,7 +4578,7 @@ button.dsh-df-link {
           focusFirstError(captureErrors, ENTRY_FIELD_IDS)
           return
         }
-        if (draft.exploreMode === 'custom' && limitDraft.invalid.length) {
+        if (!resolvedScope) {
           setProjectNotice({ kind: 'error', text: t('configScopeInvalid') })
           document.getElementById(exploreLimitInputId(limitDraft.invalid[0]))?.focus()
           return
@@ -4792,72 +4672,37 @@ button.dsh-df-link {
             h(DetailIcon, { name: 'route', size: 16 })),
           h('div', null,
             h('h3', { className: 'dsh-df-config-section-title' }, t('configSectionScope')),
-            h('p', { className: 'dsh-df-config-section-desc' }, t('configSectionScopeDesc')))),
-        h('div', { className: 'dsh-df-config-item' },
-          h('div', { className: 'dsh-df-label-row' },
-            h('span', { className: 'dsh-df-label', id: scopeLabelId }, t('configScopePreset')),
-            h(HelpHint, { label: t('configScopePreset'), text: t('helpScope'), t })),
-          h('div', {
-            className: 'dsh-df-scope-options', role: 'radiogroup',
-            'aria-labelledby': scopeLabelId,
-          }, [
-            ['common', 'pagesCommon', 'configScopeCommonDesc'],
-            ['entry', 'pagesEntryOnly', 'configScopeEntryDesc'],
-            ['custom', 'pagesCustom', 'configScopeCustomDesc'],
-          ].map(([key, labelKey, descKey]) => h('label', {
-            key,
-            className: `dsh-df-scope-option${draft.exploreMode === key ? ' is-current' : ''}`,
-          }, h('input', {
-            type: 'radio', name: 'dsh-df-config-scope', value: key,
-            checked: draft.exploreMode === key, disabled: busy !== '',
-            onChange: () => {
-              setDraft((previous) => ({ ...previous, exploreMode: key }))
+            h('p', { className: 'dsh-df-config-section-desc' }, t('configSectionScopeDesc'))),
+          h('button', {
+            type: 'button', className: 'dsh-df-link', disabled: busy !== '',
+            onClick: () => {
+              setDraft((previous) => ({ ...previous, limitInputs: readExploreLimitDraft(spec).inputs }))
               setProjectNotice(null)
             },
-          }),
-          h('span', { className: 'dsh-df-scope-option-copy' },
-            h('span', { className: 'dsh-df-scope-option-title' }, t(labelKey)),
-            h('span', { className: 'dsh-df-scope-option-desc' }, t(descKey))))))),
-        draft.exploreMode === 'custom'
-          ? h(React.Fragment, null,
-            h('p', { className: 'dsh-df-config-subtitle' }, t('configScopeCustomTitle')),
-            h('div', { className: 'dsh-df-config-grid' }, EXPLORE_LIMIT_FIELDS.map((key) => {
-              const seconds = key === 'maxDurationMs'
-              const scale = seconds ? 1000 : 1
-              const { minimum, maximum, default: defaultValue } = spec[key]
-              const range = {
-                min: minimum / scale, max: maximum / scale, value: defaultValue / scale,
-              }
-              const id = exploreLimitInputId(key)
-              const invalid = limitDraft.invalid.includes(key)
-              return h(Field, {
-                key, id, label: t(EXPLORE_LIMIT_LABELS[key]), required: true,
-                help: exploreText(t('exploreRangeAllowed'), range),
-                tip: t(EXPLORE_LIMIT_HELP[key]),
-                error: invalid
-                  ? exploreText(t(seconds ? 'exploreRangeInvalidTime' : 'exploreRangeInvalid'), range)
-                  : '',
-                t,
-              }, h('input', {
-                className: 'dsh-df-input', type: 'number',
-                min: range.min, max: range.max, step: 1 / scale,
-                value: draft.limitInputs[key] ?? '',
-                disabled: busy !== '',
-                onChange: setLimitField(key),
-              }))
-            })))
-          : null,
-        draft.exploreMode === 'custom' && limitDraft.invalid.length
-          ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, t('configScopeInvalid'))
-          : null,
+          }, t('configScopeReset'))),
+        h('div', { className: 'dsh-df-config-grid' }, EXPLORE_LIMIT_FIELDS.map((key) => {
+          const seconds = key === 'maxDurationMs'
+          const scale = seconds ? 1000 : 1
+          const { minimum, maximum, default: defaultValue } = spec[key]
+          const range = { min: minimum / scale, max: maximum / scale, value: defaultValue / scale }
+          const help = exploreText(t('exploreRangeAllowed'), range)
+          return h(Field, {
+            key, id: exploreLimitInputId(key), label: t(EXPLORE_LIMIT_LABELS[key]), required: true,
+            help: key === 'maxDepth' ? `${help} ${t('exploreRangeEntryOnly')}` : help,
+            tip: t(EXPLORE_LIMIT_HELP[key]),
+            error: limitDraft.invalid.includes(key)
+              ? exploreText(t(seconds ? 'exploreRangeInvalidTime' : 'exploreRangeInvalid'), range) : '',
+            t,
+          }, h('input', {
+            className: 'dsh-df-input', type: 'number',
+            min: range.min, max: range.max, step: 1 / scale,
+            value: draft.limitInputs[key] ?? '', disabled: busy !== '', onChange: setLimitField(key),
+          }))
+        })),
         resolvedScope
-          ? h('p', { className: 'dsh-df-hint' },
-            exploreText(t('configScopeRange'), { range: exploreRangeText(resolvedScope, t) }))
-          : null,
-        resolvedScope
-          ? h('p', { className: 'dsh-df-hint' },
+          ? h('p', { className: 'dsh-df-hint', role: 'status' },
             t(capturesEntryOnly(resolvedScope) ? 'pagesPassive' : 'pagesActive'))
-          : null)
+          : h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, t('configScopeInvalid')))
 
       const modelSection = h('section', { className: 'dsh-df-config-section' },
         h('div', { className: 'dsh-df-config-section-head' },
@@ -5294,7 +5139,8 @@ button.dsh-df-link {
     function AnalysisProgress({ progress, t, onFocus, onPreview }) {
       const pairing = progress.phase === 'pair' || progress.phase === 'model'
       const title = progress.phase === 'model' ? exploreText(t('liveModel'), { count: progress.count })
-        : t(pairing ? 'pagesPairing' : progress.phase === 'prepare' ? 'livePrepare' : 'pagesProgress')
+        : t(pairing ? 'pagesPairing' : progress.finishing ? 'pagesFinishing'
+          : progress.phase === 'prepare' ? 'livePrepare' : 'pagesProgress')
       return h('div', { className: 'dsh-df-analysis-progress', onFocus },
         h('div', { className: 'dsh-df-live-row' },
           h('strong', { role: 'status' }, title),
@@ -5509,6 +5355,12 @@ button.dsh-df-link {
           continue
         }
         if (sideLimits) {
+          if (sideLimits.finishedEarly) {
+            push(sideKey, {
+              code: 'early', order: 5, tone: 'warn', icon: 'clock',
+              title: t('pagesFinish'), detail: t('pagesFinishedEarly'),
+            })
+          }
           if (sideLimits.reachedMaxDepth) {
             const value = Number.isInteger(sideLimits.maxDepth) ? sideLimits.maxDepth : limits.maxDepth
             push(sideKey, {
@@ -5645,9 +5497,6 @@ button.dsh-df-link {
       const elapsed = Number.isFinite(safeSide.elapsedMs) ? safeSide.elapsedMs : null
       const probes = Number.isInteger(safeSide.probeCount) ? safeSide.probeCount : null
       const transitions = Number.isInteger(safeSide.stats?.transitionCount) ? safeSide.stats.transitionCount : null
-      const statePercent = stateMax && stateMax > 0 ? Math.min(100, Math.round((states.length / stateMax) * 100)) : null
-      const timePercent = timeMax && timeMax > 0 && elapsed !== null
-        ? Math.min(100, Math.round((elapsed / timeMax) * 100)) : null
       const header = h(AnalysisSideHeader, { sideKey, status, t })
       if (status === 'error') {
         return h('div', { className: `dsh-df-analysis-side is-${sideKey}` },
@@ -5657,7 +5506,7 @@ button.dsh-df-link {
               h(DetailIcon, { name: 'error', size: 16 })),
             h('p', null, safeSide.error || t('pagesSideError'))))
       }
-      const stat = (key, icon, label, value, unit, sub, percent, warn) => h('div', {
+      const stat = (key, icon, label, value, unit, sub, warn) => h('div', {
         key, className: `dsh-df-analysis-side-stat${warn ? ' is-warn' : ''}`,
       },
       h('span', { className: 'dsh-df-analysis-side-stat-label' },
@@ -5665,26 +5514,20 @@ button.dsh-df-link {
       h('span', { className: 'dsh-df-analysis-side-stat-value' },
         value,
         unit ? h('span', { className: 'dsh-df-analysis-side-stat-unit' }, unit) : null),
-      sub ? h('span', { className: 'dsh-df-analysis-side-stat-sub' }, sub) : null,
-      percent === null ? null : h('div', {
-        className: 'dsh-df-analysis-meter', role: 'progressbar',
-        'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent,
-        'aria-label': `${sideName} · ${label}`,
-      }, h('span', { style: { width: `${percent}%` } })))
+      sub ? h('span', { className: 'dsh-df-analysis-side-stat-sub' }, sub) : null)
       const stats = h('div', { className: 'dsh-df-analysis-side-stats' },
         stat('states', 'image', t('analysisUsageStates'), String(states.length), null,
           stateMax ? exploreText(t('analysisUsageLimit'), { value: stateMax }) : null,
-          statePercent, safeSide.limits?.reachedMaxStates === true),
+          safeSide.limits?.reachedMaxStates === true),
         stat('attempts', 'cursor', t('analysisUsageAttempts'), probes === null ? '—' : String(probes), null,
-          transitions === null ? null : exploreText(t('analysisUsageTransitions'), { count: transitions }),
-          null, false),
+          transitions === null ? null : exploreText(t('analysisUsageTransitions'), { count: transitions })),
         stat('time', 'clock', t('analysisUsageTime'),
           elapsed === null ? '—' : (elapsed / 1000).toFixed(1),
           elapsed === null ? null : t('analysisUnitSeconds'),
           timeMax ? exploreText(t('analysisUsageLimit'), {
             value: exploreText(t('analysisTimeValue'), { value: Math.round(timeMax / 1000) }),
           }) : null,
-          timePercent, safeSide.limits?.timedOut === true))
+          safeSide.limits?.timedOut === true))
       const rawWarnings = Array.isArray(safeSide.warnings)
         ? safeSide.warnings.filter((warning) => typeof warning === 'string' && warning !== '') : []
       return h('div', { className: `dsh-df-analysis-side is-${sideKey}` },
@@ -5906,13 +5749,6 @@ button.dsh-df-link {
         },
       ] : []
       const limitItems = []
-      if (['common', 'entry', 'custom'].includes(analysis.mode)) {
-        limitItems.push({
-          key: 'mode', icon: 'sliders', label: t('analysisLimitMode'),
-          value: t(analysis.mode === 'common' ? 'pagesCommon'
-            : analysis.mode === 'entry' ? 'pagesEntryOnly' : 'pagesCustom'),
-        })
-      }
       if (Number.isInteger(limits.maxDepth)) {
         limitItems.push({
           key: 'depth', icon: 'layers', label: t('analysisLimitDepth'),
@@ -6233,7 +6069,6 @@ button.dsh-df-link {
         overrides: {},
         selections: [],
         projectExploreLimits: null,
-        exploreMode: 'common',
         exploreLimits: null,
         modelAssist: false,
         pairingModel: null,
@@ -6256,16 +6091,16 @@ button.dsh-df-link {
       if (EXPLORE_LIMIT_FIELDS.every((key) => Number.isInteger(saved.projectExploreLimits?.[key]))) {
         next.projectExploreLimits = saved.projectExploreLimits
       }
-      if (saved.exploreMode === 'common' || saved.exploreMode === 'entry' || saved.exploreMode === 'custom') {
-        next.exploreMode = saved.exploreMode
-      } else if (saved.analysis?.mode === 'common' || saved.analysis?.mode === 'entry' || saved.analysis?.mode === 'custom') {
-        next.exploreMode = saved.analysis.mode
-      }
-      const storedLimits = storedExploreLimits(saved.exploreLimits)
-      if (storedLimits) next.exploreLimits = storedLimits
-      else {
-        const analysisLimits = storedExploreLimits(saved.analysis?.limits)
-        if (analysisLimits) next.exploreLimits = analysisLimits
+      // Older tabs kept inactive custom values even when inheriting defaults.
+      // Never turn a previously passive tab into an automatic-click run.
+      const legacyMode = saved.exploreMode ?? (!Object.hasOwn(saved, 'exploreLimits') ? saved.analysis?.mode : null)
+      if (legacyMode === 'entry') {
+        const base = next.useConfig && next.exists ? next.projectExploreLimits : null
+        next.exploreLimits = { ...base, maxDepth: 0 }
+      } else if (legacyMode !== 'common') {
+        next.exploreLimits = storedExploreLimits(saved.exploreLimits)
+          ?? (saved.exploreLimits?.maxDepth === 0 ? { maxDepth: 0 } : null)
+          ?? (saved.exploreLimits === undefined || legacyMode === 'custom' ? storedExploreLimits(saved.analysis?.limits) : null)
       }
       if (typeof saved.modelAssist === 'boolean') next.modelAssist = saved.modelAssist
       else if (pairingModelOf(saved.analysis?.modelSelection) && saved.analysis?.modelStatus !== 'off') {
@@ -6399,7 +6234,6 @@ button.dsh-df-link {
       const [analysisExpired, setAnalysisExpired] = usePanelState('analysisExpired')
       const [overrides, setOverrides] = usePanelState('overrides')
       const [selections, setSelections] = usePanelState('selections')
-      const [exploreMode, setExploreMode] = usePanelState('exploreMode')
       const [exploreLimits, setExploreLimits] = usePanelState('exploreLimits')
       const [modelAssist, setModelAssist] = usePanelState('modelAssist')
       const [pairingModel, setPairingModel] = usePanelState('pairingModel')
@@ -6600,13 +6434,8 @@ button.dsh-df-link {
       const isLoaded = configActive && loadedRoot !== '' && projectRoot.trim() === loadedRoot
       const fieldsDisabled = busy !== '' || (configActive && !isLoaded)
       const pathMismatch = configActive && loadedRoot !== '' && projectRoot.trim() !== loadedRoot
-      const appliedScope = resolveExploreLimits({
-        mode: exploreMode,
-        custom: exploreLimits,
-        projectDefaults: isLoaded ? projectExploreLimits : null,
-        spec: exploreLimitSpec,
-      })
-      const appliedModelActive = modelAssist && Boolean(appliedScope) && appliedScope.maxDepth > 0
+      const appliedScope = resolveExploreLimits(exploreLimits ?? (isLoaded && exists ? projectExploreLimits : null), exploreLimitSpec)
+      const appliedModelActive = modelAssist && Boolean(appliedScope) && !capturesEntryOnly(appliedScope)
       const appliedPairingModel = appliedModelActive ? pairingModelOf(pairingModel) : null
       const appliedModelReady = !appliedModelActive || Boolean(appliedPairingModel)
       const fileScopeDirty = Boolean(isLoaded && appliedScope && projectExploreLimits
@@ -6666,14 +6495,12 @@ button.dsh-df-link {
         && Boolean(exploreLimitSpec) && Boolean(appliedScope) && appliedModelReady
       const currentSettingsSignature = current
         ? JSON.stringify({
-          mode: current.mode,
-          limits: current.limits,
+          limits: normalizeLimitValues(current.limits),
           model: pairingModelOf(current.modelSelection),
         })
         : ''
       const appliedSettingsSignature = appliedScope
         ? JSON.stringify({
-          mode: exploreMode,
           limits: appliedScope,
           model: appliedModelActive ? appliedPairingModel : null,
         })
@@ -6714,7 +6541,6 @@ button.dsh-df-link {
         setExists(nextProject.exists)
         setRevision(nextProject.revision)
         setProjectExploreLimits(nextProject.projectExploreLimits)
-        setExploreMode(next.exploreMode)
         setExploreLimits(next.exploreLimits)
         setModelAssist(next.modelAssist)
         setPairingModel(next.pairingModel)
@@ -6735,6 +6561,24 @@ button.dsh-df-link {
         activeAnalysis = null
         setAnalysisProgress(null)
         pushToast(t('pagesCancelled'))
+      }
+
+      const finishExploration = async () => {
+        const controller = activeAnalysis
+        if (!controller || !analysisProgress?.runId || analysisProgress.finishing) return
+        setAnalysisProgress((previous) => ({ ...previous, finishing: true }))
+        try {
+          const response = await fetch(FINISH_ROUTE, {
+            method: 'POST', credentials: 'same-origin',
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+            headers: { 'content-type': 'application/json' }, body: JSON.stringify({ runId: analysisProgress.runId }),
+          })
+          if (!response.ok && response.status !== 410) throw new Error('finish failed')
+        } catch {
+          if (activeAnalysis !== controller) return
+          setAnalysisProgress((previous) => ({ ...previous, finishing: false }))
+          pushToast(t('pagesFinishFailed'), 'error')
+        }
       }
 
       const startAnalysis = async () => {
@@ -6769,7 +6613,9 @@ button.dsh-df-link {
               const { preview, remainingMs } = event
               if (preview) previews[preview.side] = [...previews[preview.side], preview]
               const deadline = Number.isFinite(remainingMs) ? Date.now() + remainingMs : null
-              setAnalysisProgress({ ...event, startedAt, deadline, previews: { ...previews } })
+              setAnalysisProgress((previous) => ({
+                ...event, startedAt, deadline, previews: { ...previews }, finishing: previous?.finishing,
+              }))
             }, t)
           if (activeAnalysis !== controller) return
           // Keep the previous batch usable on cancellation or request failure.
@@ -6780,7 +6626,7 @@ button.dsh-df-link {
           const analyzedForm = formFromConfig(patch)
           setForm(analyzedForm)
           setAnalysis({
-            ...result, form: analyzedForm, root: analysisRoot, mode: exploreMode, limits: appliedScope,
+            ...result, form: analyzedForm, root: analysisRoot, limits: appliedScope,
           })
         } catch (error) {
           if (activeAnalysis === controller) setAnalysisError(messageOf(error))
@@ -6927,7 +6773,7 @@ button.dsh-df-link {
         onClick: requestStart, onFocus: rememberAnalysisFocus,
       }, t(current ? 'exploreRerun' : 'pagesStart'))
       const flowActions = [
-        step > 1 ? h(Button, {
+        step > 1 && !analyzing ? h(Button, {
           key: 'back', onClick: () => goToStep(step - 1), disabled: working || busy !== '',
         }, t('previousStep')) : null,
         step === 1 ? h(Button, {
@@ -6937,6 +6783,11 @@ button.dsh-df-link {
         step === 2 && analyzing ? h(Button, {
           key: 'cancel', id: 'dsh-df-analysis-cancel', onClick: cancelAnalysis, onFocus: rememberAnalysisFocus,
         }, t('pagesCancel')) : null,
+        step === 2 && analysisProgress?.phase === 'explore' && analysisProgress.runId
+          && analysisProgress.designCount > 0 && analysisProgress.appCount > 0 && !entryOnly ? h(Button, {
+            key: 'finish', primary: true, onClick: finishExploration, onFocus: rememberAnalysisFocus,
+            disabled: analysisProgress.finishing,
+          }, t(analysisProgress.finishing ? 'pagesFinishing' : 'pagesFinish')) : null,
         step === 2 && !analyzing && needsAnalysis ? startButton(true) : null,
         step === 2 && !analyzing && !needsAnalysis ? h(Button, {
           key: 'review', primary: true, onClick: () => goToStep(3), disabled: !canCompare,
@@ -6956,7 +6807,6 @@ button.dsh-df-link {
       const configSummary = h(ConfigSummary, {
         t,
         form,
-        mode: exploreMode,
         scope: appliedScope,
         planning,
         modelText: planning && !modelAssist ? t('pagesRulesOnly') : configSummaryModel,
@@ -6988,6 +6838,8 @@ button.dsh-df-link {
           : analysisExpired ? h('p', { className: 'dsh-df-run-status is-error', role: 'alert' }, t('pagesExpired'))
             : !current ? null
               : h(React.Fragment, null,
+                Object.values(current.sides).some((side) => side.limits?.finishedEarly)
+                  ? h('p', { className: 'dsh-df-hint', role: 'status' }, t('pagesFinishedEarly')) : null,
                 h('p', { className: 'dsh-df-copy' }, t(!rows.length ? 'pagesNone'
                   : needsAnalysis ? 'pagesRetryHint' : ready.length ? 'pagesHint' : 'pagesReviewHint')),
                 ['design', 'app'].map((key) => current.sides[key].status === 'error' ? h('p', {
@@ -7052,8 +6904,7 @@ button.dsh-df-link {
           configPath,
           exists,
           revision,
-          exploreMode,
-          exploreLimits,
+          exploreLimits: appliedScope ?? exploreLimits,
           modelAssist,
           pairingModel,
           pickDirectory,

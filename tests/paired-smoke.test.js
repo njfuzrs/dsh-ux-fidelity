@@ -105,8 +105,74 @@ test('paired exploration uses different real paths, avoids mutations, replays a 
   assert.equal(debug.comparisons[1].failedStage, 'capture-app')
 })
 
+test('a leaf at the depth limit is complete and one view does not trigger clicks', {
+  skip: !chrome && 'Google Chrome not found', timeout: 30000,
+}, async (t) => {
+  const root = await tempRoot(t)
+  const url = join(root, 'leaf.html')
+  await writeFile(url, `<!doctype html><main><h1>Start</h1>
+    <button onclick="document.body.innerHTML='<h1>Details</h1>'">View details</button></main>`)
+  const options = await analysisOptions({ designUrl: url, appUrl: url, maxDepth: 1 },
+    { browserChannel: 'chrome', reportRoot: root })
+  const service = createPageAnalyses()
+  for (const maxStates of [1, 2]) {
+    const { sides } = await service.analyze({ ...options, maxStates })
+    for (const side of Object.values(sides)) {
+      assert.equal(side.states.length, maxStates)
+      assert.equal(side.probeCount, maxStates - 1)
+      assert.equal(side.status, 'done')
+    }
+  }
+})
+
+test('default exploration reaches a third click before finishing with usable pairs', {
+  skip: !chrome && 'Google Chrome not found', timeout: 60000,
+}, async (t) => {
+  const root = await tempRoot(t)
+  const url = join(root, 'deep.html')
+  await writeFile(url, `<!doctype html><main><h1>Start</h1>
+    <button onclick="document.querySelector('h1').textContent = 'View ' + (++step)">View details</button>
+    </main><script>let step = 0</script>`)
+  const options = await analysisOptions({ designUrl: url, appUrl: url }, { browserChannel: 'chrome', reportRoot: root })
+  const stop = new AbortController()
+  const result = await createPageAnalyses().analyze(options, {
+    finishSignal: stop.signal, progress: ({ designCount, appCount }) => {
+      if (designCount >= 4 && appCount >= 4) stop.abort()
+    },
+  })
+  for (const side of Object.values(result.sides)) {
+    assert.ok(side.states.some((state) => state.depth === 3))
+    assert.equal(side.status, 'partial')
+    assert.equal(side.limits.finishedEarly, true)
+    assert.equal(side.limits.timedOut, false)
+    assert.equal(side.limits.reachedMaxDepth, false)
+  }
+  assert.ok(result.pairs.some((pair) => pair.status === 'ready' && pair.id !== 'entry'))
+})
+
 // Optional, explicitly requested integration inputs only. No project config,
 // selectors, credentials or application data are saved in the test suite.
+test('large running example: use the default limits and finish with the discovered pairs', {
+  skip: !process.env.UX_LARGE_EXAMPLE || !process.env.UX_DESIGN_URL || !process.env.UX_APP_URL, timeout: 100000,
+}, async (t) => {
+  const options = await analysisOptions({ designUrl: process.env.UX_DESIGN_URL, appUrl: process.env.UX_APP_URL },
+    { browserChannel: 'chrome', reportRoot: await tempRoot(t) })
+  const stop = new AbortController()
+  const result = await createPageAnalyses().analyze(options, {
+    finishSignal: stop.signal, signal: AbortSignal.timeout(90000),
+    progress: ({ designCount, appCount }) => { if (designCount >= 2 && appCount >= 2) stop.abort() },
+  })
+  for (const [key, side] of Object.entries(result.sides)) {
+    t.diagnostic(`${key}: ${side.states.length} views, depth ${Math.max(...side.states.map(s => s.depth))}, ${side.probeCount} probes, ${side.elapsedMs} ms, ${JSON.stringify(side.limits)}`)
+    assert.ok(side.states.length > 1)
+    assert.equal(side.limits.timedOut, false)
+    assert.equal(side.limits.reachedActionLimit, false)
+  }
+  const ready = result.pairs.filter((pair) => pair.status === 'ready')
+  t.diagnostic(`${ready.length} ready pairs`)
+  assert.ok(ready.some((pair) => pair.id !== 'entry'))
+})
+
 test('user-supplied running example: paired entry, overview and individual analysis', {
   skip: !process.env.UX_DESIGN_URL || !process.env.UX_APP_URL, timeout: 210000,
 }, async (t) => {

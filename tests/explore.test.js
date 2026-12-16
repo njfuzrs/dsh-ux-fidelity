@@ -25,9 +25,10 @@ const hasChrome = chromeCandidates.some((candidate) => existsSync(candidate))
 
 test('normalizeExploreOptions applies defaults and validates bounds', () => {
   const options = normalizeExploreOptions({ designUrl: 'file:///tmp/design.html' })
-  assert.equal(options.maxDepth, 2)
-  assert.equal(options.maxStates, 12)
-  assert.equal(options.maxActionsPerState, 20)
+  assert.equal(options.maxDepth, 8)
+  assert.equal(options.maxStates, 120)
+  assert.equal(options.maxActionsPerState, 100)
+  assert.equal(options.maxDurationMs, 3600000)
   assert.equal(options.browserChannel, 'chrome')
   for (const [field, { minimum, maximum, default: fallback }] of Object.entries(EXPLORE_LIMITS)) {
     assert.equal(options[field], fallback)
@@ -65,22 +66,23 @@ function registerTools(profileDir) {
 }
 
 test('agent tools share the budget schema and setup only saves specified defaults', async () => {
-  const { design_fidelity_setup: setup, design_fidelity_explore: explore } = registerTools()
+  const { design_fidelity_setup: setup, design_fidelity_explore: explore, design_fidelity_pages: pages } = registerTools()
   const fields = setup.parameters.properties.config.properties.explore.properties
   for (const [key, { minimum, maximum }] of Object.entries(EXPLORE_LIMITS)) {
     assert.deepEqual(explore.parameters.properties[key], fields[key])
+    assert.deepEqual(pages.parameters.properties[key], fields[key])
     assert.equal(fields[key].minimum, minimum)
     assert.equal(fields[key].maximum, maximum)
   }
   assert.equal(explore.parameters.properties.projectRoot.type, 'string')
   assert.ok(explore.output.schema.properties.truncated.required.includes('reachedScanLimit'))
-  await assert.rejects(explore.execute({ designUrl, maxActionsPerState: 61 }), /maxActionsPerState/)
+  await assert.rejects(explore.execute({ designUrl, maxActionsPerState: 501 }), /maxActionsPerState/)
 
   const projectRoot = await mkdtemp(join(tmpdir(), 'dsh-ux-fidelity-tools-'))
   try {
     await setup.execute({ action: 'save', projectRoot, config: { designUrl, appUrl: 'http://app.test', explore: { maxDepth: 0 } } })
     const saved = await setup.execute({ action: 'save', projectRoot, config: { explore: { maxStates: 7 } } })
-    assert.deepEqual(saved.config.explore, { maxDepth: 0, maxStates: 7, maxActionsPerState: 20, maxDurationMs: 240000 })
+    assert.deepEqual(saved.config.explore, { maxDepth: 0, maxStates: 7, maxActionsPerState: 100, maxDurationMs: 3600000 })
     const read = await setup.execute({ action: 'read', projectRoot })
     assert.deepEqual(read.config, saved.config)
     assert.match(setup.output.render({}, read)[0].text, /深度 0/)

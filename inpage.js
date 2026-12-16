@@ -1030,7 +1030,11 @@ export function collectExplorationActions(params = {}) {
   const repeats = []
   const seenGroups = new Map()
   for (const candidate of sorted) {
-    const row = params.navigationOnly && candidate.element.closest('tr,[role="row"],[data-stu],[data-student]')
+    // Lists of repeated cards often use plain buttons instead of table rows.
+    // Keep one representative up front, without dropping any other targets.
+    const row = params.navigationOnly && candidate.element.closest(
+      'tr,[role="row"],[role="listitem"],li,[data-stu],[data-student],button[class*="student" i]',
+    )
     const parent = row && row.parentElement
     if (!parent || !parent.children || parent.children.length < 3) {
       first.push(candidate)

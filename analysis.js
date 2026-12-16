@@ -38,7 +38,7 @@ function sideResult(result) {
     replayable: state.replayable !== false && !!state.screenshot && !state.semantic?.loadError,
   }))
   const loadErrorCount = states.filter((state) => state.semantic?.loadError).length
-  const incomplete = limits.timedOut || limits.reachedMaxDepth || limits.reachedMaxStates || limits.reachedActionLimit || limits.reachedScanLimit
+  const incomplete = limits.timedOut || limits.finishedEarly || limits.reachedMaxDepth || limits.reachedMaxStates || limits.reachedActionLimit || limits.reachedScanLimit
     || states.some((state) => !state.replayable) || stats.clickFailureCount > 0 || stats.pathReplayFailureCount > 0
   const warnings = (result.warnings || []).map((text) => text.replace(/失败：.*$/s, '失败。'))
   if (loadErrorCount > 0) warnings.push('部分画面显示加载错误，请检查服务和测试数据后重新分析。')
@@ -59,6 +59,7 @@ function sideResult(result) {
         reachedActionLimit: limits.reachedActionLimit === true,
         reachedScanLimit: limits.reachedScanLimit === true,
         timedOut: limits.timedOut === true,
+        finishedEarly: limits.finishedEarly === true,
         unexpandedStateCount: countOf(limits.unexpandedStateCount),
       },
       stats: {
@@ -109,7 +110,7 @@ function presentSide(side) {
 export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comparePages, rank } = {}) {
   const snapshots = new Map()
 
-  async function analyze(options, { signal, progress } = {}) {
+  async function analyze(options, { signal, finishSignal, progress } = {}) {
     const { designUrl, appUrl, modelAssist, pairingModel, ...shared } = options
     const status = { design: 'running', app: 'running', designCount: 0, appCount: 0 }
     const activity = {}
@@ -127,7 +128,7 @@ export function createPageAnalyses({ runExplore = exploreDesign, runCheck = comp
       let output
       try {
         const result = await runExplore({
-          ...shared, designUrl: url, paired: true, runDir: join(taskDir, side), signal,
+          ...shared, designUrl: url, paired: true, runDir: join(taskDir, side), signal, finishSignal,
           onActivity(update) {
             activity[side] = update
             notify()

@@ -55,7 +55,7 @@ test('normalizeConfig trims fields, applies option default, and drops unknown ke
     locale: 'zh-CN',
     colorScheme: 'dark',
     threshold: 24,
-    explore: { maxDepth: 2, maxStates: 12, maxActionsPerState: 20, maxDurationMs: 240000 },
+    explore: { maxDepth: 8, maxStates: 120, maxActionsPerState: 100, maxDurationMs: 3600000 },
   })
   assert.equal('unknown' in config, false)
 })
@@ -85,10 +85,10 @@ test('legacy config reads are side-effect free; nested saves preserve siblings a
     const first = await saveProjectConfig(root, { explore: { maxDepth: 0, maxStates: 30 } }, { expectedRevision: legacy.revision })
     const next = await saveProjectConfig(root, { explore: { maxDurationMs: 12345 } }, { expectedRevision: first.revision })
     assert.notEqual(next.revision, first.revision)
-    assert.deepEqual(next.config.explore, { maxDepth: 0, maxStates: 30, maxActionsPerState: 20, maxDurationMs: 12345 })
+    assert.deepEqual(next.config.explore, { maxDepth: 0, maxStates: 30, maxActionsPerState: 100, maxDurationMs: 12345 })
     assert.equal(next.config.width, 900)
     await assert.rejects(saveProjectConfig(root, { explore: [] }), hasCode('config-invalid'))
-    await assert.rejects(saveProjectConfig(root, { explore: { maxDepth: 6 } }), hasCode('config-invalid'))
+    await assert.rejects(saveProjectConfig(root, { explore: { maxDepth: 21 } }), hasCode('config-invalid'))
     await assert.rejects(saveProjectConfig(root, { explore: { maxStates: 4 } }, { expectedRevision: first.revision }), hasCode('config-conflict', 409))
     assert.deepEqual(await readProjectConfig(root), next)
   })
